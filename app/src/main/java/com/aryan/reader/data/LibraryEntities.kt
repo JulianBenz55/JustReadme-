@@ -62,7 +62,11 @@ data class TagEntity(
     @ColumnInfo(defaultValue = "1") val isEnabled: Boolean = true,
     @ColumnInfo(defaultValue = "1") val showIcon: Boolean = true,
     @ColumnInfo(defaultValue = "1") val showDescription: Boolean = true,
-    @ColumnInfo(defaultValue = "1") val showCount: Boolean = true
+    @ColumnInfo(defaultValue = "1") val showCount: Boolean = true,
+    /** Series rule: volumes of one series are shown as one playlist entry in this tag's view. */
+    @ColumnInfo(defaultValue = "1") val groupSeries: Boolean = true,
+    /** Series rule: how a whole series assigned to this tag is passed on to its volumes by default. */
+    @ColumnInfo(defaultValue = "'EXISTING_AND_FUTURE'") val seriesInheritMode: String = INHERIT_EXISTING_AND_FUTURE
 )
 
 const val TAG_TYPE_SYSTEM = "SYSTEM"

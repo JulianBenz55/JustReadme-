@@ -40,6 +40,7 @@ import com.aryan.reader.audiobook.BookTtsListeningProgressEntity
         SeriesEntity::class,
         SeriesTagAssignmentEntity::class,
         BookTagInheritedEntity::class,
+        BookTagExclusionEntity::class,
         ReadPositionEntity::class,
         BookReadStatsEntity::class,
         BookWorkInfoEntity::class,
@@ -60,7 +61,7 @@ import com.aryan.reader.audiobook.BookTtsListeningProgressEntity
         CloudFolderMetadataOutboxEntity::class,
         CloudBookDeleteIntentEntity::class,
     ],
-    version = 41,
+    version = 42,
     exportSchema = false
 )
 @TypeConverters(FileTypeConverter::class)
@@ -1143,6 +1144,31 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_41_42 = object : Migration(41, 42) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `tags` ADD COLUMN `groupSeries` INTEGER NOT NULL DEFAULT 1")
+                db.execSQL(
+                    "ALTER TABLE `tags` ADD COLUMN `seriesInheritMode` TEXT NOT NULL DEFAULT 'EXISTING_AND_FUTURE'"
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `book_tag_exclusions` (
+                        `bookId` TEXT NOT NULL,
+                        `tagId` TEXT NOT NULL,
+                        `seriesKey` TEXT NOT NULL,
+                        PRIMARY KEY(`bookId`, `tagId`, `seriesKey`),
+                        FOREIGN KEY(`bookId`) REFERENCES `recent_files`(`bookId`) ON UPDATE NO ACTION ON DELETE CASCADE,
+                        FOREIGN KEY(`tagId`) REFERENCES `tags`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_book_tag_exclusions_tagId` ON `book_tag_exclusions` (`tagId`)")
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_book_tag_exclusions_seriesKey_tagId` ON `book_tag_exclusions` (`seriesKey`, `tagId`)"
+                )
+            }
+        }
+
         fun getDatabase(context: Context): AppDatabase {
             return INSTANCE ?: synchronized(this) {
                 CloudFolderPrivateStateMigrator.importLegacyState(context.applicationContext)
@@ -1162,7 +1188,7 @@ abstract class AppDatabase : RoomDatabase() {
                         MIGRATION_28_29, MIGRATION_29_30, MIGRATION_30_31, MIGRATION_31_32,
                         MIGRATION_32_33, MIGRATION_33_34, MIGRATION_34_35, MIGRATION_35_36,
                         MIGRATION_36_37, MIGRATION_37_38, MIGRATION_38_39, MIGRATION_39_40,
-                        MIGRATION_40_41
+                        MIGRATION_40_41, MIGRATION_41_42
                     )
                     .fallbackToDestructiveMigration(false)
                     .build()

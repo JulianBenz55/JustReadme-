@@ -63,6 +63,7 @@ internal fun unifiedShelfCountLabel(shelf: Shelf): String {
     if (shelf.id == SMART_SERIES_ID) {
         return pluralStringResource(R.plurals.series_count, shelf.childShelfCount, shelf.childShelfCount)
     }
+    LocalTagSeriesLabels.current[shelf.id]?.let { return it }
     if (isAuthorShelfId(shelf.id)) {
         val books = pluralStringResource(R.plurals.book_count, shelf.bookCount, shelf.bookCount)
         return if (shelf.childShelfCount > 0) {
@@ -373,6 +374,8 @@ internal fun UnifiedShelvesSection(
     onReorderShelf: (shelfId: String, orderedBookIds: List<String>) -> Unit = { _, _ -> },
     /** The two smart lists (Authors, Series) shown at the top; their shelves are part of [shelves]. */
     smartListRoots: List<Shelf> = emptyList(),
+    /** Opens the details of a series (volume count, tags of the whole series); null hides the menu. */
+    onManageSeries: ((String) -> Unit)? = null,
 ) {
     val selectedShelf = shelves.find { it.id == selectedShelfId }
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -410,8 +413,10 @@ internal fun UnifiedShelvesSection(
         pickAuthorPhoto.launch("image/*")
     }
     val isAuthorView = selectedShelf != null && isAuthorShelfId(selectedShelf.id)
-    val foldersLabel = if (isAuthorView) stringResource(R.string.section_series) else stringResource(R.string.section_folders)
-    val filesLabel = if (isAuthorView) stringResource(R.string.section_single_books) else stringResource(R.string.section_files)
+    // An author and a tag with series playlists both list series first and the books without one after.
+    val listsSeries = isAuthorView || (selectedShelf != null && selectedShelf.type == ShelfType.TAG && selectedShelf.childShelfIds.isNotEmpty())
+    val foldersLabel = if (listsSeries) stringResource(R.string.section_series) else stringResource(R.string.section_folders)
+    val filesLabel = if (listsSeries) stringResource(R.string.section_single_books) else stringResource(R.string.section_files)
     val childShelves = remember(shelves, selectedShelf, sortOrder, storedOrders) {
         val children = (selectedShelf?.childShelfIds?.mapNotNull { childId -> shelves.find { it.id == childId } } ?: emptyList())
             .sortedForLibrary(sortOrder)
@@ -516,6 +521,11 @@ internal fun UnifiedShelvesSection(
                         onPickPhoto = { pickPhotoFor(shelf) },
                         onRemovePhoto = { AuthorAvatarStore.remove(context, key) },
                     )
+                }
+                // A series (smart list or tag playlist) only offers its details; it is computed from metadata.
+                isVirtualSeriesShelfId(shelf.id) && onManageSeries != null -> {
+                    val seriesName = shelf.books.firstOrNull()?.seriesName?.trim().orEmpty()
+                    if (seriesName.isNotEmpty()) SeriesShelfActionsMenu(onManage = { onManageSeries(seriesName) })
                 }
                 // The other smart lists are computed from metadata: nothing to add, rename or reorder.
                 isVirtualShelfId(shelf.id) -> Unit

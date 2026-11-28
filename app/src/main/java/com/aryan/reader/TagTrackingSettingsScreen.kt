@@ -30,6 +30,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.aryan.reader.data.INHERIT_EXISTING
+import com.aryan.reader.data.INHERIT_EXISTING_AND_FUTURE
+import com.aryan.reader.data.INHERIT_SERIES_ONLY
 import com.aryan.reader.data.RereadMode
 import com.aryan.reader.data.SYSTEM_TAG_FINISHED
 import com.aryan.reader.data.SYSTEM_TAG_READING
@@ -54,6 +57,8 @@ internal fun TagTrackingSettingsScreen(
     onEnabledChanged: (String, Boolean) -> Unit,
     onDisplayOptionsChanged: (String, Boolean, Boolean, Boolean) -> Unit,
     onEditTag: (String) -> Unit,
+    /** (tagId, group series as playlists, default inherit mode of a whole series assigned to the tag) */
+    onSeriesRulesChanged: (String, Boolean, String) -> Unit = { _, _, _ -> },
 ) {
     val systemTags = remember(tags) { tags.filter { it.isSystemTag() }.sortedBy { it.sortOrder } }
     val customTags = remember(tags) {
@@ -165,6 +170,7 @@ internal fun TagTrackingSettingsScreen(
                 onEnabledChanged = onEnabledChanged,
                 onVisibilityChanged = onVisibilityChanged,
                 onDisplayOptionsChanged = onDisplayOptionsChanged,
+                onSeriesRulesChanged = onSeriesRulesChanged,
                 onEdit = null,
             )
         }
@@ -180,6 +186,7 @@ internal fun TagTrackingSettingsScreen(
                 onEnabledChanged = onEnabledChanged,
                 onVisibilityChanged = onVisibilityChanged,
                 onDisplayOptionsChanged = onDisplayOptionsChanged,
+                onSeriesRulesChanged = onSeriesRulesChanged,
                 onEdit = { onEditTag(tag.id) },
             )
         }
@@ -267,6 +274,7 @@ private fun TagManageCard(
     onEnabledChanged: (String, Boolean) -> Unit,
     onVisibilityChanged: (String, Boolean) -> Unit,
     onDisplayOptionsChanged: (String, Boolean, Boolean, Boolean) -> Unit,
+    onSeriesRulesChanged: (String, Boolean, String) -> Unit,
     onEdit: (() -> Unit)?,
 ) {
     var expanded by rememberSaveable(tag.id) { mutableStateOf(false) }
@@ -324,6 +332,29 @@ private fun TagManageCard(
                 checked = tag.showCount,
                 onCheckedChange = { onDisplayOptionsChanged(tag.id, tag.showIcon, tag.showDescription, it) },
             )
+            SettingsSwitchRow(
+                title = stringResource(R.string.tag_opt_group_series),
+                summary = stringResource(R.string.tag_opt_group_series_summary),
+                checked = tag.groupSeries,
+                onCheckedChange = { onSeriesRulesChanged(tag.id, it, tag.seriesInheritMode) },
+            )
+            Text(
+                stringResource(R.string.tag_opt_series_inherit),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp),
+            )
+            listOf(
+                INHERIT_SERIES_ONLY to R.string.series_mode_only,
+                INHERIT_EXISTING to R.string.series_mode_existing,
+                INHERIT_EXISTING_AND_FUTURE to R.string.series_mode_existing_future,
+            ).forEach { (mode, label) ->
+                SettingsRadioRow(
+                    title = stringResource(label),
+                    selected = tag.seriesInheritMode == mode,
+                    onClick = { onSeriesRulesChanged(tag.id, tag.groupSeries, mode) },
+                )
+            }
             if (onEdit != null) {
                 TextButton(onClick = onEdit, modifier = Modifier.padding(horizontal = 8.dp)) {
                     Text(stringResource(R.string.action_edit))

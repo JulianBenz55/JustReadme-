@@ -50,3 +50,10 @@ MainViewModel nicht weiter vergrößern; DB ist Quelle der Wahrheit; keine beste
 - Neue Strings nur in values (EN) und values-de; andere Sprachen fallen auf EN zurück (ggf. Lint MissingTranslation prüfen).
 - Einzelne Auto-Zuordnung pro System-Tag außer Reading/Finished (Spec 2.2) fehlt weiterhin, da nur diese zwei automatisch sind.
 - Offen: Phase 3 UI (Reihe einem Tag zuordnen mit Modus-Auswahl, gruppierte Reihenansicht, Fortschrittstext, UI für knownVolumeCount/isStoryComplete/coversWholeWork), `flushReadingPosition` in Readern, PDF-Seitenzahl, Backup/Sync.
+
+## Phase 3 (Stand 2026-11-28, ungetestet, DB v42)
+- Lesetracker: `ReadingSessionTracker` hat einen zweiten `PageReadTracker` (`bookTracker`, Mindestzeit aus Einstellung) -> `BookPageReadBridge` -> `RecentFilesRepository.recordPagesRead`: speichert echte Seiten (`p:<n>`, PDF echte Seiten, EPUB schriftgrößenunabhängige virtuelle Seiten) sofort, aktualisiert Reading/Finished und Reihenstatus. Alte Positions-Gate-Aufrufe in `update*ReadingPosition` entfernt (sonst Doppelzählung). Seite zählt direkt nach Ablauf der Mindestzeit (Dwell-Check), beim Pausieren/Schließen sofort.
+- Neue Tabelle `book_tag_exclusions` + `removeTagFromBookIncludingInherited`: ein geerbtes Schlagwort (z.B. To Read) wird pro Band entfernt, die Reihe behält es für die anderen Bände. Planner kennt `excluded`.
+- `TagEntity.groupSeries` / `seriesInheritMode` (pro Schlagwort, Einstellungen -> Schlagwörter verwalten).
+- UI: `UnifiedLibraryTagSeries.kt` (Playlists im Schlagwort, Kopf mit Fortschritt, "Reihe verwalten" mit Bandanzahl/abgeschlossen/Schlagwörter+Modus, "Reihe hinzufügen"). Finished-Ansicht zeigt "2/?".
+- Offen: Anzeige gelesener Seiten im Buch-Detail, `coversWholeWork`-UI, Backup/Sync der neuen Tabellen, Kompilieren/Testen.

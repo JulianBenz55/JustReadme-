@@ -2838,6 +2838,7 @@ fun EpubReaderHost(
             firstPage = visiblePages.first(),
             lastPage = visiblePages.last(),
             totalPages = bookPaginator.totalPageCount,
+            totalChars = statsTotalChars,
         )
     }
 

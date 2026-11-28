@@ -13,6 +13,31 @@ import kotlinx.coroutines.launch
 import timber.log.Timber
 import java.util.concurrent.atomic.AtomicBoolean
 
+/**
+ * Takes [tagId] off one volume: the direct tag and, if the volume only had it through its series,
+ * the inherited row too, remembering an exclusion so the reconciler does not put it back.
+ * Must run inside a transaction. Returns true if anything was removed.
+ */
+internal suspend fun removeTagFromBookIncludingInherited(
+    tagDao: TagDao,
+    seriesDao: SeriesDao,
+    bookId: String,
+    tagId: String
+): Boolean {
+    var removed = false
+    if (tagDao.countBookTag(bookId, tagId) > 0) {
+        tagDao.removeTagFromBook(tagId, bookId)
+        removed = true
+    }
+    val inherited = seriesDao.getInheritedFor(bookId, tagId)
+    if (inherited.isNotEmpty()) {
+        seriesDao.insertExclusions(inherited.map { BookTagExclusionEntity(it.bookId, it.tagId, it.seriesKey) })
+        inherited.forEach { seriesDao.deleteInherited(it.bookId, it.tagId, it.seriesKey) }
+        removed = true
+    }
+    return removed
+}
+
 /** Tags: definitions, visibility, manual/automatic assignments, series assignments and inheritance. */
 class TagRepository(private val database: AppDatabase) {
     private val tagDao = database.tagDao()
@@ -34,13 +59,28 @@ class TagRepository(private val database: AppDatabase) {
     suspend fun setDisplayOptions(tagId: String, showIcon: Boolean, showDescription: Boolean, showCount: Boolean) =
         tagDao.setDisplayOptions(tagId, showIcon, showDescription, showCount)
 
-    /** Manual assignment; never touched by the automatic tracker's on/off switch. */
-    suspend fun assignToBooks(tagId: String, bookIds: Collection<String>) {
-        database.withTransaction { bookIds.forEach { tagDao.insertBookTagCrossRef(BookTagCrossRef(it, tagId)) } }
+    /** Series rules of a tag: group its series as playlists, and the default inheritance of a series assigned to it. */
+    suspend fun setSeriesRules(tagId: String, groupSeries: Boolean, inheritMode: String) {
+        val mode = if (inheritMode in INHERIT_MODES) inheritMode else INHERIT_EXISTING_AND_FUTURE
+        tagDao.setSeriesRules(tagId, groupSeries, mode)
     }
 
+    /** Manual assignment; never touched by the automatic tracker's on/off switch. */
+    suspend fun assignToBooks(tagId: String, bookIds: Collection<String>) {
+        database.withTransaction {
+            bookIds.forEach {
+                tagDao.insertBookTagCrossRef(BookTagCrossRef(it, tagId))
+                // An explicit assignment overrides an earlier "not this volume".
+                seriesDao.deleteExclusionsForBookTag(it, tagId)
+            }
+        }
+    }
+
+    /** Removes the tag from the volumes, including a tag they only got through their series. */
     suspend fun removeFromBooks(tagId: String, bookIds: Collection<String>) {
-        database.withTransaction { bookIds.forEach { tagDao.removeTagFromBook(tagId, it) } }
+        database.withTransaction {
+            bookIds.forEach { removeTagFromBookIncludingInherited(tagDao, seriesDao, it, tagId) }
+        }
     }
 
     /**
@@ -61,6 +101,8 @@ class TagRepository(private val database: AppDatabase) {
             seriesDao.insertSeriesIfAbsent(SeriesEntity(key, seriesName.trim(), createdAt = now))
             seriesDao.upsertAssignment(SeriesTagAssignmentEntity(key, tagId, inheritMode, isAutomatic, now))
             seriesDao.deleteInheritedForAssignment(key, tagId)
+            // Assigning the series again is an explicit "all of it": earlier exclusions no longer apply.
+            seriesDao.deleteExclusionsForAssignment(key, tagId)
             if (inheritMode != INHERIT_SERIES_ONLY) {
                 val volumes = seriesDao.getSeriesBookRows().filter { seriesKeyOf(it.seriesName) == key }
                 seriesDao.insertInherited(volumes.map { BookTagInheritedEntity(it.bookId, tagId, key) })
@@ -73,6 +115,7 @@ class TagRepository(private val database: AppDatabase) {
         val key = seriesKeyOf(seriesName)
         database.withTransaction {
             seriesDao.deleteInheritedForAssignment(key, tagId)
+            seriesDao.deleteExclusionsForAssignment(key, tagId)
             seriesDao.deleteAssignment(key, tagId)
         }
     }
@@ -128,10 +171,12 @@ class SeriesRepository(private val database: AppDatabase) {
             }
             val assignments = seriesDao.getAllAssignments()
             val existing = seriesDao.getAllInherited().map { InheritedRef(it.bookId, it.tagId, it.seriesKey) }.toSet()
+            val excluded = seriesDao.getAllExclusions().map { InheritedRef(it.bookId, it.tagId, it.seriesKey) }.toSet()
             val plan = TagInheritancePlanner.plan(
                 volumesBySeries,
                 assignments.map { InheritanceAssignment(it.seriesKey, it.tagId, it.inheritMode) },
-                existing
+                existing,
+                excluded
             )
             plan.toRemove.forEach { seriesDao.deleteInherited(it.bookId, it.tagId, it.seriesKey) }
             seriesDao.insertInherited(plan.toAdd.map { BookTagInheritedEntity(it.bookId, it.tagId, it.seriesKey) })
@@ -181,6 +226,13 @@ class ReadingPositionRecorder(
     /** Call when the reader pauses or closes. */
     suspend fun flush(bookId: String, totalUnits: Int? = null, now: Long = System.currentTimeMillis()): Int =
         persist(bookId, gate.flush(bookId, now), totalUnits, now)
+
+    /**
+     * Stores positions that something else already confirmed as read (the reader's page tracker
+     * waits for the dwell time itself), without the in-memory gate. Returns how many were new.
+     */
+    suspend fun recordConfirmed(bookId: String, positionKeys: List<String>, totalUnits: Int?, now: Long = System.currentTimeMillis()): Int =
+        persist(bookId, positionKeys, totalUnits, now)
 
     suspend fun setCoversWholeWork(bookId: String, coversWholeWork: Boolean) {
         readDao.upsertWorkInfo(BookWorkInfoEntity(bookId, coversWholeWork))
@@ -284,7 +336,14 @@ class ReadingStatusTracker(
                 SeriesTagAssignmentEntity(key, tagId, INHERIT_SERIES_ONLY, isAutomatic = true, createdAt = now)
             )
         }
-        if (removeToRead) removeAuto(key, SYSTEM_TAG_TO_READ, onlyAutomatic = false)
+        // A "To Read" that the volumes inherit shrinks volume by volume (the book tracker takes it
+        // off each volume that is started); only a series-wide To Read without volumes goes at once.
+        if (removeToRead) {
+            val toRead = seriesDao.getAssignment(key, SYSTEM_TAG_TO_READ)
+            if (toRead != null && toRead.inheritMode == INHERIT_SERIES_ONLY) {
+                removeAuto(key, SYSTEM_TAG_TO_READ, onlyAutomatic = false)
+            }
+        }
     }
 
     private suspend fun removeAuto(key: String, tagId: String, onlyAutomatic: Boolean = true) {
@@ -294,3 +353,5 @@ class ReadingStatusTracker(
         seriesDao.deleteAssignment(key, tagId)
     }
 }
+
+private val INHERIT_MODES = setOf(INHERIT_SERIES_ONLY, INHERIT_EXISTING, INHERIT_EXISTING_AND_FUTURE)

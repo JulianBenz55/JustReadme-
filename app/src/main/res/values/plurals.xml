@@ -223,4 +223,9 @@
         <item quantity="other">%1$d series</item>
     </plurals>
 
+
+    <plurals name="volume_count">
+        <item quantity="one">%1$d volume</item>
+        <item quantity="other">%1$d volumes</item>
+    </plurals>
 </resources>

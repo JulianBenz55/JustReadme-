@@ -92,6 +92,22 @@ interface SeriesDao {
     @Query("DELETE FROM book_tag_inherited WHERE seriesKey = :seriesKey AND tagId = :tagId")
     suspend fun deleteInheritedForAssignment(seriesKey: String, tagId: String)
 
+    @Query("SELECT * FROM book_tag_inherited WHERE bookId = :bookId AND tagId = :tagId")
+    suspend fun getInheritedFor(bookId: String, tagId: String): List<BookTagInheritedEntity>
+
+    // ---- exclusions (a volume that must not inherit a tag again) ----
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertExclusions(rows: List<BookTagExclusionEntity>)
+
+    @Query("SELECT * FROM book_tag_exclusions")
+    suspend fun getAllExclusions(): List<BookTagExclusionEntity>
+
+    @Query("DELETE FROM book_tag_exclusions WHERE bookId = :bookId AND tagId = :tagId")
+    suspend fun deleteExclusionsForBookTag(bookId: String, tagId: String)
+
+    @Query("DELETE FROM book_tag_exclusions WHERE seriesKey = :seriesKey AND tagId = :tagId")
+    suspend fun deleteExclusionsForAssignment(seriesKey: String, tagId: String)
+
     /** Direct plus inherited tags of every book; the one source the UI should use for "tags of a book". */
     @Query(
         "SELECT bookId, tagId FROM book_tag_cross_ref " +

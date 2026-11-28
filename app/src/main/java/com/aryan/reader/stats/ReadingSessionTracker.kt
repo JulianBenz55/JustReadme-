@@ -55,6 +55,9 @@ object ReadingSessionTracker {
     /** Scroll positions of web pages are counted as one page per screen height; far more than any book. */
     private const val WEB_PAGE_SPACE = 100_000
 
+    private const val BOOK_DEFAULT_DWELL_MS = 4_000L
+    private const val DWELL_CHECK_SLACK_MS = 150L
+
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val lock = Any()
     private var appContext: Context? = null
@@ -73,6 +76,35 @@ object ReadingSessionTracker {
         evaluateGoalLocked()
     }
 
+    /**
+     * Second page tracker with its own dwell time (a setting) that feeds the per-book read pages
+     * (tags, series progress). It sees exactly the same viewports as [pageTracker] but counts a page
+     * once per book for good, not once per day.
+     */
+    private val bookTracker = PageReadTracker(
+        ledger = BookPageLedger(),
+        clock = System::currentTimeMillis,
+        today = LocalDate::now,
+        dwellProvider = { BookPageReadBridge.sink?.minDwellMs() ?: BOOK_DEFAULT_DWELL_MS },
+    ) { _, _ -> }
+
+    private var dwellCheckJob: Job? = null
+
+    /**
+     * Counts the page that is on screen as soon as it has been there long enough, without waiting for
+     * the next page turn or the 10 s tick: the reading state follows the page the person is reading.
+     */
+    private fun scheduleDwellCheckLocked() {
+        dwellCheckJob?.cancel()
+        dwellCheckJob = scope.launch {
+            delay(pageTracker.dwellMs() + DWELL_CHECK_SLACK_MS)
+            synchronized(lock) { pageTracker.checkpoint() }
+            val rest = bookTracker.dwellMs() - pageTracker.dwellMs()
+            if (rest > 0) delay(rest)
+            synchronized(lock) { bookTracker.checkpoint() }
+        }
+    }
+
     fun start(context: Context) {
         synchronized(lock) {
             if (tickJob?.isActive == true) return
@@ -83,12 +115,14 @@ object ReadingSessionTracker {
             lastTickMs = now
             lastActivityMs = now
             pageTracker.resume()
+            bookTracker.resume()
             tickJob = scope.launch {
                 while (true) {
                     delay(TICK_MS)
                     synchronized(lock) {
                         tickLocked()
                         pageTracker.checkpoint()
+                        bookTracker.checkpoint()
                     }
                 }
             }
@@ -99,7 +133,10 @@ object ReadingSessionTracker {
         synchronized(lock) {
             if (tickJob == null) return
             tickLocked()
+            // The page on screen is counted now if it was there long enough (reader paused or closed).
             pageTracker.pause()
+            bookTracker.pause()
+            dwellCheckJob?.cancel()
             tickJob?.cancel()
             tickJob = null
         }
@@ -111,6 +148,8 @@ object ReadingSessionTracker {
             if (tickJob == null) return
             touchLocked()
             pageTracker.onViewport(key, totalPages, page, page)
+            bookTracker.onViewport(key, totalPages, page, page)
+            scheduleDwellCheckLocked()
         }
     }
 
@@ -118,11 +157,24 @@ object ReadingSessionTracker {
      * Paginated EPUB: record the paginator's actual visible page range.
      * Unlike virtual pages, these numbers match the pages shown by the reader.
      */
-    fun onEpubPages(key: String, firstPage: Int, lastPage: Int, totalPages: Int) {
+    fun onEpubPages(key: String, firstPage: Int, lastPage: Int, totalPages: Int, totalChars: Int = 0) {
         synchronized(lock) {
             if (tickJob == null) return
             touchLocked()
+            lastEpubViewportMs = System.currentTimeMillis()
             pageTracker.onViewport(key, totalPages, firstPage, lastPage)
+            // The pager's page numbers change with font and screen size; the per-book record uses
+            // font-independent virtual pages, so the visible range is converted by its text share.
+            if (totalChars > 0 && totalPages > 0) {
+                val pages = PageReadTracker.virtualPageCount(totalChars)
+                val range = PageReadTracker.virtualRange(
+                    firstPage.toDouble() / totalPages,
+                    (lastPage + 1).toDouble() / totalPages,
+                    pages,
+                )
+                bookTracker.onViewport(key, pages, range.first, range.last)
+            }
+            scheduleDwellCheckLocked()
         }
     }
 
@@ -139,6 +191,8 @@ object ReadingSessionTracker {
             val pages = PageReadTracker.virtualPageCount(totalChars)
             val range = PageReadTracker.virtualRange(startFraction, endFraction, pages)
             pageTracker.onViewport(key, pages, range.first, range.last)
+            bookTracker.onViewport(key, pages, range.first, range.last)
+            scheduleDwellCheckLocked()
         }
     }
 
@@ -156,6 +210,8 @@ object ReadingSessionTracker {
             val fraction = progressPercent.coerceIn(0f, 100f) / 100.0
             val range = PageReadTracker.virtualRange(fraction, fraction, pages)
             pageTracker.onViewport(key, pages, range.first, range.last)
+            bookTracker.onViewport(key, pages, range.first, range.last)
+            scheduleDwellCheckLocked()
         }
     }
 
@@ -167,6 +223,7 @@ object ReadingSessionTracker {
             touchLocked()
             val screen = (scrollY.coerceAtLeast(0) / viewportHeight).coerceIn(0, WEB_PAGE_SPACE - 1)
             pageTracker.onViewport(key, WEB_PAGE_SPACE, screen, screen)
+            scheduleDwellCheckLocked()
         }
     }
 

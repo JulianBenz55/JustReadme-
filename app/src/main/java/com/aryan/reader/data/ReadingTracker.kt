@@ -233,8 +233,9 @@ class ReadingTracker(
     }
 
     private suspend fun removeTag(bookId: String, tagId: String, reason: String, progress: Float, sessionId: Long, now: Long) {
-        if (tagDao.countBookTag(bookId, tagId) == 0) return
-        tagDao.removeTagFromBook(tagId, bookId)
+        // Also covers a tag the volume only has through its series (e.g. a whole series in "To Read"):
+        // it is taken off this volume alone and the series keeps it for the other volumes.
+        if (!removeTagFromBookIncludingInherited(tagDao, database.seriesDao(), bookId, tagId)) return
         trackingDao.insertEvent(
             TagTrackingEventEntity(
                 bookId = bookId,

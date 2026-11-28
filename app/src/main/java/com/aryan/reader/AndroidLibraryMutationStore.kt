@@ -83,15 +83,12 @@ internal class AndroidLibraryMutationStore(
     }
 
     override suspend fun assignTagToBooks(tagId: String, bookIds: Set<String>) {
-        withContext(Dispatchers.IO) {
-            bookIds.forEach { tagDao.insertBookTagCrossRef(BookTagCrossRef(it, tagId)) }
-        }
+        withContext(Dispatchers.IO) { TagRepository(database).assignToBooks(tagId, bookIds) }
     }
 
     override suspend fun removeTagFromBooks(tagId: String, bookIds: Set<String>) {
-        withContext(Dispatchers.IO) {
-            bookIds.forEach { tagDao.removeTagFromBook(tagId, it) }
-        }
+        // Also removes a tag a volume only has through its series (and remembers that on purpose).
+        withContext(Dispatchers.IO) { TagRepository(database).removeFromBooks(tagId, bookIds) }
     }
 
     override suspend fun deleteTag(tagId: String) {
@@ -163,8 +160,9 @@ internal class AndroidLibraryMutationStore(
             database.withTransaction {
                 val changed = tagDao.updateCustomTagDetails(tagId, name, description, icon, color)
                 if (changed > 0) {
-                    addBookIds.forEach { tagDao.insertBookTagCrossRef(BookTagCrossRef(it, tagId)) }
-                    removeBookIds.forEach { tagDao.removeTagFromBook(tagId, it) }
+                    val tags = TagRepository(database)
+                    tags.assignToBooks(tagId, addBookIds)
+                    tags.removeFromBooks(tagId, removeBookIds)
                 }
             }
         }

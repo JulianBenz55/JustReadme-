@@ -92,12 +92,14 @@ import androidx.compose.material3.windowsizeclass.WindowWidthSizeClass
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
+import com.aryan.reader.data.SYSTEM_TAG_FINISHED
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -193,6 +195,10 @@ fun UnifiedLibraryScreen(
     }
     var selectedShelfId by rememberSaveable { mutableStateOf<String?>(null) }
     var selectedTagId by rememberSaveable { mutableStateOf<String?>(null) }
+    // An opened series playlist inside the open tag, and the dialogs that belong to series.
+    var selectedTagSeriesId by rememberSaveable { mutableStateOf<String?>(null) }
+    var manageSeriesName by remember { mutableStateOf<String?>(null) }
+    var showAddSeriesToTag by remember { mutableStateOf(false) }
     var showTrackingSettings by rememberSaveable { mutableStateOf(false) }
     var showTagEditor by rememberSaveable { mutableStateOf(false) }
     var editingTagId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -441,11 +447,30 @@ fun UnifiedLibraryScreen(
     val tagCounts = remember(uiState.rawLibraryFiles) { tagBookCounts(uiState.rawLibraryFiles) }
     val booksWithTagCount = remember(uiState.rawLibraryFiles) { uiState.rawLibraryFiles.count { it.tags.isNotEmpty() } }
     val selectedTag = selectedTagId?.let { id -> uiState.allTags.find { it.id == id } }
-    val tagShelf = remember(selectedTag, uiState.rawLibraryFiles) {
-        selectedTag?.let { tag ->
+    val vellumRepos = rememberVellumRepos()
+    val seriesAssignments by remember(vellumRepos) { vellumRepos.tags.observeSeriesAssignments() }
+        .collectAsState(initial = emptyList())
+    val seriesRows by remember(vellumRepos) { vellumRepos.series.observeSeries() }
+        .collectAsState(initial = emptyList())
+    val seriesInfoByKey = remember(seriesRows) { seriesRows.associateBy { it.seriesKey } }
+    // Volumes of one series are one playlist entry in a tag (unless the tag's own rule says otherwise).
+    val tagSeriesView = remember(selectedTag, uiState.rawLibraryFiles, seriesInfoByKey, seriesAssignments) {
+        selectedTag?.takeIf { it.groupSeries }?.let { tag ->
+            val tagBooks = uiState.rawLibraryFiles.filter { book -> book.tags.any { it.id == tag.id } }
+            buildTagSeriesView(tag, tagBooks, uiState.rawLibraryFiles, seriesInfoByKey, seriesAssignments)
+        }
+    }
+    val tagShelf = remember(selectedTag, uiState.rawLibraryFiles, tagSeriesView) {
+        tagSeriesView?.root ?: selectedTag?.let { tag ->
             val tagBooks = uiState.rawLibraryFiles.filter { book -> book.tags.any { it.id == tag.id } }
             Shelf(id = "tag_${tag.id}", name = tag.name, type = ShelfType.TAG, books = tagBooks, directBooks = tagBooks)
         }
+    }
+    // Ignores a stale id (another tag was opened, the series left the tag).
+    val openTagSeries = tagSeriesView?.all?.find { it.id == selectedTagSeriesId && isTagSeriesShelfId(it.id) }
+    val tagSeriesLabels = remember(tagSeriesView, selectedTag) {
+        val finishedView = selectedTag?.id == SYSTEM_TAG_FINISHED
+        tagSeriesView?.stats?.mapValues { (_, stats) -> tagSeriesCountLabel(context, stats, finishedView) }.orEmpty()
     }
     val inTagDetail = section == UnifiedLibrarySection.TAGS && tagShelf != null
     val inTrackingSettings = section == UnifiedLibrarySection.TAGS && showTrackingSettings && tagShelf == null
@@ -461,7 +486,7 @@ fun UnifiedLibraryScreen(
         } else if (inTrackingSettings) {
             showTrackingSettings = false
         } else if (inTagDetail) {
-            selectedTagId = null
+            if (openTagSeries != null) selectedTagSeriesId = null else selectedTagId = null
         } else {
             navigateShelfUp()
         }
@@ -711,9 +736,15 @@ fun UnifiedLibraryScreen(
                 } else {
                     UnifiedLibraryTopBar(
                         section = section,
-                        selectedShelf = if (inTagDetail) tagShelf else selectedShelfId?.let { id -> allShelves.find { it.id == id } },
+                        selectedShelf = if (inTagDetail) (openTagSeries ?: tagShelf) else selectedShelfId?.let { id -> allShelves.find { it.id == id } },
                         onMenuClick = { scope.launch { drawerState.open() } },
-                        onBackFromShelf = { if (inTagDetail) selectedTagId = null else navigateShelfUp() },
+                        onBackFromShelf = {
+                            if (inTagDetail) {
+                                if (openTagSeries != null) selectedTagSeriesId = null else selectedTagId = null
+                            } else {
+                                navigateShelfUp()
+                            }
+                        },
                         uiState = uiState,
                         onAccountClick = { scope.launch { accountDrawerState.open() } },
                         searchQuery = if (section == UnifiedLibrarySection.HOME) query else null,
@@ -841,6 +872,7 @@ fun UnifiedLibraryScreen(
                             modifier = Modifier.padding(padding),
                             shelves = allShelves,
                             smartListRoots = virtualShelves.roots,
+                            onManageSeries = { name -> manageSeriesName = name },
                             selectedShelfId = selectedShelfId,
                             selectedBookIds = uiState.contextualActionItems.mapTo(mutableSetOf()) { it.bookId },
                             downloadingBookIds = uiState.downloadingBookIds,
@@ -879,6 +911,9 @@ fun UnifiedLibraryScreen(
                             counts = tagCounts,
                             onEnabledChanged = viewModel::setTagEnabled,
                             onDisplayOptionsChanged = viewModel::setTagDisplayOptions,
+                            onSeriesRulesChanged = { tagId, groupSeries, mode ->
+                                scope.launch { vellumRepos.tags.setSeriesRules(tagId, groupSeries, mode) }
+                            },
                             onEditTag = { tagId ->
                                 editingTagId = tagId
                                 showTagEditor = true
@@ -904,26 +939,42 @@ fun UnifiedLibraryScreen(
                         )
                     } else {
                       Column(modifier = Modifier.padding(padding)) {
-                        selectedTag?.let { openTag ->
-                            TagDetailHeader(
-                                tag = openTag,
-                                count = tagCounts[openTag.id] ?: 0,
-                                onEdit = if (openTag.isSystemTag()) null else ({
-                                    editingTagId = openTag.id
-                                    showTagEditor = true
-                                }),
+                        if (openTagSeries != null) {
+                            TagSeriesHeader(
+                                name = tagSeriesView?.names?.get(openTagSeries.id) ?: openTagSeries.name,
+                                stats = tagSeriesView?.stats?.get(openTagSeries.id),
+                                onManage = { manageSeriesName = tagSeriesView?.names?.get(openTagSeries.id) ?: openTagSeries.name },
                             )
+                        } else {
+                            selectedTag?.let { openTag ->
+                                TagDetailHeader(
+                                    tag = openTag,
+                                    count = tagCounts[openTag.id] ?: 0,
+                                    onEdit = if (openTag.isSystemTag()) null else ({
+                                        editingTagId = openTag.id
+                                        showTagEditor = true
+                                    }),
+                                    onAddSeries = if (openTag.groupSeries) ({ showAddSeriesToTag = true }) else null,
+                                )
+                            }
                         }
+                        CompositionLocalProvider(LocalTagSeriesLabels provides tagSeriesLabels) {
                         UnifiedShelvesSection(
                             modifier = Modifier.weight(1f),
-                            shelves = listOf(shelfOfTag),
-                            selectedShelfId = shelfOfTag.id,
+                            shelves = tagSeriesView?.all ?: listOf(shelfOfTag),
+                            selectedShelfId = openTagSeries?.id ?: shelfOfTag.id,
                             selectedBookIds = uiState.contextualActionItems.mapTo(mutableSetOf()) { it.bookId },
                             downloadingBookIds = uiState.downloadingBookIds,
                             usePdfFileNameAsDisplayName = uiState.usePdfFileNameAsDisplayName,
                             widthSizeClass = widthSizeClass,
-                            onShelfSelected = {},
-                            onBreadcrumbNavigate = { selectedTagId = null },
+                            onShelfSelected = { shelf ->
+                                if (isTagSeriesShelfId(shelf.id)) selectedTagSeriesId = shelf.id
+                            },
+                            onBreadcrumbNavigate = { entryId ->
+                                // The tag's own entry shows the tag again; the home entry leaves the tag.
+                                selectedTagSeriesId = null
+                                if (entryId != shelfOfTag.id) selectedTagId = null
+                            },
                             onRenameShelf = {},
                             onDeleteShelf = {},
                             onAddBooks = {},
@@ -934,7 +985,9 @@ fun UnifiedLibraryScreen(
                                 else overviewBookId = item.bookId
                             },
                             sortOrder = uiState.sortOrder,
+                            onManageSeries = { name -> manageSeriesName = name },
                         )
+                        }
                       }
                     }
                 }
@@ -1203,6 +1256,21 @@ fun UnifiedLibraryScreen(
                     }
                 },
             )
+        }
+    }
+    manageSeriesName?.let { name ->
+        SeriesManageDialog(seriesName = name, tags = uiState.allTags, onDismiss = { manageSeriesName = null })
+    }
+    if (showAddSeriesToTag) {
+        val tagForSeries = selectedTag
+        if (tagForSeries != null) {
+            AddSeriesToTagDialog(
+                tag = tagForSeries,
+                libraryBooks = uiState.rawLibraryFiles,
+                onDismiss = { showAddSeriesToTag = false },
+            )
+        } else {
+            showAddSeriesToTag = false
         }
     }
     if (showAdvancedFilters) {

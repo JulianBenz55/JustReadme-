@@ -73,10 +73,11 @@ private const val AUTHOR_SERIES_MARK = "::series::"
 internal fun isAuthorShelfId(id: String): Boolean = id.startsWith(AUTHOR_PREFIX) && !id.contains(AUTHOR_SERIES_MARK)
 
 /** A series shelf, either below an author or in the global series list. */
-internal fun isVirtualSeriesShelfId(id: String): Boolean = id.startsWith(SERIES_PREFIX) || id.contains(AUTHOR_SERIES_MARK)
+internal fun isVirtualSeriesShelfId(id: String): Boolean =
+    id.startsWith(SERIES_PREFIX) || id.contains(AUTHOR_SERIES_MARK) || isTagSeriesShelfId(id)
 
 internal fun isVirtualShelfId(id: String): Boolean =
-    id.startsWith("smart::") || id.startsWith(AUTHOR_PREFIX) || id.startsWith(SERIES_PREFIX)
+    id.startsWith("smart::") || id.startsWith(AUTHOR_PREFIX) || id.startsWith(SERIES_PREFIX) || isTagSeriesShelfId(id)
 
 internal fun authorKeyOfShelfId(id: String): String = id.removePrefix(AUTHOR_PREFIX)
 

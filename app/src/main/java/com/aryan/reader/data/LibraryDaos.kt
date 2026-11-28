@@ -73,6 +73,9 @@ interface TagDao {
     @Query("UPDATE tags SET showIcon = :showIcon, showDescription = :showDescription, showCount = :showCount WHERE id = :tagId")
     suspend fun setDisplayOptions(tagId: String, showIcon: Boolean, showDescription: Boolean, showCount: Boolean)
 
+    @Query("UPDATE tags SET groupSeries = :groupSeries, seriesInheritMode = :inheritMode WHERE id = :tagId")
+    suspend fun setSeriesRules(tagId: String, groupSeries: Boolean, inheritMode: String)
+
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertBookTagCrossRef(crossRef: BookTagCrossRef)
 

@@ -158,6 +158,8 @@ internal fun TagDetailHeader(
     tag: TagEntity,
     count: Int,
     onEdit: (() -> Unit)?,
+    /** Adds a whole series to this tag; null hides the button. */
+    onAddSeries: (() -> Unit)? = null,
 ) {
     Row(
         modifier = Modifier
@@ -188,6 +190,11 @@ internal fun TagDetailHeader(
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
+            }
+        }
+        if (onAddSeries != null) {
+            IconButton(onClick = onAddSeries) {
+                Icon(Icons.Default.Add, contentDescription = stringResource(R.string.tag_series_add))
             }
         }
         if (onEdit != null) {

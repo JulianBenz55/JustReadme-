@@ -49,27 +49,81 @@ object TagInheritancePlanner {
      * Compares the inherited rows that should exist with those that do. Only EXISTING_AND_FUTURE
      * adds rows for volumes after the assignment; EXISTING is a snapshot taken at assign time and
      * is only cleaned up (volume left the series), never extended. Direct tags are not involved.
+     * A volume listed in [excluded] never gets the tag back (it was taken off on purpose).
      */
     fun plan(
         volumesBySeries: Map<String, Set<String>>,
         assignments: List<InheritanceAssignment>,
-        existing: Set<InheritedRef>
+        existing: Set<InheritedRef>,
+        excluded: Set<InheritedRef> = emptySet()
     ): InheritancePlan {
         val inheriting = assignments.filter { it.inheritMode != INHERIT_SERIES_ONLY }
             .associateBy { it.seriesKey to it.tagId }
         val toRemove = existing.filter { ref ->
             val a = inheriting[ref.seriesKey to ref.tagId]
-            a == null || ref.bookId !in volumesBySeries[ref.seriesKey].orEmpty()
+            a == null || ref.bookId !in volumesBySeries[ref.seriesKey].orEmpty() || ref in excluded
         }.toSet()
         val toAdd = HashSet<InheritedRef>()
         inheriting.values.filter { it.inheritMode == INHERIT_EXISTING_AND_FUTURE }.forEach { a ->
             volumesBySeries[a.seriesKey].orEmpty().forEach { bookId ->
                 val ref = InheritedRef(bookId, a.tagId, a.seriesKey)
-                if (ref !in existing) toAdd += ref
+                if (ref !in existing && ref !in excluded) toAdd += ref
             }
         }
         return InheritancePlan(toAdd, toRemove)
     }
+}
+
+// ---------------------------------------------------------------- series playlists in tag views
+
+/** One volume as the tag view needs it: its place in the series and whether it is read. */
+data class PlaylistVolume(val bookId: String, val finished: Boolean, val started: Boolean)
+
+/** Header numbers of a series playlist inside one tag's view. */
+data class SeriesPlaylistStats(
+    /** Volumes of the series that are in this tag (the playlist's content). */
+    val inTag: Int,
+    /** Finished volumes of the whole series (in the library). */
+    val finished: Int,
+    /** Known size of the series: the larger of the volumes owned and the entered volume count; null = unknown. */
+    val total: Int?,
+    val status: SeriesStatus
+)
+
+object SeriesPlaylistRules {
+    /**
+     * [libraryVolumes] are all owned volumes of the series, [inTagBookIds] the ones the tag view
+     * lists. The total is only known when the user entered a volume count or the story is marked
+     * complete; owned volumes alone are a lower bound, so the header then shows "2/?".
+     */
+    fun stats(
+        libraryVolumes: List<PlaylistVolume>,
+        inTagBookIds: Set<String>,
+        knownVolumeCount: Int?,
+        storyComplete: Boolean
+    ): SeriesPlaylistStats {
+        val progress = SeriesProgressCalculator.calculate(
+            libraryVolumes.map { VolumeState(it.finished, it.started) },
+            knownVolumeCount,
+            storyComplete
+        )
+        val total = when {
+            knownVolumeCount != null && knownVolumeCount > 0 -> maxOf(knownVolumeCount, libraryVolumes.size)
+            storyComplete -> libraryVolumes.size
+            else -> null
+        }
+        return SeriesPlaylistStats(
+            inTag = libraryVolumes.count { it.bookId in inTagBookIds },
+            finished = progress.finishedVolumes,
+            total = total,
+            status = progress.status
+        )
+    }
+
+    /** "2/?" for the Finished view, "6 of 7" style numbers for every other tag. */
+    fun headerNumbers(stats: SeriesPlaylistStats, finishedView: Boolean): Pair<Int, String> =
+        if (finishedView) stats.finished to (stats.total?.toString() ?: "?")
+        else stats.inTag to (stats.total?.toString() ?: "?")
 }
 
 // ---------------------------------------------------------------- read page gate

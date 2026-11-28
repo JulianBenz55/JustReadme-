@@ -159,4 +159,9 @@
         <item quantity="other">%1$d Reihen</item>
     </plurals>
 
+
+    <plurals name="volume_count">
+        <item quantity="one">%1$d Band</item>
+        <item quantity="other">%1$d Bände</item>
+    </plurals>
 </resources>

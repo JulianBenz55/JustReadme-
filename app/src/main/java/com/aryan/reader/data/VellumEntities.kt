@@ -88,6 +88,38 @@ data class BookTagInheritedEntity(
 )
 
 /**
+ * A volume that must NOT inherit a tag from its series although the series assignment would give
+ * it: the tag was taken off this volume on purpose (by the user or by the tracker, e.g. "To Read"
+ * disappears from a volume once it is being read). Without this row the reconciler would put the
+ * inherited tag straight back. Cleared when the series assignment is removed or made again, and
+ * when the tag is assigned to the volume directly.
+ */
+@Entity(
+    tableName = "book_tag_exclusions",
+    primaryKeys = ["bookId", "tagId", "seriesKey"],
+    foreignKeys = [
+        ForeignKey(
+            entity = RecentFileEntity::class,
+            parentColumns = ["bookId"],
+            childColumns = ["bookId"],
+            onDelete = ForeignKey.CASCADE
+        ),
+        ForeignKey(
+            entity = TagEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["tagId"],
+            onDelete = ForeignKey.CASCADE
+        )
+    ],
+    indices = [Index(value = ["tagId"]), Index(value = ["seriesKey", "tagId"])]
+)
+data class BookTagExclusionEntity(
+    val bookId: String,
+    val tagId: String,
+    val seriesKey: String
+)
+
+/**
  * One confirmed read position. The primary key (bookId, positionKey) is what rules out double
  * counting: re-reading a position is an ignored insert. Keys are `p:<page>` for PDF and
  * `c<chapter>:b<block>` for EPUB (independent of font and screen size).

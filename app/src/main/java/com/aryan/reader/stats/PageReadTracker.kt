@@ -33,6 +33,8 @@ class PageReadTracker(
     private val clock: () -> Long,
     private val today: () -> LocalDate,
     private val minDwellMs: Long = DEFAULT_MIN_DWELL_MS,
+    /** When set, the dwell time is asked each time (a setting the person can change while reading). */
+    private val dwellProvider: (() -> Long)? = null,
     private val onPagesRead: (date: LocalDate, pages: Int) -> Unit,
 ) {
     private data class Viewport(val key: String, val total: Int, val first: Int, val last: Int)
@@ -82,11 +84,14 @@ class PageReadTracker(
         viewport = null
     }
 
+    /** How long a page must stay on screen before it counts as read. */
+    fun dwellMs(): Long = dwellProvider?.invoke() ?: minDwellMs
+
     private fun commit() {
         val vp = viewport ?: return
         if (counted) return
         val now = clock()
-        if (now - visibleSince < minDwellMs) return
+        if (now - visibleSince < dwellMs()) return
         counted = true
         val date = today()
         val fresh = ledger.markRead(vp.key, vp.total, vp.first, vp.last, date)

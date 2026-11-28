@@ -2968,4 +2968,27 @@
     <string name="tracking_auto_finished_summary">Only for complete works. 100 percent of one file of a longer story never counts.</string>
     <string name="tracking_dwell_title">A page counts as read after being visible for</string>
     <string name="tracking_dwell_seconds">%1$d seconds</string>
+
+    <string name="tag_series_progress">%1$d/%2$s</string>
+    <string name="tag_series_x_of_y">%1$d of %2$s volumes</string>
+    <string name="series_manage">Manage series</string>
+    <string name="series_details_section">Series details</string>
+    <string name="series_known_volumes">Number of volumes (if known)</string>
+    <string name="series_story_complete">Story is complete</string>
+    <string name="series_story_complete_hint">Only then does the whole series count as finished.</string>
+    <string name="series_tags_section">Tags for the whole series</string>
+    <string name="series_mode_only">Series only</string>
+    <string name="series_mode_existing">All current volumes</string>
+    <string name="series_mode_existing_future">Current and future volumes</string>
+    <string name="series_status_not_started">Not started</string>
+    <string name="series_status_partial">In progress</string>
+    <string name="series_status_all_published">All known volumes read</string>
+    <string name="series_status_completed">Completed</string>
+    <string name="series_progress_line">%1$d/%2$s volumes read</string>
+    <string name="tag_series_add">Add series</string>
+    <string name="tag_series_add_title">Add a series to %1$s</string>
+    <string name="tag_series_add_none">No more series available</string>
+    <string name="tag_opt_group_series">Group series as playlists</string>
+    <string name="tag_opt_group_series_summary">Volumes of one series appear as one entry in this tag.</string>
+    <string name="tag_opt_series_inherit">When a whole series is added</string>
 </resources>

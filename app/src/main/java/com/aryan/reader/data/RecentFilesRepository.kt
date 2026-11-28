@@ -53,6 +53,7 @@ import com.aryan.reader.epub.ImportedFileCache
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileOutputStream
@@ -100,15 +101,64 @@ class RecentFilesRepository(
     private val seriesRepository by lazy { SeriesRepository(database) }
     private val vellumScope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.IO)
 
-    /** Confirms the page currently on screen if it was visible long enough. Call on reader pause/close. */
+    /**
+     * Re-evaluates the reading state of a book (Reading/Finished tags, series status). The pages
+     * themselves are stored the moment they count as read (see [recordPagesRead]), including the page
+     * on screen when the reader pauses or closes, so nothing has to be flushed here.
+     */
     suspend fun flushReadingPosition(bookId: String) = withContext(Dispatchers.IO) {
-        readingPositionRecorder.flush(bookId)
         readingTracker.onProgress(bookId, recentFileDao.getFileByBookId(bookId)?.progressPercentage ?: 0f)
         readingStatusTracker.onBookChanged(bookId)
     }
 
+    private class PageBatch(val bookKey: String, val totalUnits: Int, val keys: List<String>)
+
+    // Pages arrive on the reader's thread; one consumer stores them in order, so a fast page turn
+    // can never overtake the previous batch.
+    private val pageBatches = kotlinx.coroutines.channels.Channel<PageBatch>(kotlinx.coroutines.channels.Channel.UNLIMITED)
+
+    private val pageSink = object : com.aryan.reader.stats.BookPageSink {
+        override fun minDwellMs(): Long = tagTrackingSettingsStore.read().minPageDwellMs
+
+        override fun onPagesRead(bookKey: String, totalUnits: Int, pageKeys: List<String>) {
+            pageBatches.trySend(PageBatch(bookKey, totalUnits, pageKeys))
+        }
+    }
+
+    /**
+     * Stores pages that really were read and updates everything that depends on them right away:
+     * the book's read counter, its Reading/Finished tags and its series.
+     */
+    private suspend fun recordPagesRead(batch: PageBatch) {
+        val book = recentFileDao.getFileByBookId(batch.bookKey) ?: recentFileDao.getFileByUri(batch.bookKey) ?: return
+        val added = readingPositionRecorder.recordConfirmed(book.bookId, batch.keys, batch.totalUnits.takeIf { it > 0 })
+        if (added <= 0) return
+        val now = System.currentTimeMillis()
+        var progress = recentFileDao.getFileByBookId(book.bookId)?.progressPercentage ?: 0f
+        if (progress <= 0f) {
+            // The saved position lags a little behind the first pages; the pages read are proof enough.
+            val stats = database.readPositionDao().getStats(book.bookId)
+            val total = stats?.totalUnits ?: 0
+            progress = if (stats != null && total > 0) maxOf(0.1f, stats.readUnits * 100f / total) else 0.1f
+        }
+        readingTracker.onProgress(book.bookId, progress, now)
+        readingStatusTracker.onBookChanged(book.bookId, now)
+    }
+
     init {
         seriesRepository.startReconciler(vellumScope)
+        vellumScope.launch {
+            for (batch in pageBatches) {
+                try {
+                    recordPagesRead(batch)
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Timber.w(e, "Storing read pages failed")
+                }
+            }
+        }
+        com.aryan.reader.stats.BookPageReadBridge.sink = pageSink
         if (!coverCacheDir.exists()) {
             coverCacheDir.mkdirs()
         }
@@ -812,12 +862,6 @@ class RecentFilesRepository(
                 progress = progress,
                 timestamp = currentTime
             )
-            readingPositionRecorder.onPosition(
-                item.bookId,
-                ReadPageGate.epubKey(locator.chapterIndex, locator.blockIndex),
-                totalUnits = null,
-                now = currentTime
-            )
             readingTracker.onProgress(item.bookId, progress, currentTime)
             readingStatusTracker.onBookChanged(item.bookId, currentTime)
             val updated = recentFileDao.getFileByBookId(item.bookId)
@@ -944,7 +988,6 @@ class RecentFilesRepository(
                     "page=$page progress=$progress",
             )
             recentFileDao.updatePdfReadingPosition(item.bookId, page, progress, currentTime)
-            readingPositionRecorder.onPosition(item.bookId, ReadPageGate.pdfKey(page), totalUnits = null, now = currentTime)
             readingTracker.onProgress(item.bookId, progress, currentTime)
             readingStatusTracker.onBookChanged(item.bookId, currentTime)
             val updated = recentFileDao.getFileByBookId(item.bookId)

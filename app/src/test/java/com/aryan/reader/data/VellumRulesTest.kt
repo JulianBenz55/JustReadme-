@@ -126,4 +126,23 @@ class VellumRulesTest {
         assertEquals("c3:b17", ReadPageGate.epubKey(3, 17))
         assertEquals("p:12", ReadPageGate.pdfKey(12))
     }
+
+    @Test
+    fun `a volume taken off To Read is not given the tag back`() {
+        val a = InheritanceAssignment("monogatari", "default_to_read", INHERIT_EXISTING_AND_FUTURE)
+        val excluded = setOf(InheritedRef("b1", "default_to_read", "monogatari"))
+        val plan = TagInheritancePlanner.plan(
+            mapOf("monogatari" to setOf("b1", "b2")), listOf(a), emptySet(), excluded
+        )
+        org.junit.Assert.assertEquals(setOf(InheritedRef("b2", "default_to_read", "monogatari")), plan.toAdd)
+    }
+
+    @Test
+    fun `finished playlist shows finished over unknown total`() {
+        val volumes = listOf(PlaylistVolume("b1", true, true), PlaylistVolume("b2", true, true), PlaylistVolume("b3", false, false))
+        val stats = SeriesPlaylistRules.stats(volumes, setOf("b1", "b2"), null, false)
+        org.junit.Assert.assertEquals(2 to "?", SeriesPlaylistRules.headerNumbers(stats, true))
+        val known = SeriesPlaylistRules.stats(volumes, setOf("b1", "b2"), 15, false)
+        org.junit.Assert.assertEquals(2 to "15", SeriesPlaylistRules.headerNumbers(known, true))
+    }
 }
