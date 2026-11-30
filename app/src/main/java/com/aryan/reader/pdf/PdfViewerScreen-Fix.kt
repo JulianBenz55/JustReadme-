@@ -256,11 +256,9 @@ import com.aryan.reader.callByokGeminiInlineAi
 import com.aryan.reader.isByokModelReady
 import com.aryan.reader.isByokTtsReady
 import com.aryan.reader.cardTitle
-import com.aryan.reader.epubreader.AutoScrollControls
 import com.aryan.reader.epubreader.DictionarySettingsDialog
 import com.aryan.reader.epubreader.ExternalDictionaryHelper
 import com.aryan.reader.epubreader.SystemUiMode
-import com.aryan.reader.epubreader.TtsOverlayControls
 import com.aryan.reader.epubreader.loadPageTurnAnimationSetting
 import com.aryan.reader.epubreader.loadTapToNavigateSetting
 import com.aryan.reader.epubreader.savePageTurnAnimationSetting
@@ -11129,12 +11127,12 @@ private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.PdfViewer
             .padding(bottom = ttsOverlayPadding)
             .padding(horizontal = 16.dp)
     ) {
-        TtsOverlayControls(
+        com.aryan.reader.epubreader.TtsOverlayControls(
             ttsController = ttsController,
             ttsState = ttsState,
             currentTtsMode = currentTtsMode,
             overlaySize = ttsOverlaySize,
-            onOverlaySizeChange = { newSize ->
+            onOverlaySizeChange = { newSize: ReaderTtsOverlaySize ->
                 ttsOverlaySize = newSize
                 saveReaderTtsOverlaySize(context, newSize)
             },
@@ -11176,7 +11174,7 @@ private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.PdfViewer
             .padding(bottom = autoScrollPadding)
             .padding(horizontal = 16.dp)
     ) {
-        AutoScrollControls(
+        com.aryan.reader.epubreader.AutoScrollControls(
             isPlaying = isAutoScrollPlaying,
             isTempPaused = isAutoScrollTempPaused,
             onPlayPauseToggle = {
