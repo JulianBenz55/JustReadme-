@@ -893,6 +893,7 @@ fun EpubReaderTopBar(
         }
     }
 }
+}
 
 @Composable
 fun EpubJumpHistoryBar(
