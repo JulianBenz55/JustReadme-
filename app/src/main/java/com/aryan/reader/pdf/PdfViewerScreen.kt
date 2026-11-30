@@ -11192,8 +11192,8 @@ private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.PdfViewer
             speed = autoScrollSpeed,
             minSpeed = autoScrollMinSpeed,
             maxSpeed = autoScrollMaxSpeed,
-            onSpeedChange = { updateSpeed(it) },
-            onMinSpeedChange = { newMin ->
+            onSpeedChange = { newSpeed: Float -> updateSpeed(newSpeed) },
+            onMinSpeedChange = { newMin: Float ->
                 updateMinSpeed(newMin)
                 if (!isAutoScrollLocal) {
                     if (autoScrollMaxSpeed < newMin) {
@@ -11209,7 +11209,7 @@ private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.PdfViewer
                     }
                 }
             },
-            onMaxSpeedChange = { newMax ->
+            onMaxSpeedChange = { newMax: Float ->
                 updateMaxSpeed(newMax)
                 if (!isAutoScrollLocal) {
                     if (autoScrollMinSpeed > newMax) {
@@ -11231,7 +11231,7 @@ private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.PdfViewer
                 showBars = true
             },
             isCollapsed = isAutoScrollCollapsed,
-            onCollapseChange = { isAutoScrollCollapsed = it },
+            onCollapseChange = { collapsed: Boolean -> isAutoScrollCollapsed = collapsed },
             isMusicianMode = isMusicianMode,
             onMusicianModeToggle = {
                 val newMode = !isMusicianMode
