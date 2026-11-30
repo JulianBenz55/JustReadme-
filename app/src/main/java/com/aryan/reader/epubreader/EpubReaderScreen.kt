@@ -18,7 +18,7 @@
  * mail: epistemereader@gmail.com
  */
 // EpubReaderScreen.kt
-@file:OptIn(ExperimentalSerializationApi::class) @file:Suppress("VariableNeverRead",
+@file:OptIn(ExperimentalSerializationApi::class, kotlinx.coroutines.ExperimentalCoroutinesApi::class) @file:Suppress("VariableNeverRead",
     "UnusedVariable", "Unused", "SimplifyBooleanWithConstants", "KotlinConstantConditions"
 )
 
@@ -268,6 +268,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.sample
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
@@ -732,8 +733,8 @@ fun EpubReaderHost(
     val lastPersistedCfiState = remember { mutableStateOf(initialCfi) }
     var lastPersistedCfi by lastPersistedCfiState
     var lastPersistedCfiChapter by remember { mutableIntStateOf(initialLocator?.chapterIndex ?: -1) }
-    // Total text length for the reading statistics' virtual pages. Must match the value used by the
-    // viewport reports further down, otherwise the page ledger of the book would be reset.
+    // Total text length used only as a fallback when measured paginator pages or a
+    // resolvable EPUB locator are not available.
     val statsTotalChars = remember(epubBook) {
         epubBook.chapters.sumOf { it.plainTextCharacterCount().toLong() }.coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
     }
@@ -2835,83 +2836,136 @@ fun EpubReaderHost(
                 }
             }
     }
-    // Scroll modes (WebView vertical and native vertical) also report what is on screen
-    // continuously. Before, they only fed the page counter through the debounced position save, so
-    // pages passed by during auto-scroll or long reading were often never reported.
-    val chapterStartChars = remember(chapters) {
-        LongArray(chapters.size + 1).also { acc ->
-            for (i in chapters.indices) acc[i + 1] = acc[i] + chapters[i].plainTextCharacterCount()
-        }
-    }
+    // Reflowable EPUBs use the same measured paginator pages for tracking in every
+    // render mode. In vertical mode we resolve the actual visible text locator back to
+    // the paginator's measured page instead of estimating a page from character ratios
+    // or from the WebView's screen-height scroll position.
+    //
+    // Sampling avoids a JavaScript round-trip for every pixel of WebView scrolling.
+    // PageReadTracker still applies its dwell threshold, so a page only counts after
+    // it has remained visible long enough.
     LaunchedEffect(
         currentRenderMode,
         isNativeVerticalMode,
-        currentChapterIndex,
-        currentScrollYPosition,
-        currentScrollHeightValue,
-        currentClientHeightValue,
-        nativeVerticalProgress,
-        isVerticalRestoreSettled,
-        totalBookLengthChars,
-        nativeVerticalDisplayPageInfo,
-        currentPageInChapter,
-        totalPagesInCurrentChapter,
         paginator,
+        isVerticalRestoreSettled,
+        webViewRefForTts,
     ) {
-        if (currentRenderMode == RenderMode.PAGINATED || totalBookLengthChars <= 0L) return@LaunchedEffect
-        val totalChars = statsTotalChars
-        if (totalChars <= 0) return@LaunchedEffect
-        // Scroll mode shows "page 8/33" of the chapter. Those are pages of the book's own page layout,
-        // so the page counts exactly like in paginated mode: chapter start page + page in chapter.
-        val realPaginator = paginator as? BookPaginator
-        if (realPaginator != null && realPaginator.totalPageCount > 0) {
-            val chapter = (if (isNativeVerticalMode) nativeVerticalLocation?.chapterIndex else null)
-                ?: currentChapterIndex
-            val chapterStart = realPaginator.chapterStartPageIndices[chapter]
-            val chapterPages = realPaginator.chapterPageCounts[chapter]
-            if (chapterStart != null && chapterPages != null && chapterPages > 0) {
-                val pageInChapter = if (isNativeVerticalMode) {
-                    nativeVerticalDisplayPageInfo?.let { it.currentPage - 1 }
-                } else if (isVerticalRestoreSettled && currentScrollHeightValue > 0 && totalPagesInCurrentChapter > 0) {
-                    // The web view counts screens; they are mapped onto the chapter's real pages.
-                    ((currentPageInChapter - 1).toFloat() / totalPagesInCurrentChapter * chapterPages).toInt()
-                } else {
-                    null
-                }
-                if (pageInChapter != null) {
-                    val page = (chapterStart + pageInChapter.coerceIn(0, chapterPages - 1))
-                        .coerceIn(0, realPaginator.totalPageCount - 1)
-                    com.aryan.reader.stats.ReadingSessionTracker.onEpubPages(
-                        key = readerCacheBookId,
-                        firstPage = page,
-                        lastPage = page,
-                        totalPages = realPaginator.totalPageCount,
-                        totalChars = totalChars,
-                    )
-                    return@LaunchedEffect
-                }
-            }
-        }
-        if (isNativeVerticalMode) {
-            val fraction = (nativeVerticalProgress / 100.0).coerceIn(0.0, 1.0)
-            com.aryan.reader.stats.ReadingSessionTracker.onEpubViewport(readerCacheBookId, fraction, fraction, totalChars)
+        if (currentRenderMode == RenderMode.PAGINATED || totalBookLengthChars <= 0L) {
             return@LaunchedEffect
         }
-        // Wait until the saved position is restored: the chapter start seen before that is not reading.
-        if (!isVerticalRestoreSettled || currentScrollHeightValue <= 0) return@LaunchedEffect
-        val chapter = currentChapterIndex.coerceIn(0, chapters.size - 1)
-        val chapterStart = chapterStartChars[chapter].toDouble()
-        val chapterLength = (chapterStartChars[chapter + 1] - chapterStartChars[chapter]).toDouble()
-        val scrollHeight = currentScrollHeightValue.toDouble()
-        val startInChapter = (currentScrollYPosition / scrollHeight).coerceIn(0.0, 1.0)
-        val endInChapter = ((currentScrollYPosition + currentClientHeightValue) / scrollHeight).coerceIn(startInChapter, 1.0)
-        val total = totalBookLengthChars.toDouble()
-        com.aryan.reader.stats.ReadingSessionTracker.onEpubViewport(
-            key = readerCacheBookId,
-            startFraction = (chapterStart + startInChapter * chapterLength) / total,
-            endFraction = (chapterStart + endInChapter * chapterLength) / total,
-            totalChars = totalChars,
-        )
+
+        snapshotFlow {
+            listOf(
+                currentScrollYPosition,
+                currentChapterIndex,
+                nativeVerticalCurrentPage,
+                nativeVerticalLocation?.locator,
+                isVerticalRestoreSettled,
+            )
+        }.sample(400L).collectLatest {
+            if (!isVerticalRestoreSettled) return@collectLatest
+            val totalChars = statsTotalChars
+            if (totalChars <= 0) return@collectLatest
+
+            val bookPaginator = paginator as? BookPaginator
+            var reportedMeasuredPage = false
+
+            if (bookPaginator != null) {
+                val visibleLocators = if (isNativeVerticalMode) {
+                    listOfNotNull(
+                        nativeVerticalLocation?.locatorForPersistence()
+                            ?: bookPaginator.getLocatorForPage(nativeVerticalCurrentPage)
+                            ?: lastKnownLocator
+                    )
+                } else {
+                    val webView = webViewRefForTts
+                    val rawResponse = webView?.let { activeWebView ->
+                        withTimeoutOrNull(1_200L) {
+                            suspendCancellableCoroutine<String?> { continuation ->
+                                runCatching {
+                                    activeWebView.evaluateJavascript("window.getCurrentCfiRange();") { result ->
+                                        if (continuation.isActive) continuation.resume(result)
+                                    }
+                                }.onFailure {
+                                    if (continuation.isActive) continuation.resume(null)
+                                }
+                            }
+                        }
+                    }
+                    val cfiRange = readingPositionCfiRangeFromJavascriptResult(rawResponse)
+                    val locators = mutableListOf<Locator>()
+                    for (cfi in listOfNotNull(cfiRange?.first, cfiRange?.second).distinct()) {
+                        locatorConverter.getLocatorFromCfi(
+                            epubBook,
+                            currentChapterIndex,
+                            cfi,
+                            bookId,
+                        )?.let(locators::add)
+                    }
+                    locators
+                }
+
+                if (visibleLocators.isNotEmpty()) {
+                    // Resolve the visible top/bottom CFIs against measured page content
+                    // and stabilize chapter starts before calculating the displayed page range.
+                    val actualPages = mutableListOf<Int>()
+                    for (locator in visibleLocators) {
+                        bookPaginator.findStablePageForLocator(locator)?.let(actualPages::add)
+                    }
+                    val actualTotal = bookPaginator.totalPageCount
+                    val firstActualPage = actualPages.minOrNull()
+                    val lastActualPage = actualPages.maxOrNull()
+                    if (firstActualPage != null && lastActualPage != null &&
+                        actualTotal > 0 && firstActualPage in 0 until actualTotal &&
+                        lastActualPage in 0 until actualTotal
+                    ) {
+                        com.aryan.reader.stats.ReadingSessionTracker.onEpubPages(
+                            key = readerCacheBookId,
+                            firstPage = firstActualPage,
+                            lastPage = lastActualPage,
+                            totalPages = actualTotal,
+                            totalChars = totalChars,
+                        )
+                        reportedMeasuredPage = true
+                    }
+                }
+            }
+
+            if (reportedMeasuredPage) return@collectLatest
+
+            // Temporary fallback while the paginator/locator is not ready. This is
+            // deliberately the virtual-page path; measured pages take over as soon
+            // as the current locator can be resolved.
+            if (isNativeVerticalMode) {
+                val fraction = (nativeVerticalProgress / 100.0).coerceIn(0.0, 1.0)
+                com.aryan.reader.stats.ReadingSessionTracker.onEpubViewport(
+                    readerCacheBookId,
+                    fraction,
+                    fraction,
+                    totalChars,
+                )
+                return@collectLatest
+            }
+
+            if (!isVerticalRestoreSettled || currentScrollHeightValue <= 0) {
+                return@collectLatest
+            }
+            val chapter = currentChapterIndex.coerceIn(0, chapters.size - 1)
+            val chapterStart = chapterStartChars[chapter].toDouble()
+            val chapterLength = (chapterStartChars[chapter + 1] - chapterStartChars[chapter]).toDouble()
+            val scrollHeight = currentScrollHeightValue.toDouble()
+            val startInChapter = (currentScrollYPosition / scrollHeight).coerceIn(0.0, 1.0)
+            val endInChapter = ((currentScrollYPosition + currentClientHeightValue) / scrollHeight)
+                .coerceIn(startInChapter, 1.0)
+            val total = totalBookLengthChars.toDouble()
+            com.aryan.reader.stats.ReadingSessionTracker.onEpubViewport(
+                key = readerCacheBookId,
+                startFraction = (chapterStart + startInChapter * chapterLength) / total,
+                endFraction = (chapterStart + endInChapter * chapterLength) / total,
+                totalChars = totalChars,
+            )
+        }
     }
 
     // Tell the reading statistics which part of the book is on screen. The position autosave

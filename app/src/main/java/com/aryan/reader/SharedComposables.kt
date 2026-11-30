@@ -365,6 +365,65 @@ fun ContextualTopAppBar(
     )
 }
 @Composable
+fun SelectionToolbarOverlay(
+    selectedItemCount: Int,
+    onDeleteClick: () -> Unit,
+    onInfoClick: (() -> Unit)? = null,
+    onSaveClick: (() -> Unit)? = null,
+    onShareClick: (() -> Unit)? = null,
+    onExportAnnotationsClick: (() -> Unit)? = null,
+    onTagClick: (() -> Unit)? = null,
+    onAddToShelfClick: (() -> Unit)? = null,
+    onSelectAllClick: (() -> Unit)? = null,
+    onPinClick: (() -> Unit)? = null,
+    onClearSelectionClick: () -> Unit,
+) {
+    com.aryan.reader.shared.ui.SharedSelectionToolbar(
+        selectedCount = selectedItemCount,
+        labels = selectionLabels(selectedItemCount, R.string.action_delete),
+        onDelete = onDeleteClick,
+        onSelectAll = onSelectAllClick,
+        onPin = onPinClick,
+        onAddToShelf = onAddToShelfClick,
+        onTag = onTagClick,
+        onInfo = onInfoClick,
+        onSave = onSaveClick,
+        onShare = onShareClick,
+        onExportAnnotations = onExportAnnotationsClick,
+        onClear = onClearSelectionClick,
+        tagIcon = { description ->
+            Icon(painterResource(R.drawable.tag), contentDescription = description)
+        },
+    )
+}
+
+@Composable
+fun SelectionTopBar(selectedItemCount: Int, onClose: () -> Unit) {
+    com.aryan.reader.shared.ui.SharedSelectionTopBar(
+        selectedLabel = stringResource(R.string.items_selected_count, selectedItemCount),
+        clearSelectionDescription = stringResource(R.string.clear_selection),
+        onClose = onClose,
+    )
+}
+
+@Composable
+private fun selectionLabels(count: Int, deleteRes: Int) = SharedMobileContextualActionLabels(
+    selectedCount = stringResource(R.string.items_selected_count, count),
+    clearSelection = stringResource(R.string.clear_selection),
+    info = stringResource(R.string.bulk_meta_action),
+    pin = stringResource(R.string.pin_unpin),
+    selectAll = stringResource(R.string.select_all),
+    delete = stringResource(deleteRes),
+    moreOptions = stringResource(R.string.content_desc_more_options),
+    tag = stringResource(R.string.content_desc_tag),
+    addToShelf = stringResource(R.string.desktop_add_to_shelf),
+    save = stringResource(R.string.action_save_copy_to_device),
+    share = stringResource(R.string.action_share),
+    exportAnnotations = stringResource(R.string.action_export_annotations),
+    clear = stringResource(R.string.action_clear),
+)
+
+@Composable
 fun CustomTopAppBar(
     modifier: Modifier = Modifier,
     title: @Composable () -> Unit,

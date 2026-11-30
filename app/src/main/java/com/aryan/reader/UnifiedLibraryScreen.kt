@@ -704,14 +704,13 @@ fun UnifiedLibraryScreen(
                     }
                 }
             },
-            topBar = {
-                // Selection actions are shelf-scoped while a shelf is open in the Shelves
-                // section: delete removes from that shelf instead of deleting the book.
-                val isViewingShelf = section == UnifiedLibrarySection.SHELVES && selectedShelfId != null
-                if (selectedItems.isNotEmpty()) {
-                    ContextualTopAppBar(
+            selectionToolbar = if (selectedItems.isEmpty()) {
+                null
+            } else {
+                {
+                    val isViewingShelf = section == UnifiedLibrarySection.SHELVES && selectedShelfId != null
+                    SelectionToolbarOverlay(
                         selectedItemCount = selectedItems.size,
-                        onNavIconClick = viewModel::clearContextualAction,
                         // The "i" only appears for 2+ selected books and edits their metadata together.
                         // A single book is opened with a tap on its title instead.
                         onInfoClick = if (selectedItems.size >= 2) ({ showBulkMetadata = true }) else null,
@@ -741,9 +740,15 @@ fun UnifiedLibraryScreen(
                         } else {
                             { showPermanentDeleteConfirmation = true }
                         },
-                        compactSelectionActions = true,
-                        overflowDeleteLabelRes = R.string.action_delete,
                         onClearSelectionClick = viewModel::clearContextualAction
+                    )
+                }
+            },
+            topBar = {
+                if (selectedItems.isNotEmpty()) {
+                    SelectionTopBar(
+                        selectedItemCount = selectedItems.size,
+                        onClose = viewModel::clearContextualAction,
                     )
                 } else {
                     UnifiedLibraryTopBar(

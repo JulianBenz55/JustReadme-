@@ -3172,13 +3172,15 @@
         }
     };
 
-    window.getCurrentCfi = function() {
+    window.getCurrentCfi = function(viewportYOverride) {
         const debugLog =[];
         let finalCfi = "/4/2";
 
         try {
             const viewportX = window.innerWidth / 2;
-            let viewportY = window.VIEWPORT_PADDING_TOP + 5;
+            let viewportY = Number.isFinite(viewportYOverride)
+                ? Math.max(window.VIEWPORT_PADDING_TOP + 5, Math.min(window.innerHeight - 5, viewportYOverride))
+                : window.VIEWPORT_PADDING_TOP + 5;
             let topElement = null;
 
             for (let i = 0; i < 10; i++) {
@@ -3239,6 +3241,24 @@
         }
 
         return JSON.stringify({ cfi: finalCfi, log: debugLog });
+    };
+
+    // Returns the first and last text positions visible in a vertical viewport.
+    // The Kotlin reader resolves both CFIs through BookPaginator so every measured
+    // paginator page intersecting the screen can be counted, not just a virtual page
+    // estimated from scroll distance.
+    window.getCurrentCfiRange = function() {
+        try {
+            const topResult = JSON.parse(window.getCurrentCfi());
+            const bottomY = window.innerHeight - (window.VIEWPORT_PADDING_BOTTOM || 0) - 5;
+            const bottomResult = JSON.parse(window.getCurrentCfi(bottomY));
+            return JSON.stringify({
+                topCfi: topResult && topResult.cfi ? topResult.cfi : "",
+                bottomCfi: bottomResult && bottomResult.cfi ? bottomResult.cfi : ""
+            });
+        } catch (e) {
+            return JSON.stringify({ topCfi: "", bottomCfi: "" });
+        }
     };
 
     const TAG_BM = "BookmarkDiagnosis";

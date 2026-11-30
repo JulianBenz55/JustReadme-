@@ -49,7 +49,7 @@ object ReadingSessionTracker {
     private const val TICK_MS = 10_000L
     private const val IDLE_LIMIT_MS = 10 * 60_000L
 
-    /** Paginated EPUB pages are reported directly; progress events in the same window are duplicates. */
+    /** Measured EPUB page viewports take priority over debounced progress-position fallbacks. */
     private const val VIEWPORT_PRIORITY_MS = 5 * 60_000L
 
     /** Scroll positions of web pages are counted as one page per screen height; far more than any book. */
@@ -142,20 +142,24 @@ object ReadingSessionTracker {
         }
     }
 
-    /** PDF/comic reader: [page] is the 0-based page on screen of [totalPages]. */
-    fun onPdfPage(key: String, page: Int, totalPages: Int) {
+    /** Fixed-page readers (PDF, comics, slides): actual 0-based visible document-page range. */
+    fun onPdfPages(key: String, firstPage: Int, lastPage: Int, totalPages: Int) {
         synchronized(lock) {
             if (tickJob == null) return
             touchLocked()
-            pageTracker.onViewport(key, totalPages, page, page)
-            bookTracker.onViewport(key, totalPages, page, page)
+            pageTracker.onViewport(key, totalPages, firstPage, lastPage)
+            bookTracker.onViewport(key, totalPages, firstPage, lastPage)
             scheduleDwellCheckLocked()
         }
     }
 
+    /** Backwards-compatible single-page entry point for readers that expose one visible page. */
+    fun onPdfPage(key: String, page: Int, totalPages: Int) =
+        onPdfPages(key, page, page, totalPages)
+
     /**
-     * Paginated EPUB: record the paginator's actual visible page range.
-     * Unlike virtual pages, these numbers match the pages shown by the reader.
+     * Reflowable EPUB: record the paginator's measured visible page range. The same method is
+     * used for paginated and vertical render modes after resolving the visible locator.
      */
     fun onEpubPages(key: String, firstPage: Int, lastPage: Int, totalPages: Int, totalChars: Int = 0) {
         synchronized(lock) {
@@ -171,8 +175,8 @@ object ReadingSessionTracker {
     }
 
     /**
-     * EPUB reader, any mode: the text between [startFraction] and [endFraction] (0..1 of the whole
-     * book) is on screen. A double-page spread simply reports the range of both pages.
+     * Temporary EPUB fallback: the text between [startFraction] and [endFraction] (0..1 of the
+     * whole book) is on screen when a measured paginator page cannot yet be resolved.
      */
     fun onEpubViewport(key: String, startFraction: Double, endFraction: Double, totalChars: Int) {
         if (totalChars <= 0) return

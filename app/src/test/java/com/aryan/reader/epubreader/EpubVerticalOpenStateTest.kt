@@ -1,11 +1,39 @@
 package com.aryan.reader.epubreader
 
 import com.aryan.reader.shared.reader.SHARED_VERTICAL_RESTORE_SETTLE_TIMEOUT_MILLIS
+import org.json.JSONObject
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class EpubVerticalOpenStateTest {
+
+    @Test
+    fun `visible CFI range parser accepts object and quoted JSON responses`() {
+        assertEquals(
+            "/4/2:10" to "/4/2:90",
+            readingPositionCfiRangeFromJavascriptResult(
+                """{"topCfi":"/4/2:10","bottomCfi":"/4/2:90"}"""
+            )
+        )
+        assertEquals(
+            "/4/2:11" to "/4/2:91",
+            readingPositionCfiRangeFromJavascriptResult(
+                JSONObject.quote("""{"topCfi":"/4/2:11","bottomCfi":"/4/2:91"}""")
+            )
+        )
+    }
+
+    @Test
+    fun `visible CFI range parser rejects invalid endpoints`() {
+        assertEquals(
+            null,
+            readingPositionCfiRangeFromJavascriptResult(
+                """{"topCfi":"not-a-cfi","bottomCfi":""}"""
+            )
+        )
+    }
 
     @Test
     fun `vertical position save waits for the restore scroll to settle`() {

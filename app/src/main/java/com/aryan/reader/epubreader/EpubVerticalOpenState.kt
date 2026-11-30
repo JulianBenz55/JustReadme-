@@ -31,6 +31,27 @@ internal fun readingPositionCfiFromJavascriptResult(raw: String?): String? {
         ?.takeIf { it.isNotBlank() && it.startsWith("/") }
 }
 
+/**
+ * Reads the top and bottom CFIs returned by `window.getCurrentCfiRange()`.
+ * Either endpoint may be absent if the WebView cannot resolve text at that edge.
+ */
+internal fun readingPositionCfiRangeFromJavascriptResult(raw: String?): Pair<String?, String?>? {
+    val trimmed = raw?.trim().takeUnless { it.isNullOrEmpty() } ?: return null
+    val parsed = runCatching { JSONTokener(trimmed).nextValue() }.getOrNull() ?: return null
+    val json = when (parsed) {
+        is JSONObject -> parsed
+        is String -> runCatching { JSONTokener(parsed).nextValue() }.getOrNull() as? JSONObject
+        else -> null
+    } ?: return null
+
+    fun cfi(key: String): String? = json.optString(key)
+        .takeIf { it.isNotBlank() && it.startsWith("/") }
+
+    val top = cfi("topCfi")
+    val bottom = cfi("bottomCfi")
+    return if (top != null || bottom != null) top to bottom else null
+}
+
 internal const val VERTICAL_RESTORE_SETTLE_TIMEOUT_MILLIS =
     com.aryan.reader.shared.reader.SHARED_VERTICAL_RESTORE_SETTLE_TIMEOUT_MILLIS
 

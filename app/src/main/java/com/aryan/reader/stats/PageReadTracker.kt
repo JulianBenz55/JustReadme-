@@ -22,9 +22,10 @@ interface PageReadLedger {
  * whether a jump was reading or navigation and discarded real pages when it guessed wrong.
  *
  * The reader reports what is currently visible through [onViewport]. A viewport is a range of
- * pages: one page normally, two for a double-page spread. Pages are numbered 0..total-1; for
- * reflowable books callers use equally sized "virtual" pages of text, so the count does not
- * depend on font size or screen size.
+ * pages: one page normally, two for a double-page spread. Pages are numbered 0..total-1. Reflowable
+ * EPUBs should report the measured pages from [BookPaginator] in every render mode; callers may
+ * use equally sized virtual text pages only as a temporary fallback while a locator/page is not
+ * available.
  *
  * Not thread-safe; callers synchronise.
  */
@@ -102,7 +103,7 @@ class PageReadTracker(
         /** A page counts as read after this long on screen. Shorter is skimming or navigating. */
         const val DEFAULT_MIN_DWELL_MS = 3_000L
 
-        /** Characters per virtual page of a reflowable book. */
+        /** Characters per fallback virtual page when a measured EPUB page is unavailable. */
         const val CHARS_PER_VIRTUAL_PAGE = 1_800.0
 
         fun virtualPageCount(totalChars: Int): Int =

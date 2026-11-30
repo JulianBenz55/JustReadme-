@@ -6,7 +6,10 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.Alignment
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
@@ -24,6 +27,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.testTag
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -45,6 +49,8 @@ fun SharedAndroidUnifiedScaffold(
     canPullToSync: Boolean = false,
     isRefreshing: Boolean = false,
     onRefresh: () -> Unit = {},
+    /** Floats over the content, bottom centre; replaces the FAB while a selection is active. */
+    selectionToolbar: (@Composable () -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     Scaffold(
@@ -57,7 +63,7 @@ fun SharedAndroidUnifiedScaffold(
         contentWindowInsets = WindowInsets.systemBars.only(WindowInsetsSides.Bottom),
         bottomBar = bottomBar,
         topBar = topBar,
-        floatingActionButton = if (showFloatingActionButton) {
+        floatingActionButton = if (showFloatingActionButton && selectionToolbar == null) {
             {
                 when (section) {
                     MobileUnifiedLibrarySection.HOME -> FloatingActionButton(onClick = onImport, modifier = Modifier.testTag("UnifiedLibraryImport")) {
@@ -83,6 +89,7 @@ fun SharedAndroidUnifiedScaffold(
             { }
         },
     ) { padding ->
+        Box(Modifier.fillMaxSize()) {
         AnimatedContent(
             targetState = section,
             transitionSpec = {
@@ -101,6 +108,15 @@ fun SharedAndroidUnifiedScaffold(
             } else {
                 sectionContent(displayedSection, padding)
             }
+        }
+        selectionToolbar?.let { toolbar ->
+            Box(
+                Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(padding)
+                    .padding(bottom = 16.dp),
+            ) { toolbar() }
+        }
         }
     }
 }

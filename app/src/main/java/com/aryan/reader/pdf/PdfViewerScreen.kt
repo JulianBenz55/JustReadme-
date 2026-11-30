@@ -1130,13 +1130,35 @@ private fun PdfViewerScreenContent(
 
     // Tell the reading statistics which page is on screen the moment it changes. The save above
     // only runs now and then (pause, exit), far too rarely to count pages from.
-    LaunchedEffect(currentPage, totalDisplayPages, isDocumentReady, initialScrollDone, ownsPaneGlobals) {
+    LaunchedEffect(
+        currentPage,
+        totalDisplayPages,
+        isDocumentReady,
+        initialScrollDone,
+        ownsPaneGlobals,
+        displayMode,
+        verticalReaderState.firstVisiblePage,
+        verticalReaderState.lastVisiblePage,
+        pdfSpreadSettings.pageSpreadMode,
+        pdfSpreadSettings.pdfFirstPageStandaloneInSpread,
+    ) {
         if (!isDocumentReady || !initialScrollDone || !ownsPaneGlobals || totalDisplayPages <= 0) {
             return@LaunchedEffect
         }
-        com.aryan.reader.stats.ReadingSessionTracker.onPdfPage(
+        // Count the actual document pages visible in the viewport. In paginated
+        // two-page mode this is the measured spread; in vertical mode it is the
+        // reader's first..last visible page range, not just its current anchor page.
+        val visiblePages = if (displayMode == DisplayMode.PAGINATION) {
+            PdfSpreadLayout.visiblePageIndices(currentPage, totalDisplayPages, pdfSpreadSettings)
+        } else {
+            val first = verticalReaderState.firstVisiblePage.coerceIn(0, totalDisplayPages - 1)
+            val last = verticalReaderState.lastVisiblePage.coerceIn(first, totalDisplayPages - 1)
+            (first..last).toList()
+        }
+        com.aryan.reader.stats.ReadingSessionTracker.onPdfPages(
             key = currentBookId ?: effectivePdfUri.toString(),
-            page = currentPage,
+            firstPage = visiblePages.minOrNull() ?: currentPage,
+            lastPage = visiblePages.maxOrNull() ?: currentPage,
             totalPages = totalDisplayPages,
         )
     }

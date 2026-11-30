@@ -13,8 +13,10 @@ interface BookPageSink {
 
     /**
      * [pageKeys] are the pages (`p:<number>`, 0-based) that just counted as read in the book [bookKey].
-     * [totalUnits] is the number of pages the numbering is based on: the real page count for PDF, the
-     * font-independent virtual page count for EPUB. Called on the reader's thread: must not block.
+     * [totalUnits] is the number of pages the numbering is based on: the real page count for PDF
+     * and measured paginator page count for reflowable EPUBs when available. EPUB virtual units
+     * remain a temporary fallback during paginator/locator startup. Called on the reader's thread:
+     * must not block.
      */
     fun onPagesRead(bookKey: String, totalUnits: Int, pageKeys: List<String>)
 }
