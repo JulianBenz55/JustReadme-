@@ -6772,11 +6772,11 @@ fun EpubReaderHost(
                     dictTools.hiddenTools = newHiddenSet
                     saveHiddenTools(context, newHiddenSet)
                 },
-                onOrderUpdate = { newOrder ->
+                onOrderUpdate = { newOrder: List<ReaderTool> ->
                     dictTools.toolOrder = newOrder
                     saveToolOrder(context, newOrder)
                 },
-                onPlacementUpdate = { newBottomTools ->
+                onPlacementUpdate = { newBottomTools: Set<String> ->
                     dictTools.bottomTools = newBottomTools
                     saveBottomTools(context, newBottomTools)
                 },
