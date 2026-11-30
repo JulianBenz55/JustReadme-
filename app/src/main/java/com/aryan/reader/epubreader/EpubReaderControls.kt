@@ -890,6 +890,7 @@ fun EpubReaderTopBar(
         }
     }
 }
+}
 
 @Composable
 fun EpubJumpHistoryBar(
@@ -2454,4 +2455,4 @@ fun TtsOverlayControls(
         }
       }
     }
-}
+
