@@ -1225,8 +1225,8 @@
     <string name="settings_hub_tts_android">Choose cloud or device voices and speech behavior</string>
     <string name="settings_hub_pdf_filenames">PDF lists and tabs show filenames instead of embedded titles.</string>
     <string name="settings_hub_pdf_titles">PDF lists and tabs prefer embedded titles when available.</string>
-    <string name="settings_hub_tabs_on">Opening PDFs keeps active tabs.</string>
-    <string name="settings_hub_tabs_off">PDFs replace the active reader session.</string>
+    <string name="settings_hub_tabs_on">Opening books keeps their tabs open.</string>
+    <string name="settings_hub_tabs_off">Opening a book replaces the active reader session.</string>
     <string name="settings_hub_ai_hidden">Reader AI tools are hidden.</string>
     <string name="settings_hub_ai_visible">Reader AI tools are shown where available.</string>
     <string name="settings_hub_literal_0">Reader settings</string>
@@ -2991,4 +2991,15 @@
     <string name="tag_opt_group_series">Group series as playlists</string>
     <string name="tag_opt_group_series_summary">Volumes of one series appear as one entry in this tag.</string>
     <string name="tag_opt_series_inherit">When a whole series is added</string>
+    <string name="home_tabs_title">Tabs</string>
+    <string name="home_tabs_open_count">%1$d open</string>
+    <string name="home_tabs_epub">EPUB</string>
+    <string name="home_tabs_pdf">PDF</string>
+    <string name="home_tabs_chapter">Chapter %1$d</string>
+    <string name="home_tabs_page">Page %1$d</string>
+    <string name="home_tabs_percent">%1$d%%</string>
+    <string name="home_tabs_close_all">Close all tabs</string>
+    <string name="content_desc_open_tabs">Open tabs</string>
+    <string name="title_add_book_to_tab">Add Book to Tab</string>
+    <string name="msg_no_other_books_found">No other books found in your library.</string>
 </resources>

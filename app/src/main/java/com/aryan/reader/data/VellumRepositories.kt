@@ -234,6 +234,26 @@ class ReadingPositionRecorder(
     suspend fun recordConfirmed(bookId: String, positionKeys: List<String>, totalUnits: Int?, now: Long = System.currentTimeMillis()): Int =
         persist(bookId, positionKeys, totalUnits, now)
 
+    /** If the page count of the book changed, converts the stored read pages to the new layout. */
+    suspend fun remapIfLayoutChanged(bookId: String, newTotal: Int, now: Long = System.currentTimeMillis()) {
+        if (newTotal <= 0) return
+        try {
+            database.withTransaction {
+                val stats = readDao.getStats(bookId) ?: return@withTransaction
+                val oldTotal = stats.totalUnits ?: return@withTransaction
+                if (oldTotal == newTotal || oldTotal <= 0) return@withTransaction
+                val mapped = PageRemap.remap(readDao.getPositionKeys(bookId), oldTotal, newTotal)
+                readDao.deletePositions(bookId)
+                mapped.forEach { readDao.insertPosition(ReadPositionEntity(bookId, it, now, null)) }
+                readDao.upsertStats(stats.copy(totalUnits = newTotal, readUnits = mapped.size, lastUpdatedAt = now))
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Timber.w(e, "Remapping read pages failed")
+        }
+    }
+
     suspend fun setCoversWholeWork(bookId: String, coversWholeWork: Boolean) {
         readDao.upsertWorkInfo(BookWorkInfoEntity(bookId, coversWholeWork))
     }

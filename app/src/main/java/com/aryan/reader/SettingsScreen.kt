@@ -218,8 +218,8 @@ private fun androidSettingsLiteralResource(context: Context, literal: String): I
     "Choose cloud or device voices and speech behavior" -> R.string.settings_hub_tts_android
     "PDF lists and tabs show filenames instead of embedded titles." -> R.string.settings_hub_pdf_filenames
     "PDF lists and tabs prefer embedded titles when available." -> R.string.settings_hub_pdf_titles
-    "Opening PDFs keeps active tabs." -> R.string.settings_hub_tabs_on
-    "PDFs replace the active reader session." -> R.string.settings_hub_tabs_off
+    "Opening books keeps their tabs open." -> R.string.settings_hub_tabs_on
+    "Opening a book replaces the active reader session." -> R.string.settings_hub_tabs_off
     "Reader AI tools are hidden." -> R.string.settings_hub_ai_hidden
     "Reader AI tools are shown where available." -> R.string.settings_hub_ai_visible
     else -> null

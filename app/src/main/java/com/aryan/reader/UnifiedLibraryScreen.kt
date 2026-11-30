@@ -246,6 +246,18 @@ fun UnifiedLibraryScreen(
     var showRemoveSelectedFromShelfConfirmation by remember { mutableStateOf(false) }
     var shelfIdAddingBooks by remember { mutableStateOf<String?>(null) }
     var showCloseAllTabsDialog by remember { mutableStateOf(false) }
+    // The top-bar tab switcher covers both readers. Keyed on the projected lists so closing or
+    // switching a tab re-reads them.
+    val openTabs = remember(
+        uiState.textOpenTabs,
+        uiState.openTabs,
+        uiState.tabState,
+        uiState.usePdfFileNameAsDisplayName,
+    ) {
+        // Disabling multi-tab reading parks each reader on one tab; the button would then
+        // advertise a single "tab" and open an empty panel, so it follows the toggle.
+        if (uiState.isTabsEnabled) uiState.homeOpenTabs() else emptyList()
+    }
     val canUseCloudFolderSync = uiState.canUseCloudFolderSync()
     val canPullToSync = com.aryan.reader.shared.ui.canPullToSyncLibrary(
         cloudSyncEnabled = uiState.isSyncEnabled,
@@ -749,6 +761,15 @@ fun UnifiedLibraryScreen(
                         onAccountClick = { scope.launch { accountDrawerState.open() } },
                         searchQuery = if (section == UnifiedLibrarySection.HOME) query else null,
                         onSearchQueryChange = { query = it },
+                        openTabs = openTabs,
+                        onOpenTabSelected = viewModel::switchTab,
+                        onOpenTabClosed = viewModel::closeTabFromLibrary,
+                        onTabOrderCommitted = viewModel::reorderTabs,
+                        onCloseAllTabs = if (openTabs.size > 1) {
+                            { showCloseAllTabsDialog = true }
+                        } else {
+                            null
+                        },
                     )
                 }
             },
@@ -790,10 +811,6 @@ fun UnifiedLibraryScreen(
                             else -> overviewBookId = item.bookId
                         }
                     },
-                    openTabs = uiState.openTabs,
-                    tabsEnabled = uiState.isTabsEnabled,
-                    onCloseTab = { viewModel.closeTab(it.bookId) },
-                    onCloseAllTabs = { showCloseAllTabsDialog = true },
                 )
                 UnifiedLibrarySection.AUDIOBOOKS -> AudiobooksLibrarySection(
                     modifier = Modifier.padding(padding),

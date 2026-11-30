@@ -182,3 +182,20 @@ class ReadPageGate(private val minDwellMs: () -> Long) {
         fun epubKey(chapterIndex: Int, blockIndex: Int): String = "c$chapterIndex:b$blockIndex"
     }
 }
+
+// ---------------------------------------------------------------- page layout change
+
+object PageRemap {
+    /**
+     * Converts read pages ("p:<n>") from a layout with [oldTotal] pages to one with [newTotal] pages
+     * (font size or screen changed). A new page counts as read when its middle lies on an old read page.
+     */
+    fun remap(oldKeys: Collection<String>, oldTotal: Int, newTotal: Int): Set<String> {
+        if (oldTotal <= 0 || newTotal <= 0 || oldTotal == newTotal) return oldKeys.toSet()
+        val oldRead = oldKeys.mapNotNull { it.removePrefix("p:").toIntOrNull()?.takeIf { _ -> it.startsWith("p:") } }.toSet()
+        return (0 until newTotal).filter { j ->
+            val old = (((j + 0.5) / newTotal) * oldTotal).toInt().coerceIn(0, oldTotal - 1)
+            old in oldRead
+        }.map { "p:$it" }.toSet()
+    }
+}

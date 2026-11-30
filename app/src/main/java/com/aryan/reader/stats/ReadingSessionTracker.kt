@@ -163,17 +163,9 @@ object ReadingSessionTracker {
             touchLocked()
             lastEpubViewportMs = System.currentTimeMillis()
             pageTracker.onViewport(key, totalPages, firstPage, lastPage)
-            // The pager's page numbers change with font and screen size; the per-book record uses
-            // font-independent virtual pages, so the visible range is converted by its text share.
-            if (totalChars > 0 && totalPages > 0) {
-                val pages = PageReadTracker.virtualPageCount(totalChars)
-                val range = PageReadTracker.virtualRange(
-                    firstPage.toDouble() / totalPages,
-                    (lastPage + 1).toDouble() / totalPages,
-                    pages,
-                )
-                bookTracker.onViewport(key, pages, range.first, range.last)
-            }
+            // Real pages of the reader. When the layout changes (font size), the stored read pages
+            // are converted to the new page count by the repository.
+            bookTracker.onViewport(key, totalPages, firstPage, lastPage)
             scheduleDwellCheckLocked()
         }
     }

@@ -274,6 +274,12 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlin.coroutines.resume
+import com.aryan.reader.cardTitle
+import com.aryan.reader.shared.ReaderTabKind
+import com.aryan.reader.shared.isDerivedReflowBookId
+import com.aryan.reader.shared.readerTabKind
 import kotlinx.serialization.protobuf.ProtoBuf
 import org.jsoup.Jsoup
 import com.aryan.reader.shared.ui.SharedMobileReaderDrawer
@@ -762,6 +768,9 @@ fun EpubReaderHost(
     val epubSearcher = remember(epubBook) { createEpubSearcher(epubBook) }
 
     val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
+    // A reflowed PDF is a reading mode of a fixed-layout document, not a book of its own: neither
+    // the drawer nor the tab strip may offer or own a text tab while one is open.
+    val reflowSession = uiState.selectedBookId?.isDerivedReflowBookId() == true
     val showBarsState = remember { mutableStateOf(false) }
     var showBars by showBarsState
     val chapters = remember(epubBook.chapters) { epubBook.chapters }
@@ -997,6 +1006,8 @@ fun EpubReaderHost(
 
     var showFontSelectionSheet by remember { mutableStateOf(false) }
     val fontSheetState = rememberModalBottomSheetState()
+    var showNewTabSheet by remember { mutableStateOf(false) }
+    val newTabSheetState = rememberModalBottomSheetState()
 
     LaunchedEffect(format.currentFontSizeEm, format.currentLineHeight, format.currentParagraphGap, format.currentImageSize, format.currentHorizontalMargin, format.currentVerticalMargin, format.currentFontFamily, format.currentCustomFontPath, format.currentTextAlign, format.currentFontWeight, format.currentLetterSpacing, format.currentSpreadGapDp, isFormatLocal) {
         if (isFormatLocal) {
@@ -1394,6 +1405,61 @@ fun EpubReaderHost(
             "flush reason=$reason locator=$locator progress=$progress"
         )
         emitReadingPosition(locator, cfiForFlushedLocator, progress)
+    }
+
+    /**
+     * Persists the *live* reading position, the one a tab switch must not lose.
+     *
+     * A tab switch tears this reader down while its host reads the stored row, so the position has
+     * to be both current and already written. Native surfaces already know it on the main thread;
+     * the WebView is asked for its current CFI and waited on. If the round trip fails or takes too
+     * long, the in-memory flush is the fallback and the ViewModel's pending-write join before the
+     * reopen still guarantees ordering.
+     */
+    suspend fun captureLiveReadingPosition(reason: String): Boolean {
+        if (currentRenderMode == RenderMode.VERTICAL_SCROLL && isNativeVerticalMode) {
+            val locator = currentNativeVerticalLocator()
+            if (locator == null) {
+                flushInMemoryReadingPosition(reason)
+                return false
+            }
+            saveResolvedLocatorPosition(locator, null)
+            return true
+        }
+        if (currentRenderMode == RenderMode.PAGINATED) {
+            // The paginated surface records its spread on every page change; the flush writes it.
+            flushInMemoryReadingPosition(reason)
+            return false
+        }
+        val webView = webViewRefForTts
+        if (webView == null || !isVerticalRestoreSettled) {
+            flushInMemoryReadingPosition(reason)
+            return false
+        }
+        val rawResponse = withTimeoutOrNull(CAPTURE_LIVE_POSITION_TIMEOUT_MS) {
+            suspendCancellableCoroutine { continuation ->
+                // A teardown can destroy the WebView between the tap and this call; the flush
+                // fallback is the right answer then, not a crash.
+                runCatching {
+                    webView.evaluateJavascript("javascript:window.getCurrentCfi();") { result ->
+                        continuation.resume(result)
+                    }
+                }.onFailure {
+                    if (continuation.isActive) continuation.resume(null)
+                }
+            }
+        }
+        val cfi = readingPositionCfiFromJavascriptResult(rawResponse)
+        val locator = cfi?.let { locatorConverter.getLocatorFromCfi(epubBook, currentChapterIndex, it) }
+        if (locator == null) {
+            Timber.tag(TAG_EPUB_VERTICAL_OPEN_DIAG).d(
+                "capture_live_miss reason=$reason cfi=${cfi?.take(48) ?: "timeout"}"
+            )
+            flushInMemoryReadingPosition(reason)
+            return false
+        }
+        saveResolvedLocatorPosition(locator, cfi)
+        return true
     }
 
     fun ensureVerticalChunksLoaded(targetChunk: Int) {
@@ -2787,10 +2853,45 @@ fun EpubReaderHost(
         nativeVerticalProgress,
         isVerticalRestoreSettled,
         totalBookLengthChars,
+        nativeVerticalDisplayPageInfo,
+        currentPageInChapter,
+        totalPagesInCurrentChapter,
+        paginator,
     ) {
         if (currentRenderMode == RenderMode.PAGINATED || totalBookLengthChars <= 0L) return@LaunchedEffect
         val totalChars = statsTotalChars
         if (totalChars <= 0) return@LaunchedEffect
+        // Scroll mode shows "page 8/33" of the chapter. Those are pages of the book's own page layout,
+        // so the page counts exactly like in paginated mode: chapter start page + page in chapter.
+        val realPaginator = paginator as? BookPaginator
+        if (realPaginator != null && realPaginator.totalPageCount > 0) {
+            val chapter = (if (isNativeVerticalMode) nativeVerticalLocation?.chapterIndex else null)
+                ?: currentChapterIndex
+            val chapterStart = realPaginator.chapterStartPageIndices[chapter]
+            val chapterPages = realPaginator.chapterPageCounts[chapter]
+            if (chapterStart != null && chapterPages != null && chapterPages > 0) {
+                val pageInChapter = if (isNativeVerticalMode) {
+                    nativeVerticalDisplayPageInfo?.let { it.currentPage - 1 }
+                } else if (isVerticalRestoreSettled && currentScrollHeightValue > 0 && totalPagesInCurrentChapter > 0) {
+                    // The web view counts screens; they are mapped onto the chapter's real pages.
+                    ((currentPageInChapter - 1).toFloat() / totalPagesInCurrentChapter * chapterPages).toInt()
+                } else {
+                    null
+                }
+                if (pageInChapter != null) {
+                    val page = (chapterStart + pageInChapter.coerceIn(0, chapterPages - 1))
+                        .coerceIn(0, realPaginator.totalPageCount - 1)
+                    com.aryan.reader.stats.ReadingSessionTracker.onEpubPages(
+                        key = readerCacheBookId,
+                        firstPage = page,
+                        lastPage = page,
+                        totalPages = realPaginator.totalPageCount,
+                        totalChars = totalChars,
+                    )
+                    return@LaunchedEffect
+                }
+            }
+        }
         if (isNativeVerticalMode) {
             val fraction = (nativeVerticalProgress / 100.0).coerceIn(0.0, 1.0)
             com.aryan.reader.stats.ReadingSessionTracker.onEpubViewport(readerCacheBookId, fraction, fraction, totalChars)
@@ -3859,6 +3960,22 @@ fun EpubReaderHost(
                 onOpenPaletteManager = { showPaletteManager = true },
                 onHighlightColorChange = onHighlightColorChange,
                 onExportAnnotations = { showAnnotationExportDialog = true },
+                textTabs = if (uiState.isTabsEnabled && !reflowSession) uiState.textOpenTabs else emptyList(),
+                activeTextTabBookId = uiState.activeTextTabBookId,
+                useFileNameAsDisplayName = uiState.usePdfFileNameAsDisplayName,
+                onTextTabSelected = { tabBookId ->
+                    if (tabBookId != uiState.selectedBookId) {
+                        // Same rule as the strip: the live position is the only record of where
+                        // this tab was left, so capture it before reopening the target.
+                        scope.launch {
+                            captureLiveReadingPosition("tab_switch")
+                            viewModel.switchTab(tabBookId)
+                        }
+                    }
+                    scope.launch { drawerState.close() }
+                },
+                onTextTabClosed = { tabBookId -> viewModel.closeTab(tabBookId) },
+                onNewTextTab = { showNewTabSheet = true },
                 onNavigateToImage = { image ->
                     scope.launch {
                         drawerState.close()
@@ -5687,6 +5804,43 @@ fun EpubReaderHost(
                 )
 
                 // Animated Top Bar
+                // Only the reflow reader's own tab set, and never for a reflow view (see reflowSession).
+                val textTabStrip: (@Composable () -> Unit)? = if (
+                    uiState.isTabsEnabled && uiState.textOpenTabs.isNotEmpty() && !reflowSession
+                ) {
+                    {
+                        com.aryan.reader.shared.ui.SharedReaderTabStrip(
+                            tabs = remember(uiState.textOpenTabs, uiState.usePdfFileNameAsDisplayName) {
+                                uiState.textOpenTabs.map { tab ->
+                                    com.aryan.reader.shared.ui.SharedReaderTab(
+                                        bookId = tab.bookId,
+                                        title = tab.cardTitle(uiState.usePdfFileNameAsDisplayName),
+                                    )
+                                }
+                            },
+                            activeBookId = uiState.activeTextTabBookId,
+                            onSelect = { tabBookId ->
+                                if (tabBookId != uiState.selectedBookId) {
+                                    scope.launch {
+                                        // Capture first, then reopen: the live position is the only
+                                        // record of where this tab was left.
+                                        captureLiveReadingPosition("tab_switch")
+                                        viewModel.switchTab(tabBookId)
+                                    }
+                                }
+                            },
+                            onClose = { tabBookId -> viewModel.closeTab(tabBookId) },
+                            onNewTab = { showNewTabSheet = true },
+                            // The bar already paints the chrome surface; a second fill would stack.
+                            onSurface = true,
+                            newTabContentDescription = stringResource(R.string.content_desc_new_tab),
+                            closeTabContentDescription = stringResource(R.string.close_tab),
+                        )
+                    }
+                } else {
+                    null
+                }
+
                 EpubReaderTopBar(
                     isVisible = showBars,
                     searchState = searchState,
@@ -5740,6 +5894,7 @@ fun EpubReaderHost(
                     toolOrder = dictTools.toolOrder,
                     bottomTools = dictTools.bottomTools,
                     onCustomizeTools = { dictTools.showCustomizeToolsSheet = true },
+                    tabStrip = textTabStrip,
                     onNavigateBack = { triggerSaveAndExit() },
                     isKeepScreenOn = isKeepScreenOn,
                     onToggleKeepScreenOn = { enabled ->
@@ -6716,6 +6871,48 @@ fun EpubReaderHost(
                 },
                 onDismiss = { prefs.showScreenOrientationSheet = false }
             )
+        }
+
+        if (showNewTabSheet) {
+            val openIds = remember(uiState.textOpenTabIds) { uiState.textOpenTabIds.toSet() }
+            val candidates = remember(uiState.rawLibraryFiles, openIds, uiState.usePdfFileNameAsDisplayName) {
+                uiState.rawLibraryFiles
+                    .filter { file ->
+                        file.type.readerTabKind() == ReaderTabKind.TEXT &&
+                            file.bookId !in openIds &&
+                            !file.bookId.isDerivedReflowBookId()
+                    }
+                    .sortedByDescending { it.timestamp }
+                    .map { file ->
+                        com.aryan.reader.shared.ui.SharedReaderNewTabCandidate(
+                            bookId = file.bookId,
+                            title = file.cardTitle(uiState.usePdfFileNameAsDisplayName),
+                            subtitle = file.author,
+                        )
+                    }
+            }
+            ModalBottomSheet(
+                onDismissRequest = { showNewTabSheet = false },
+                sheetState = newTabSheetState,
+                containerColor = MaterialTheme.colorScheme.surface,
+                contentWindowInsets = { WindowInsets.navigationBars },
+            ) {
+                com.aryan.reader.shared.ui.SharedReaderNewTabSheetContent(
+                    title = stringResource(R.string.title_add_book_to_tab),
+                    emptyMessage = stringResource(R.string.msg_no_other_books_found),
+                    candidates = candidates,
+                    onPick = { tabBookId ->
+                        scope.launch {
+                            newTabSheetState.hide()
+                            showNewTabSheet = false
+                            // Picking another book leaves this one as a tab: its live position has
+                            // to be written before the reopen reads the stored row.
+                            captureLiveReadingPosition("new_tab")
+                            viewModel.switchTab(tabBookId)
+                        }
+                    },
+                )
+            }
         }
 
         if (showFontSelectionSheet) {

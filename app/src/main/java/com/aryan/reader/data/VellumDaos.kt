@@ -125,6 +125,9 @@ interface ReadPositionDao {
     @Query("SELECT COUNT(*) FROM read_positions WHERE bookId = :bookId")
     suspend fun countPositions(bookId: String): Int
 
+    @Query("DELETE FROM read_positions WHERE bookId = :bookId")
+    suspend fun deletePositions(bookId: String)
+
     @Query("SELECT positionKey FROM read_positions WHERE bookId = :bookId")
     suspend fun getPositionKeys(bookId: String): List<String>
 

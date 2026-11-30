@@ -52,6 +52,8 @@ fun SharedAndroidUnifiedTopBar(
     clearSearchDescription: String = "",
     onSearchQueryChange: (String) -> Unit = {},
     modifier: Modifier = Modifier,
+    /** Actions between the title/search field and the account avatar, such as the tab switcher. */
+    trailingActions: @Composable () -> Unit = {},
 ) {
     val focusManager = LocalFocusManager.current
     val focusRequester = remember { FocusRequester() }
@@ -103,6 +105,7 @@ fun SharedAndroidUnifiedTopBar(
             } else {
                 Spacer(Modifier.weight(1f))
             }
+            trailingActions()
             IconButton(onClick = onAccount, modifier = Modifier.testTag("UnifiedLibraryProfile")) { accountAvatar() }
         }
     }

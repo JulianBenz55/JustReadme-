@@ -76,12 +76,12 @@ class SharedReducersTest {
         )
 
         val disabled = state.reduce(AppAction.TabsEnabledChanged(false))
-        val closedAll = state.reduce(AppAction.AllTabsClosed)
+        val closedAll = state.reduce(AppAction.BookTabsClosed(ReaderTabKind.FIXED_LAYOUT))
 
         assertEquals(false, disabled.isTabsEnabled)
-        assertEquals(emptyList(), disabled.openTabIds)
-        assertEquals(null, disabled.activeTabBookId)
-        assertEquals(emptyList(), disabled.openTabs)
+        // Disabling parks each set on its active tab instead of forgetting it.
+        assertEquals(listOf(tab.id), disabled.openTabIds)
+        assertEquals(tab.id, disabled.activeTabBookId)
         assertEquals(emptyList(), closedAll.openTabIds)
         assertEquals(null, closedAll.activeTabBookId)
         assertEquals(emptyList(), closedAll.openTabs)
@@ -89,7 +89,7 @@ class SharedReducersTest {
 
     @Test
     fun `tab reconciliation removes unavailable duplicates and invalid active identity`() {
-        val state = AppTabState(
+        val state = AppTabState.ofFixedLayout(
             isEnabled = true,
             openBookIds = listOf("one", "missing", "one", "two"),
             activeBookId = "missing",

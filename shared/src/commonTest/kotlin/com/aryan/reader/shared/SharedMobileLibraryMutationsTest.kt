@@ -441,13 +441,13 @@ class SharedMobileLibraryMutationsTest {
 
     @Test
     fun `mobile PDF tab policy matches Android twenty tab limit`() {
-        val full = (1..MAX_OPEN_PDF_TABS).map { "book-$it" }
+        val full = (1..MAX_OPEN_TABS_PER_KIND).map { "book-$it" }
 
-        assertFalse(canOpenMobilePdfTab(full, "new-book"))
-        assertTrue(canOpenMobilePdfTab(full, "book-10"))
-        assertTrue(canOpenMobilePdfTab(full + " book-10 ", "book-10"))
-        assertFalse(canOpenMobilePdfTab(full, " "))
-        assertTrue(canOpenMobilePdfTab(full.dropLast(1), "new-book"))
+        assertFalse(canOpenMobileTab(full, "new-book"))
+        assertTrue(canOpenMobileTab(full, "book-10"))
+        assertTrue(canOpenMobileTab(full + " book-10 ", "book-10"))
+        assertFalse(canOpenMobileTab(full, " "))
+        assertTrue(canOpenMobileTab(full.dropLast(1), "new-book"))
     }
 
     @Test
@@ -547,7 +547,7 @@ class SharedMobileLibraryMutationsTest {
         assertEquals("second", state.activeTabBookId)
         assertEquals("second", state.selectedBookId)
 
-        val closed = state.withMobileBookClosed("second")
+        val closed = state.withMobileBookClosed(ReaderTabKind.FIXED_LAYOUT, "second")
 
         assertEquals(listOf("first"), closed.openTabIds)
         assertEquals(listOf("first"), closed.openTabs.map { it.id })
@@ -609,8 +609,8 @@ class SharedMobileLibraryMutationsTest {
             selectedFileType = FileType.PDF
         )
 
-        val opened = original.withMobileBookTabOpened("other")
-        val closed = opened.withMobileBookTabClosed("other")
+        val opened = original.withMobileBookTabOpened(ReaderTabKind.FIXED_LAYOUT, "other")
+        val closed = opened.withMobileBookTabClosed(ReaderTabKind.FIXED_LAYOUT, "other")
 
         assertEquals("selected", closed.selectedBookId)
         assertEquals("/books/selected.pdf", closed.selectedUriString)
@@ -623,7 +623,7 @@ class SharedMobileLibraryMutationsTest {
         val only = book(id = "only")
         val closed = SharedReaderScreenState(rawLibraryBooks = listOf(only))
             .withMobileBookOpened(only)
-            .withMobileBookClosed(only.id)
+            .withMobileBookClosed(ReaderTabKind.FIXED_LAYOUT, only.id)
 
         assertNull(closed.selectedBookId)
         assertNull(closed.selectedUriString)

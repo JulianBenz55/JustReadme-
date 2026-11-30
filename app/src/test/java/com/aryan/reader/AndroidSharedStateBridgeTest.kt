@@ -94,7 +94,7 @@ class AndroidLibraryProjectionAdapterTest {
     fun `setTabsEnabled disables shared tabs but preserves Android active reader session`() {
         val result = setTabsEnabled(
             current = ReaderScreenState(
-                tabState = AppTabState(true, listOf("one", "two"), "two")
+                tabState = AppTabState.ofFixedLayout(true, listOf("one", "two"), "two")
             ),
             enabled = false
         )
@@ -108,7 +108,7 @@ class AndroidLibraryProjectionAdapterTest {
     fun `openBookTab delegates tab ordering and activation to shared reducer`() {
         val result = openBookTab(
             current = ReaderScreenState(
-                tabState = AppTabState(false, listOf("old"), "old")
+                tabState = AppTabState.ofFixedLayout(false, listOf("old"), "old")
             ),
             availableBookIds = setOf("old", "new"),
             bookId = "new"
@@ -125,7 +125,7 @@ class AndroidLibraryProjectionAdapterTest {
 
         val result = openBookTab(
             current = ReaderScreenState(
-                tabState = AppTabState(true, staleIds, staleIds.last())
+                tabState = AppTabState.ofFixedLayout(true, staleIds, staleIds.last())
             ),
             availableBookIds = setOf("new"),
             bookId = "new"
@@ -140,7 +140,7 @@ class AndroidLibraryProjectionAdapterTest {
     fun `closeBookTab selects the previous tab when the active tab closes`() {
         val result = closeBookTab(
             current = ReaderScreenState(
-                tabState = AppTabState(true, listOf("one", "two", "three"), "three")
+                tabState = AppTabState.ofFixedLayout(true, listOf("one", "two", "three"), "three")
             ),
             availableBookIds = setOf("one", "two", "three"),
             bookId = "three"
@@ -155,7 +155,7 @@ class AndroidLibraryProjectionAdapterTest {
     fun `closeAllTabs clears Android tab ids through shared reducer`() {
         val result = closeAllTabs(
             current = ReaderScreenState(
-                tabState = AppTabState(true, listOf("one", "two"), "two")
+                tabState = AppTabState.ofFixedLayout(true, listOf("one", "two"), "two")
             )
         )
 

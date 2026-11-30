@@ -57,3 +57,5 @@ MainViewModel nicht weiter vergrößern; DB ist Quelle der Wahrheit; keine beste
 - `TagEntity.groupSeries` / `seriesInheritMode` (pro Schlagwort, Einstellungen -> Schlagwörter verwalten).
 - UI: `UnifiedLibraryTagSeries.kt` (Playlists im Schlagwort, Kopf mit Fortschritt, "Reihe verwalten" mit Bandanzahl/abgeschlossen/Schlagwörter+Modus, "Reihe hinzufügen"). Finished-Ansicht zeigt "2/?".
 - Offen: Anzeige gelesener Seiten im Buch-Detail, `coversWholeWork`-UI, Backup/Sync der neuen Tabellen, Kompilieren/Testen.
+- KORREKTUR: EPUB im Seitenmodus zählt die echten Reader-Seiten (Paginator). Ändert sich die Seitenzahl (Schriftgröße), rechnet `PageRemap` die gelesenen Seiten um. Nur im Scroll-Modus (keine echten Seiten) gelten weiter virtuelle Seiten (1800 Zeichen), ebenfalls per Umrechnung.
+- Scroll-Modus (nativ und WebView): die Kapitel-Seitenanzeige (z.B. 8/33) wird als echte Buchseite (Kapitelstart + Seite im Kapitel) an den Tracker gemeldet, identisch zum Seitenmodus. Fallback auf virtuelle Seiten nur ohne Paginator.

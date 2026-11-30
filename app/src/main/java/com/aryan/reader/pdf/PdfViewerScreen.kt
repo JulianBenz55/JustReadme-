@@ -24,6 +24,8 @@
 
 package com.aryan.reader.pdf
 
+import com.aryan.reader.shared.readerTabKind
+import com.aryan.reader.shared.ReaderTabKind
 import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Activity
@@ -5637,7 +5639,8 @@ private fun PdfViewerDocumentSetup(
     val isTabsEnabled = !isSplitPane && uiState.isTabsEnabled
     val openTabs = if (isSplitPane) emptyList() else uiState.openTabs
     val activeTabBookId = if (isSplitPane) null else uiState.activeTabBookId
-    val canShowPdfTabs = isTabsEnabled && openTabs.isNotEmpty() && effectiveFileType == FileType.PDF
+    val canShowPdfTabs = isTabsEnabled && openTabs.isNotEmpty() &&
+        effectiveFileType.readerTabKind() == ReaderTabKind.FIXED_LAYOUT
     val isPdfTabStripVisible = canShowPdfTabs && showTopTabStrip
     val originalFileName by remember(uiState.allRecentFiles, uiState.rawLibraryFiles, uiState.recentFiles, selectedBookIdForPane, effectivePdfUri) {
         derivedStateOf {

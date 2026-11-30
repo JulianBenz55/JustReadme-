@@ -1733,8 +1733,8 @@
     <string name="settings_hub_tts_android">Wählen Sie Cloud- oder Geräte-Stimmen und das Sprachverhalten</string>
     <string name="settings_hub_pdf_filenames">PDF-Listen und -Tabs zeigen Dateinamen statt eingebetteter Titel.</string>
     <string name="settings_hub_pdf_titles">PDF-Listen und -Tabs bevorzugen eingebettete Titel, wenn vorhanden.</string>
-    <string name="settings_hub_tabs_on">Das Öffnen von PDFs behält aktive Tabs bei.</string>
-    <string name="settings_hub_tabs_off">Ein neues PDF ersetzt die aktive Lesesitzung.</string>
+    <string name="settings_hub_tabs_on">Beim Öffnen von Büchern bleiben deren Tabs geöffnet.</string>
+    <string name="settings_hub_tabs_off">Ein neu geöffnetes Buch ersetzt die aktive Lesesitzung.</string>
     <string name="settings_hub_ai_hidden">Die KI-Tools des Lesers sind ausgeblendet.</string>
     <string name="settings_hub_ai_visible">Die KI-Tools des Lesers sind sichtbar, wo verfügbar.</string>
     <string name="settings_hub_literal_0">Lesereinstellungen</string>
@@ -2211,4 +2211,15 @@
     <string name="tag_opt_group_series">Reihen als Playlist gruppieren</string>
     <string name="tag_opt_group_series_summary">Bände einer Reihe erscheinen als ein Eintrag in diesem Schlagwort.</string>
     <string name="tag_opt_series_inherit">Wenn eine ganze Reihe hinzugefügt wird</string>
+    <string name="home_tabs_title">Tabs</string>
+    <string name="home_tabs_open_count">%1$d geöffnet</string>
+    <string name="home_tabs_epub">EPUB</string>
+    <string name="home_tabs_pdf">PDF</string>
+    <string name="home_tabs_chapter">Kapitel %1$d</string>
+    <string name="home_tabs_page">Seite %1$d</string>
+    <string name="home_tabs_percent">%1$d %%</string>
+    <string name="home_tabs_close_all">Alle Tabs schließen</string>
+    <string name="content_desc_open_tabs">Geöffnete Tabs</string>
+    <string name="title_add_book_to_tab">Buch zum Tab hinzufügen</string>
+    <string name="msg_no_other_books_found">Keine weiteren Bücher in deiner Bibliothek gefunden.</string>
 </resources>

@@ -3,6 +3,7 @@ package com.aryan.reader
 import android.view.View
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -36,6 +37,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
@@ -202,6 +204,12 @@ internal fun UnifiedLibraryTopBar(
     onAccountClick: () -> Unit,
     searchQuery: String?,
     onSearchQueryChange: (String) -> Unit,
+    /** Open reader tabs, text first, as the shared tab switcher lists them. */
+    openTabs: List<com.aryan.reader.shared.ui.SharedOpenTab> = emptyList(),
+    onOpenTabSelected: (bookId: String) -> Unit = {},
+    onOpenTabClosed: (bookId: String) -> Unit = {},
+    onTabOrderCommitted: ((kind: com.aryan.reader.shared.ReaderTabKind, orderedBookIds: List<String>) -> Unit)? = null,
+    onCloseAllTabs: (() -> Unit)? = null,
 ) {
     val title = selectedShelf?.name ?: when (section) {
         UnifiedLibrarySection.HOME -> null
@@ -228,6 +236,46 @@ internal fun UnifiedLibraryTopBar(
         searchPlaceholder = stringResource(R.string.unified_library_search_books),
         clearSearchDescription = stringResource(R.string.content_desc_clear_query),
         onSearchQueryChange = onSearchQueryChange,
+        trailingActions = {
+            if (openTabs.isNotEmpty()) {
+                val context = LocalContext.current
+                val booksById = remember(uiState.textOpenTabs, uiState.openTabs) {
+                    (uiState.textOpenTabs + uiState.openTabs).associateBy { it.bookId }
+                }
+                com.aryan.reader.shared.ui.SharedTabsMenuButton(
+                    tabs = openTabs,
+                    label = stringResource(R.string.home_tabs_title),
+                    openTabsDescription = stringResource(R.string.content_desc_open_tabs),
+                    closeTabDescription = stringResource(R.string.close_tab),
+                    dragToReorderDescription = stringResource(R.string.content_desc_drag_to_reorder),
+                    openCountLabel = stringResource(R.string.home_tabs_open_count, openTabs.size),
+                    epubLabel = stringResource(R.string.home_tabs_epub),
+                    pdfLabel = stringResource(R.string.home_tabs_pdf),
+                    chapterLabel = { number -> context.getString(R.string.home_tabs_chapter, number) },
+                    pageLabel = { number -> context.getString(R.string.home_tabs_page, number) },
+                    percentLabel = { percent -> context.getString(R.string.home_tabs_percent, percent) },
+                    closeAllLabel = onCloseAllTabs?.let { stringResource(R.string.home_tabs_close_all) },
+                    onCloseAllTabs = onCloseAllTabs,
+                    onTabSelected = { tab -> onOpenTabSelected(tab.bookId) },
+                    onTabClosed = { tab -> onOpenTabClosed(tab.bookId) },
+                    onTabOrderCommitted = onTabOrderCommitted,
+                    cover = { tab, coverModifier ->
+                        val item = booksById[tab.bookId]
+                        if (item != null) {
+                            ThemedBookCover(
+                                item = item,
+                                modifier = coverModifier,
+                                contentDescription = null,
+                                contentScale = ContentScale.Crop,
+                            )
+                        } else {
+                            Box(coverModifier.background(MaterialTheme.colorScheme.surfaceVariant))
+                        }
+                    },
+                    modifier = Modifier.padding(end = 2.dp),
+                )
+            }
+        },
     )
 }
 
@@ -275,10 +323,6 @@ internal fun UnifiedLibraryHome(
     onBookClick: (RecentFileItem) -> Unit,
     onBookLongClick: (RecentFileItem) -> Unit,
     onBookTitleClick: (RecentFileItem) -> Unit = onBookClick,
-    openTabs: List<RecentFileItem>,
-    tabsEnabled: Boolean,
-    onCloseTab: (RecentFileItem) -> Unit,
-    onCloseAllTabs: () -> Unit,
     widthSizeClass: WindowWidthSizeClass,
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -305,20 +349,6 @@ internal fun UnifiedLibraryHome(
         onControls = onControlsClick,
         onAdvancedFilters = onAdvancedFiltersClick,
         onListViewChange = onListViewChange,
-        openTabsContent = {
-            com.aryan.reader.shared.ui.SharedAndroidActiveTabsRow(
-                openTabs = openTabs,
-                tabsEnabled = tabsEnabled,
-                activeTabsLabel = stringResource(R.string.active_tabs),
-                closeAllTabsDescription = stringResource(R.string.close_all_tabs),
-                closeTabDescription = stringResource(R.string.close_tab),
-                itemKey = { it.bookId },
-                itemTitle = { it.title?.takeIf(String::isNotBlank) ?: it.displayName },
-                onItemClick = onBookClick,
-                onCloseTab = onCloseTab,
-                onCloseAllTabs = onCloseAllTabs,
-            )
-        },
         continueCard = { item, cardModifier -> UnifiedContinueReadingCard(item, { onBookClick(item) }, cardModifier) },
         bookCard = { item ->
             RecentFileCard(

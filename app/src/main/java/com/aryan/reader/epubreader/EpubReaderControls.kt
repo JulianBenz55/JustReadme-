@@ -280,6 +280,8 @@ fun EpubReaderTopBar(
     onDeleteReflow: (() -> Unit)? = null,
     onExportAnnotations: (() -> Unit)? = null,
     readerMotionPolicy: ReaderMotionPolicy = ReaderMotionPolicy(),
+    /** The text reader's open-tab strip, shown as part of the same chrome block as the toolbar. */
+    tabStrip: (@Composable () -> Unit)? = null,
 ) {
     com.aryan.reader.shared.ui.SharedReaderBarVisibility(
         visible = isVisible,
@@ -287,6 +289,7 @@ fun EpubReaderTopBar(
         motionPolicy = readerMotionPolicy,
         modifier = modifier
     ) {
+      androidx.compose.foundation.layout.Column {
         com.aryan.reader.shared.ui.SharedReaderToolbarSurface(height = 55.dp) {
             com.aryan.reader.shared.ui.SharedEpubTopToolbarRow {
                 if (searchState.isSearchActive) {
@@ -2446,5 +2449,9 @@ fun TtsOverlayControls(
                 }
             }
         }
+        if (tabStrip != null) {
+            com.aryan.reader.shared.ui.SharedReaderToolbarSurface { tabStrip() }
+        }
+      }
     }
 }

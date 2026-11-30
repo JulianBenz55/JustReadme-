@@ -1069,7 +1069,7 @@ fun sharedSettingsHubModel(input: SharedSettingsHubInput): SharedSettingsHubMode
                         SharedSettingsItemModel(
                             action = SharedSettingsAction.TABS_TOGGLE,
                             title = "Reader tabs",
-                            summary = if (input.isTabsEnabled) "Opening PDFs keeps active tabs." else "PDFs replace the active reader session.",
+                            summary = if (input.isTabsEnabled) "Opening books keeps their tabs open." else "Opening a book replaces the active reader session.",
                             kind = SharedSettingsItemKind.TOGGLE,
                             checked = input.isTabsEnabled
                         )

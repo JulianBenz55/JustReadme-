@@ -119,7 +119,8 @@ import com.aryan.reader.shared.ImportedBookFile
 import com.aryan.reader.shared.LibraryAction
 import com.aryan.reader.shared.LibraryFilters
 import com.aryan.reader.shared.LocalFolderSyncEngine
-import com.aryan.reader.shared.MAX_OPEN_PDF_TABS
+import com.aryan.reader.shared.MAX_OPEN_TABS_PER_KIND
+import com.aryan.reader.shared.ReaderTabKind
 import com.aryan.reader.shared.MobileExternalFileCloseAction
 import com.aryan.reader.shared.MobileHandoffCleanupPolicy
 import com.aryan.reader.shared.MobileHandoffEnvelope
@@ -195,7 +196,7 @@ import com.aryan.reader.shared.ui.iosInstalledLookupAppSchemes
 import com.aryan.reader.shared.migrateLegacyIosReaderAutoScrollSpeed
 import com.aryan.reader.shared.migrateAndroidEpubFormatSettings
 import com.aryan.reader.shared.currentTimestamp
-import com.aryan.reader.shared.canOpenMobilePdfTab
+import com.aryan.reader.shared.canOpenMobileTab
 import com.aryan.reader.shared.canUseCloudSync
 import com.aryan.reader.shared.cloudSyncSetupRoute
 import com.aryan.reader.shared.cloudSnapshotHasLocalUpdates
@@ -221,6 +222,7 @@ import com.aryan.reader.shared.singleSelectionOpenBook
 import com.aryan.reader.shared.mobileBookOpenPreflightAction
 import com.aryan.reader.shared.MobileBookOpenPreflightAction
 import com.aryan.reader.shared.reduce
+import com.aryan.reader.shared.toTabState
 import com.aryan.reader.shared.withMobileBookOpened
 import com.aryan.reader.shared.withMobileBookClosed
 import com.aryan.reader.shared.withMobileLibrarySearchActive
@@ -4352,9 +4354,9 @@ private fun ReaderIosApp(
             !temporary &&
             book.type == FileType.PDF &&
             state.isTabsEnabled &&
-            !canOpenMobilePdfTab(state.openTabIds, book.id)
+            !canOpenMobileTab(state.openTabIds, book.id)
         ) {
-            showMessage("Maximum of $MAX_OPEN_PDF_TABS tabs allowed. Please close a tab first.")
+            showMessage("Maximum of $MAX_OPEN_TABS_PER_KIND tabs allowed. Please close a tab first.")
             return
         }
         state = if (temporary) {
@@ -5793,7 +5795,7 @@ private fun ReaderIosApp(
             onClosePdfTab = { tab ->
                 if (!pdfTabsEnabled || !acceptsCurrentHostCallback()) return@SharedMobilePdfReaderHost
                 val closingActiveTab = tab.id == state.activeTabBookId
-                state = state.withMobileBookClosed(tab.id)
+                state = state.withMobileBookClosed(ReaderTabKind.FIXED_LAYOUT, tab.id)
                 finishManagedExternalOpen(tab)
                 if (closingActiveTab) {
                     val nextBook = state.activeTabBookId?.let { nextId ->
@@ -7247,7 +7249,9 @@ private fun ReaderIosApp(
                                         state = state.closeTab(book.id)
                                     }
                                     override fun closeAllTabs() {
-                                        state = state.reduce(AppAction.AllTabsClosed).copy(openTabs = emptyList())
+                                        state = ReaderTabKind.entries
+                                            .fold(state) { acc, kind -> acc.reduce(AppAction.BookTabsClosed(kind)) }
+                                            .copy(openTabs = emptyList(), textOpenTabs = emptyList())
                                     }
                                     override fun togglePinned(book: BookItem) {
                                         state = state.toggleHomePinned(book.id)
@@ -9636,7 +9640,10 @@ private fun SharedReaderScreenState.toggleLibraryPinned(bookId: String): SharedR
 }
 
 private fun SharedReaderScreenState.closeTab(bookId: String): SharedReaderScreenState {
-    return withMobileBookClosed(bookId)
+    // The iOS shell only offers fixed-layout tabs; close the book in whichever set holds it.
+    val kind = ReaderTabKind.entries.firstOrNull { bookId in toTabState().group(it).openBookIds }
+        ?: ReaderTabKind.FIXED_LAYOUT
+    return withMobileBookClosed(kind, bookId)
 }
 
 private fun SharedReaderScreenState.withIosImportsFolder(importedBooks: List<BookItem>): SharedReaderScreenState {

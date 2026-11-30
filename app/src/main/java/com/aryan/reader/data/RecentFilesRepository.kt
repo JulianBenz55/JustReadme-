@@ -131,6 +131,7 @@ class RecentFilesRepository(
      */
     private suspend fun recordPagesRead(batch: PageBatch) {
         val book = recentFileDao.getFileByBookId(batch.bookKey) ?: recentFileDao.getFileByUri(batch.bookKey) ?: return
+        readingPositionRecorder.remapIfLayoutChanged(book.bookId, batch.totalUnits)
         val added = readingPositionRecorder.recordConfirmed(book.bookId, batch.keys, batch.totalUnits.takeIf { it > 0 })
         if (added <= 0) return
         val now = System.currentTimeMillis()

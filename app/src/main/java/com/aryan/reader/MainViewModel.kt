@@ -179,6 +179,12 @@ import com.aryan.reader.shared.AppAction as SharedAppAction
 import com.aryan.reader.shared.LibraryAction as SharedLibraryAction
 import com.aryan.reader.shared.NavigationEvent
 import com.aryan.reader.shared.reduce
+import com.aryan.reader.shared.AppTabGroup
+import com.aryan.reader.shared.MAX_OPEN_TABS_PER_KIND
+import com.aryan.reader.shared.ReaderTabKind
+import com.aryan.reader.shared.canOpenMobileTab
+import com.aryan.reader.shared.isDerivedReflowBookId
+import com.aryan.reader.shared.readerTabKind
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
@@ -745,13 +751,14 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
             ),
             tabState = AppTabState(
                 isEnabled = prefs.getBoolean(KEY_TABS_ENABLED, true),
-                openBookIds = prefs.getString(KEY_OPEN_TAB_IDS, null)?.let {
-                    try {
-                        val arr = JSONArray(it)
-                        List(arr.length()) { i -> arr.getString(i) }
-                    } catch(_: Exception) { emptyList() }
-                } ?: emptyList(),
-                activeBookId = prefs.getString(KEY_ACTIVE_TAB, null),
+                fixedLayout = AppTabGroup(
+                    openBookIds = readPersistedTabIds(KEY_OPEN_TAB_IDS),
+                    activeBookId = prefs.getString(KEY_ACTIVE_TAB, null),
+                ),
+                text = AppTabGroup(
+                    openBookIds = readPersistedTabIds(KEY_OPEN_TEXT_TAB_IDS),
+                    activeBookId = prefs.getString(KEY_ACTIVE_TEXT_TAB, null),
+                ),
             ),
             externalFileBehavior = prefs.getString(KEY_EXTERNAL_FILE_BEHAVIOR, "ASK") ?: "ASK",
             useStrictFileFilter = prefs.getBoolean(KEY_USE_STRICT_FILE_FILTER, false),
@@ -926,15 +933,34 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
 
     fun setTabsEnabled(enabled: Boolean) {
         prefs.edit { putBoolean(KEY_TABS_ENABLED, enabled) }
-        _internalState.update {
-            setTabsEnabled(
-                current = it,
-                enabled = enabled
-            )
-        }
-        if (!enabled) {
-            persistTabState(_internalState.value.openTabIds, _internalState.value.activeTabBookId)
-        }
+        applyTabState(setTabsEnabled(current = _internalState.value, enabled = enabled).tabState)
+    }
+
+    /**
+     * The tab set a book belongs to, resolved from the library row. Callers that only know a book id
+     * (Home rows, the library strip, a tab strip close button) do not need to know which reader owns it.
+     */
+    private fun resolveTabKind(state: ReaderScreenState, bookId: String): ReaderTabKind? {
+        val fromLibrary = state.rawLibraryFiles.firstOrNull { it.bookId == bookId }?.type?.readerTabKind()
+        if (fromLibrary != null) return fromLibrary
+        return ReaderTabKind.entries.firstOrNull { bookId in state.tabState.group(it).openBookIds }
+    }
+
+    /** Persists both tab sets and publishes them; the only writer of tab state. */
+    private fun applyTabState(state: AppTabState) {
+        persistTabState(state)
+        _internalState.update { it.copy(tabState = state) }
+    }
+
+    /**
+     * Applies the tab order a finished drag in the library switcher produced. The order is shared
+     * tab state, so the reader's own tab strip lists the same sequence.
+     */
+    fun reorderTabs(kind: ReaderTabKind, orderedBookIds: List<String>) {
+        val current = _internalState.value.tabState
+        val reordered = current.reduce(SharedAppAction.BookTabsReordered(kind, orderedBookIds))
+        if (reordered == current) return
+        applyTabState(reordered)
     }
 
     fun switchTab(bookId: String) {
@@ -943,84 +969,126 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
             Timber.tag("PdfTabSync").e("ViewModel: switchTab FAILED - BookId $bookId not found in library")
             return
         }
+        val kind = item.type.readerTabKind() ?: return
 
         val projectedState = uiState.value
         val availableBookIds = projectedState.rawLibraryFiles.mapTo(mutableSetOf()) { it.bookId }
         val currentState = reconcileTabState(_internalState.value, availableBookIds)
-        if (bookId !in currentState.openTabIds) {
-            if (currentState.openTabIds.size >= MAX_OPEN_PDF_TABS) {
-                viewModelScope.launch(Dispatchers.Main) {
-                    showBanner("Maximum of 20 tabs allowed. Please close a tab first.", isError = true)
-                }
-                return
+        if (!canOpenMobileTab(currentState.tabState.openBookIdsFor(kind), bookId)) {
+            viewModelScope.launch(Dispatchers.Main) {
+                showBanner("Maximum of $MAX_OPEN_TABS_PER_KIND tabs allowed. Please close a tab first.", isError = true)
             }
+            return
         }
         val tabState = openBookTab(
             current = currentState,
             availableBookIds = availableBookIds,
+            kind = kind,
             bookId = bookId
         )
 
-        persistTabState(tabState.openTabIds, tabState.activeTabBookId)
+        persistTabState(tabState.tabState)
 
         val uri = item.getUri()
-        Timber.tag("PdfTabSync").d("ViewModel: ActiveTab updated to $bookId. URI found: ${uri != null}")
+        Timber.tag("PdfTabSync").d("ViewModel: ActiveTab updated to $bookId ($kind). URI found: ${uri != null}")
 
-        uri?.let {
-            persistReaderSession(bookId, item.type)
-            Timber.tag(PDF_RENAME_TRACE_TAG).i(
-                "viewModel.switchTab bookId=$bookId type=${item.type} uri=$it " +
-                    "displayName=${item.displayName} title=${item.title} customName=${item.customName} " +
-                    "usePdfFileName=${_internalState.value.usePdfFileNameAsDisplayName}"
+        if (uri == null) {
+            applyTabState(tabState.tabState)
+            return
+        }
+
+        persistReaderSession(bookId, item.type)
+        Timber.tag(PDF_RENAME_TRACE_TAG).i(
+            "viewModel.switchTab bookId=$bookId type=${item.type} kind=$kind uri=$uri " +
+                "displayName=${item.displayName} title=${item.title} customName=${item.customName} " +
+                "usePdfFileName=${_internalState.value.usePdfFileNameAsDisplayName}"
+        )
+
+        when (kind) {
+            ReaderTabKind.FIXED_LAYOUT -> switchFixedLayoutTab(uri, bookId, item, tabState.tabState)
+            // The reflow renderer reloads its document, so its tab switch is a reopen at the
+            // persisted position through the normal open path: extraction is cached per book, so
+            // this is the cheap operation, and the locator/Cfi restore is the library-open one.
+            ReaderTabKind.TEXT -> viewModelScope.launch {
+                // The reader captures its live position when the tab is tapped and the save is
+                // queued per-URI; openBook would read the stored row on a worker thread and could
+                // beat that write. Awaiting the queue first is what makes the capture durable:
+                // the reopen restores the position the reader was left at, not the older one the
+                // row still held when the tap happened.
+                awaitAllPendingReaderStateWrites()
+                _internalState.update { state ->
+                    state.copy(tabState = tabState.tabState, selectedEpubBook = null)
+                }
+                openBook(
+                    uri = uri,
+                    bookId = bookId,
+                    type = item.type,
+                    originalDisplayName = item.displayName,
+                    suppressNavigation = true,
+                )
+            }
+        }
+    }
+
+    /** A fixed-layout tab switch swaps the page renderer's document in place. */
+    private fun switchFixedLayoutTab(
+        uri: Uri,
+        bookId: String,
+        item: RecentFileItem,
+        tabState: AppTabState,
+    ) {
+        _internalState.update { state ->
+            markReaderSessionReady(
+                startReaderSession(state, bookId, item.type),
+                bookId,
+            ).copy(
+                tabState = tabState,
+                selectedPdfUri = uri,
+                initialPageInBook = item.lastPage,
+                initialPageInBookIsExplicit = false,
+                isOpeningFromTtsNotification = false,
+                initialBookmarksJson = item.bookmarksJson,
             )
-            Timber.tag("PdfTabSync").d("ViewModel: Setting new URI directly: $it")
-            _internalState.update { state ->
-                markReaderSessionReady(
-                    startReaderSession(state, bookId, item.type),
-                    bookId,
-                ).copy(
-                    tabState = tabState.tabState,
-                    selectedPdfUri = it,
-                    initialPageInBook = item.lastPage,
-                    initialPageInBookIsExplicit = false,
-                    isOpeningFromTtsNotification = false,
-                    initialBookmarksJson = item.bookmarksJson,
-                )
-            }
+        }
 
-            viewModelScope.launch {
-                addFileToRecent(
-                    it,
-                    item.type,
-                    bookId,
-                    customDisplayName = item.displayName,
-                    isRecent = true,
-                    sourceFolderUri = item.sourceFolderUri
-                )
-            }
-        } ?: run {
-            _internalState.update {
-                it.copy(
-                    tabState = tabState.tabState,
-                )
-            }
+        viewModelScope.launch {
+            addFileToRecent(
+                uri,
+                item.type,
+                bookId,
+                customDisplayName = item.displayName,
+                isRecent = true,
+                sourceFolderUri = item.sourceFolderUri
+            )
         }
     }
 
-    private fun persistTabState(openTabIds: List<String>, activeTabBookId: String?) {
+    private fun persistTabState(state: AppTabState) {
         prefs.edit {
-            if (openTabIds.isEmpty()) {
-                remove(KEY_OPEN_TAB_IDS)
-            } else {
-                putString(KEY_OPEN_TAB_IDS, JSONArray(openTabIds).toString())
-            }
-            if (activeTabBookId == null) {
-                remove(KEY_ACTIVE_TAB)
-            } else {
-                putString(KEY_ACTIVE_TAB, activeTabBookId)
-            }
+            putString(KEY_OPEN_TAB_IDS, JSONArray(state.fixedLayout.openBookIds).toString())
+            if (state.fixedLayout.openBookIds.isEmpty()) remove(KEY_OPEN_TAB_IDS)
+            putString(KEY_OPEN_TEXT_TAB_IDS, JSONArray(state.text.openBookIds).toString())
+            if (state.text.openBookIds.isEmpty()) remove(KEY_OPEN_TEXT_TAB_IDS)
+
+            state.fixedLayout.activeBookId
+                ?.let { putString(KEY_ACTIVE_TAB, it) }
+                ?: remove(KEY_ACTIVE_TAB)
+            state.text.activeBookId
+                ?.let { putString(KEY_ACTIVE_TEXT_TAB, it) }
+                ?: remove(KEY_ACTIVE_TEXT_TAB)
         }
     }
+
+    /** Tab ids are one JSON array per reader engine; a malformed array degrades to no tabs. */
+    private fun readPersistedTabIds(key: String): List<String> =
+        prefs.getString(key, null)?.let { raw ->
+            try {
+                val arr = JSONArray(raw)
+                List(arr.length()) { index -> arr.getString(index) }
+            } catch (_: Exception) {
+                emptyList()
+            }
+        } ?: emptyList()
 
     private fun reconcilePdfSplitWorkspace(libraryFiles: List<RecentFileItem>) {
         val snapshot = _internalState.value.pdfSplitWorkspace
@@ -1619,44 +1687,47 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
-    fun closeTab(bookId: String) {
-        Timber.tag("PdfTabSync").i("ViewModel: closeTab called for $bookId")
+    fun closeTab(bookId: String) = closeTab(bookId, openReplacement = true)
+
+    /**
+     * Closes a tab from the library's tab switcher. The library is what is on screen, so the next
+     * tab is promoted in state and nothing is opened; switching readers from the panel goes
+     * through [switchTab] instead.
+     */
+    fun closeTabFromLibrary(bookId: String) = closeTab(bookId, openReplacement = false)
+
+    /**
+     * [openReplacement] reopens the promoted tab in the reader. That is only right when the closed
+     * tab belonged to the reader on screen; from the library it would pull the user into a book.
+     */
+    private fun closeTab(bookId: String, openReplacement: Boolean) {
+        Timber.tag("PdfTabSync").i("ViewModel: closeTab called for $bookId (openReplacement=$openReplacement)")
         val projectedState = uiState.value
         val availableBookIds = projectedState.rawLibraryFiles.mapTo(mutableSetOf()) { it.bookId }
         val currentState = reconcileTabState(_internalState.value, availableBookIds)
-        val tabState = closeBookTab(
+        val kind = resolveTabKind(currentState, bookId) ?: return
+        // Closing a tab of one reader never disturbs the other: only the closed tab's own set and,
+        // when that set is what is on screen, the reader are touched.
+        val readerKind = currentState.selectedFileType?.readerTabKind()
+        val kindTabs = closeBookTab(
             current = currentState,
             availableBookIds = availableBookIds,
-            bookId = bookId
-        )
+            kind = kind,
+            bookId = bookId,
+        ).tabState.group(kind)
 
-        if (tabState.openTabIds.isEmpty()) {
-            persistTabState(tabState.openTabIds, tabState.activeTabBookId)
-            _internalState.update {
-                it.copy(
-                    tabState = tabState.tabState,
-                )
-            }
-            clearSelectedFile()
+        if (kindTabs.openBookIds.isEmpty()) {
+            applyTabState(currentState.tabState.withGroup(kind, kindTabs))
+            if (readerKind == kind) clearSelectedFile()
+            return
+        }
+
+        if (openReplacement && readerKind == kind && currentState.selectedBookId == bookId) {
+            val nextTabId = kindTabs.activeBookId ?: kindTabs.openBookIds.last()
+            applyTabState(currentState.tabState.withGroup(kind, kindTabs.copy(activeBookId = nextTabId)))
+            switchTab(nextTabId)
         } else {
-            val activeTab = currentState.activeTabBookId
-            if (activeTab == bookId) {
-                val nextTabId = tabState.activeTabBookId ?: tabState.openTabIds.last()
-                persistTabState(tabState.openTabIds, nextTabId)
-                _internalState.update {
-                    it.copy(
-                        tabState = tabState.tabState.copy(activeBookId = nextTabId),
-                    )
-                }
-                switchTab(nextTabId)
-            } else {
-                persistTabState(tabState.openTabIds, tabState.activeTabBookId)
-                _internalState.update {
-                    it.copy(
-                        tabState = tabState.tabState,
-                    )
-                }
-            }
+            applyTabState(currentState.tabState.withGroup(kind, kindTabs))
         }
     }
 
@@ -7848,26 +7919,30 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
         val projectedState = uiState.value
         val availableBookIds = projectedState.rawLibraryFiles.mapTo(mutableSetOf()) { it.bookId }
         val currentTabState = reconcileTabState(_internalState.value, availableBookIds)
-        if (currentTabState.isTabsEnabled && type == FileType.PDF) {
-            if (bookId !in currentTabState.openTabIds) {
-                if (currentTabState.openTabIds.size >= MAX_OPEN_PDF_TABS) {
-                    viewModelScope.launch(Dispatchers.Main) {
-                        showBanner("Maximum of 20 tabs allowed. Please close a tab first.", isError = true)
-                    }
-                    return
+        // Every reader opens its own tab set. Reflow views (`<bookId>_reflow`) are derived from a
+        // PDF and reopened from it, so they never own a tab.
+        val tabKind = type.readerTabKind()
+        if (
+            currentTabState.isTabsEnabled &&
+            tabKind != null &&
+            !bookId.isDerivedReflowBookId()
+        ) {
+            if (!canOpenMobileTab(currentTabState.tabState.openBookIdsFor(tabKind), bookId)) {
+                viewModelScope.launch(Dispatchers.Main) {
+                    showBanner(
+                        "Maximum of $MAX_OPEN_TABS_PER_KIND tabs allowed. Please close a tab first.",
+                        isError = true,
+                    )
                 }
+                return
             }
             val tabState = openBookTab(
                 current = currentTabState,
                 availableBookIds = availableBookIds,
+                kind = tabKind,
                 bookId = bookId
             )
-            persistTabState(tabState.openTabIds, tabState.activeTabBookId)
-            _internalState.update {
-                it.copy(
-                    tabState = tabState.tabState,
-                )
-            }
+            applyTabState(tabState.tabState)
         }
 
         if (uri.scheme != "opds-pse") {
@@ -8436,6 +8511,18 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
         bookId?.trim()?.takeIf { it.isNotBlank() }?.let { stableBookId ->
             pendingBookmarkSaveJobs[stableBookId]?.join()
         }
+    }
+
+    /**
+     * Joins every in-flight reader position/bookmark write.
+     *
+     * A tab switch reopens the target book by reading its stored row, so any position write still
+     * in flight for the outgoing book would lose that race. Joining the whole queue before reopening
+     * is cheap: the writes are short single-row updates, and the queue is usually empty or one job.
+     */
+    private suspend fun awaitAllPendingReaderStateWrites() {
+        val jobs = pendingReaderStateSaveJobs.values.toList() + pendingBookmarkSaveJobs.values.toList()
+        jobs.forEach { it.join() }
     }
 
     fun saveBookmarks(bookId: String, bookmarksJson: String, documentUri: Uri? = null) {
@@ -9922,18 +10009,20 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
-    fun closeAllTabs() {
-        Timber.tag("PdfTabSync").i("ViewModel: closeAllTabs called")
-        val tabState = closeAllTabs(
-            current = _internalState.value
-        )
-        persistTabState(tabState.openTabIds, tabState.activeTabBookId)
-        _internalState.update {
-            it.copy(
-                tabState = tabState.tabState,
-            )
+    /**
+     * Closes one reader's tabs, or both sets when [kind] is null (the library's tab switcher,
+     * which lists EPUB and PDF tabs together).
+     */
+    fun closeAllTabs(kind: ReaderTabKind? = ReaderTabKind.FIXED_LAYOUT) {
+        Timber.tag("PdfTabSync").i("ViewModel: closeAllTabs called for ${kind?.name ?: "all kinds"}")
+        val current = _internalState.value
+        val kinds = kind?.let(::setOf) ?: ReaderTabKind.entries.toSet()
+        val tabState = kinds.fold(current.tabState) { tabs, tabKind ->
+            tabs.withGroup(tabKind, AppTabGroup())
         }
-        clearSelectedFile()
+        applyTabState(tabState)
+        // Closing another reader's tabs must not close the open reader.
+        if (current.selectedFileType?.readerTabKind()?.let(kinds::contains) == true) clearSelectedFile()
     }
 
     fun setStrictFileFilter(enabled: Boolean) {
@@ -10253,10 +10342,11 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
         internal const val KEY_PINNED_HOME = "pinned_home_books"
         internal const val KEY_PINNED_LIBRARY = "pinned_library_books"
         private const val KEY_RECENT_FILES_LIMIT = "recent_files_limit"
-        private const val MAX_OPEN_PDF_TABS = 20
         private const val KEY_TABS_ENABLED = "tabs_enabled"
         private const val KEY_OPEN_TAB_IDS = "open_tab_ids"
         private const val KEY_ACTIVE_TAB = "active_tab_book_id"
+        private const val KEY_OPEN_TEXT_TAB_IDS = "open_text_tab_ids"
+        private const val KEY_ACTIVE_TEXT_TAB = "active_text_tab_book_id"
         private const val KEY_LAST_OPEN_BOOK_ID = "last_open_book_id"
         private const val KEY_LAST_OPEN_FILE_TYPE = "last_open_file_type"
         private const val KEY_EXTERNAL_FILE_BEHAVIOR = "external_file_behavior"

@@ -85,8 +85,6 @@ fun <T> SharedAndroidUnifiedLibraryHome(
     bookCard: @Composable (T) -> Unit,
     bookListItem: @Composable (T) -> Unit,
     widthClass: SharedAndroidHomeWidthClass = SharedAndroidHomeWidthClass.COMPACT,
-    /** Rendered above the continue-reading card; empty when multi-tab reading is idle. */
-    openTabsContent: @Composable () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val gridCells = widthClass.libraryGridCells()
@@ -102,10 +100,6 @@ fun <T> SharedAndroidUnifiedLibraryHome(
         horizontalArrangement = Arrangement.spacedBy(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        item(key = "home_open_tabs", span = fullWidth) {
-            openTabsContent()
-        }
-
         continueReading?.let { current ->
             item(key = "home_continue_reading", span = fullWidth) {
                 continueCard(current, Modifier)
