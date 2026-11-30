@@ -888,8 +888,10 @@ fun EpubReaderTopBar(
                 }
             }
         }
+        if (tabStrip != null) {
+            com.aryan.reader.shared.ui.SharedReaderToolbarSurface { tabStrip() }
+        }
     }
-}
 }
 
 @Composable
@@ -2450,9 +2452,6 @@ fun TtsOverlayControls(
                 }
             }
         }
-        if (tabStrip != null) {
-            com.aryan.reader.shared.ui.SharedReaderToolbarSurface { tabStrip() }
-        }
       }
     }
-
+}
