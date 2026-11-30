@@ -30,6 +30,8 @@ import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.ActivityNotFoundException
+import com.aryan.reader.epubreader.TtsOverlayControls
+import com.aryan.reader.epubreader.AutoScrollControls
 import android.content.ClipData
 import android.content.Context
 import android.content.pm.PackageManager
