@@ -360,16 +360,16 @@ internal fun SeriesViewSettingsSheet(showList: Boolean, showDetail: Boolean, onD
             Text(stringResource(R.string.sv_settings), style = MaterialTheme.typography.titleLarge)
             if (showList) {
                 SettingsHeading(stringResource(R.string.sv_settings_list))
-                SettingSwitch(stringResource(R.string.sv_opt_bars), SeriesViewPrefs.listShowBars, SeriesViewPrefs::setListShowBars)
-                SettingSwitch(stringResource(R.string.sv_opt_cover_strip), SeriesViewPrefs.listShowCoverStrip, SeriesViewPrefs::setListShowCoverStrip)
-                SettingSwitch(stringResource(R.string.sv_opt_next_up), SeriesViewPrefs.listShowNextUp, SeriesViewPrefs::setListShowNextUp)
-                SettingSwitch(stringResource(R.string.sv_opt_author), SeriesViewPrefs.listShowAuthor, SeriesViewPrefs::setListShowAuthor)
+                SettingSwitch(stringResource(R.string.sv_opt_bars), SeriesViewPrefs.listShowBars, SeriesViewPrefs::updateListShowBars)
+                SettingSwitch(stringResource(R.string.sv_opt_cover_strip), SeriesViewPrefs.listShowCoverStrip, SeriesViewPrefs::updateListShowCoverStrip)
+                SettingSwitch(stringResource(R.string.sv_opt_next_up), SeriesViewPrefs.listShowNextUp, SeriesViewPrefs::updateListShowNextUp)
+                SettingSwitch(stringResource(R.string.sv_opt_author), SeriesViewPrefs.listShowAuthor, SeriesViewPrefs::updateListShowAuthor)
             }
             if (showList && showDetail) HorizontalDivider(Modifier.padding(top = 12.dp))
             if (showDetail) {
                 SettingsHeading(stringResource(R.string.sv_settings_detail))
-                SettingSwitch(stringResource(R.string.sv_opt_chips), SeriesViewPrefs.detailShowChips, SeriesViewPrefs::setDetailShowChips)
-                SettingSwitch(stringResource(R.string.sv_opt_missing), SeriesViewPrefs.detailShowMissing, SeriesViewPrefs::setDetailShowMissing)
+                SettingSwitch(stringResource(R.string.sv_opt_chips), SeriesViewPrefs.detailShowChips, SeriesViewPrefs::updateDetailShowChips)
+                SettingSwitch(stringResource(R.string.sv_opt_missing), SeriesViewPrefs.detailShowMissing, SeriesViewPrefs::updateDetailShowMissing)
                 Text(
                     stringResource(R.string.sv_opt_columns),
                     style = MaterialTheme.typography.bodyLarge,
@@ -380,7 +380,7 @@ internal fun SeriesViewSettingsSheet(showList: Boolean, showDetail: Boolean, onD
                     labels.forEachIndexed { i, label ->
                         SegmentedButton(
                             selected = SeriesViewPrefs.detailColumns == i + 1,
-                            onClick = { SeriesViewPrefs.setDetailColumns(i + 1) },
+                            onClick = { SeriesViewPrefs.updateDetailColumns(i + 1) },
                             shape = SegmentedButtonDefaults.itemShape(i, labels.size),
                         ) { Text(stringResource(label), maxLines = 1) }
                     }

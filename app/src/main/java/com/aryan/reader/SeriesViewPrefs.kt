@@ -44,11 +44,11 @@ object SeriesViewPrefs {
         appContext?.getSharedPreferences(PREFS, Context.MODE_PRIVATE)?.edit()?.apply(block)?.apply()
     }
 
-    fun setListShowCoverStrip(v: Boolean) { listShowCoverStrip = v; save { putBoolean("listShowCoverStrip", v) } }
-    fun setListShowBars(v: Boolean) { listShowBars = v; save { putBoolean("listShowBars", v) } }
-    fun setListShowNextUp(v: Boolean) { listShowNextUp = v; save { putBoolean("listShowNextUp", v) } }
-    fun setListShowAuthor(v: Boolean) { listShowAuthor = v; save { putBoolean("listShowAuthor", v) } }
-    fun setDetailShowChips(v: Boolean) { detailShowChips = v; save { putBoolean("detailShowChips", v) } }
-    fun setDetailShowMissing(v: Boolean) { detailShowMissing = v; save { putBoolean("detailShowMissing", v) } }
-    fun setDetailColumns(v: Int) { detailColumns = v.coerceIn(1, 3); save { putInt("detailColumns", detailColumns) } }
+    fun updateListShowCoverStrip(v: Boolean) { listShowCoverStrip = v; save { putBoolean("listShowCoverStrip", v) } }
+    fun updateListShowBars(v: Boolean) { listShowBars = v; save { putBoolean("listShowBars", v) } }
+    fun updateListShowNextUp(v: Boolean) { listShowNextUp = v; save { putBoolean("listShowNextUp", v) } }
+    fun updateListShowAuthor(v: Boolean) { listShowAuthor = v; save { putBoolean("listShowAuthor", v) } }
+    fun updateDetailShowChips(v: Boolean) { detailShowChips = v; save { putBoolean("detailShowChips", v) } }
+    fun updateDetailShowMissing(v: Boolean) { detailShowMissing = v; save { putBoolean("detailShowMissing", v) } }
+    fun updateDetailColumns(v: Int) { detailColumns = v.coerceIn(1, 3); save { putInt("detailColumns", detailColumns) } }
 }
