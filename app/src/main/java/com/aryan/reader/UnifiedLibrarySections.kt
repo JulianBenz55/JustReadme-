@@ -1,6 +1,7 @@
 package com.aryan.reader
 
 import android.view.View
+import androidx.compose.animation.togetherWith
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -524,6 +525,8 @@ internal fun UnifiedShelvesSection(
             parentIdOf = { it.parentShelfId },
         )
     }
+    // Bisherige Regalansicht (Autoren-/Ordnerlisten, Breadcrumbs, Reorder). Startseite und Reihen haben eigene Ansichten.
+    val legacyShelves: @Composable (Modifier) -> Unit = { legacyModifier ->
     com.aryan.reader.shared.ui.SharedAndroidUnifiedShelves(
         visibleShelves = visibleShelves,
         selectedShelf = selectedShelf,
@@ -539,7 +542,7 @@ internal fun UnifiedShelvesSection(
             WindowWidthSizeClass.Medium -> com.aryan.reader.shared.ui.SharedAndroidHomeWidthClass.MEDIUM
             else -> com.aryan.reader.shared.ui.SharedAndroidHomeWidthClass.EXPANDED
         },
-        modifier = modifier,
+        modifier = legacyModifier,
         childShelves = childShelves,
         onChildShelfSelected = onShelfSelected,
         selectedShelfActions = { shelf ->
@@ -605,7 +608,63 @@ internal fun UnifiedShelvesSection(
             )
         },
     )
+    }
+
+    val mode = when {
+        selectedShelf == null -> ShelvesMode.HOME
+        isVirtualSeriesShelfId(selectedShelf.id) -> ShelvesMode.SERIES
+        else -> ShelvesMode.OTHER
+    }
+    // Die zuletzt geöffnete Reihe bleibt während des Ausblendens sichtbar, statt kurz leer zu werden.
+    val lastSeries = remember { arrayOfNulls<Shelf>(1) }
+    if (selectedShelf != null && mode == ShelvesMode.SERIES) lastSeries[0] = selectedShelf
+
+    androidx.compose.animation.AnimatedContent(
+        targetState = mode,
+        modifier = modifier,
+        transitionSpec = {
+            val deeper = targetState.ordinal > initialState.ordinal
+            (
+                androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(260, delayMillis = 60)) +
+                    androidx.compose.animation.scaleIn(
+                        initialScale = if (deeper) 0.94f else 1.04f,
+                        animationSpec = androidx.compose.animation.core.tween(320),
+                    )
+                ) togetherWith androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(160))
+        },
+        label = "shelvesMode",
+    ) { current ->
+        when (current) {
+            ShelvesMode.HOME -> ShelfHomeOverview(
+                shelves = shelves,
+                smartListRoots = smartListRoots,
+                ownShelves = remember(visibleShelves) { visibleShelves.filter { it.type != ShelfType.FOLDER } },
+                deviceFolders = remember(visibleShelves) { visibleShelves.filter { it.type == ShelfType.FOLDER } },
+                onShelfSelected = onShelfSelected,
+                onBookClick = onBookClick,
+            )
+
+            ShelvesMode.SERIES -> lastSeries[0]?.let { seriesShelf ->
+                SeriesShelfScreen(
+                    shelf = seriesShelf,
+                    selectedBookIds = selectedBookIds,
+                    onBookClick = onBookClick,
+                    onBookLongClick = onBookLongClick,
+                    onManageSeries = onManageSeries?.let { manage ->
+                        {
+                            val seriesName = seriesShelf.books.firstOrNull()?.seriesName?.trim().orEmpty()
+                            if (seriesName.isNotEmpty()) manage(seriesName)
+                        }
+                    },
+                )
+            }
+
+            ShelvesMode.OTHER -> legacyShelves(Modifier)
+        }
+    }
 }
+
+private enum class ShelvesMode { HOME, SERIES, OTHER }
 
 /**
  * Shelf-scoped actions for the shelf currently open in Library Beta.

@@ -2222,4 +2222,15 @@
     <string name="content_desc_open_tabs">Geöffnete Tabs</string>
     <string name="title_add_book_to_tab">Buch zum Tab hinzufügen</string>
     <string name="msg_no_other_books_found">Keine weiteren Bücher in deiner Bibliothek gefunden.</string>
+    <!-- Reihen-Ansicht und Regal-Startseite -->
+    <string name="sv_continue">Weiterlesen: %1$s</string>
+    <string name="sv_start">Beginnen: %1$s</string>
+    <string name="sv_volume">Band %1$s</string>
+    <string name="sv_all_read">Alle Bände gelesen</string>
+    <string name="sv_progress">%1$d von %2$d gelesen</string>
+    <string name="sv_missing">Band %1$s fehlt in deiner Bibliothek</string>
+    <string name="sv_read">Gelesen</string>
+    <string name="sv_authors">Autoren</string>
+    <string name="sv_series">Reihen</string>
+    <string name="sv_all">Alle</string>
 </resources>
