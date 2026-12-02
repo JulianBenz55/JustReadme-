@@ -1,0 +1,54 @@
+package com.aryan.reader
+
+import android.content.Context
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+
+/**
+ * Einstellungen für Reihen-Übersicht und Reihen-Detailansicht.
+ *
+ * Alles ist einzeln schaltbar; die Werte liegen in SharedPreferences und sind Compose-State,
+ * die Ansichten ändern sich also sofort beim Umschalten. Einmal in MainActivity [load] aufrufen.
+ */
+object SeriesViewPrefs {
+    private const val PREFS = "series_view_prefs"
+    private var appContext: Context? = null
+
+    // Übersicht (Regale -> Reihen -> Alle)
+    var listShowCoverStrip by mutableStateOf(true); private set
+    var listShowBars by mutableStateOf(true); private set
+    var listShowNextUp by mutableStateOf(true); private set
+    var listShowAuthor by mutableStateOf(true); private set
+
+    // Detailansicht einer Reihe
+    var detailShowChips by mutableStateOf(true); private set
+    var detailShowMissing by mutableStateOf(true); private set
+
+    /** Bände pro Zeile in der Detailansicht: 1 = Liste, 2 und 3 = Raster. */
+    var detailColumns by mutableStateOf(1); private set
+
+    fun load(context: Context) {
+        appContext = context.applicationContext
+        val p = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        listShowCoverStrip = p.getBoolean("listShowCoverStrip", true)
+        listShowBars = p.getBoolean("listShowBars", true)
+        listShowNextUp = p.getBoolean("listShowNextUp", true)
+        listShowAuthor = p.getBoolean("listShowAuthor", true)
+        detailShowChips = p.getBoolean("detailShowChips", true)
+        detailShowMissing = p.getBoolean("detailShowMissing", true)
+        detailColumns = p.getInt("detailColumns", 1).coerceIn(1, 3)
+    }
+
+    private fun save(block: android.content.SharedPreferences.Editor.() -> Unit) {
+        appContext?.getSharedPreferences(PREFS, Context.MODE_PRIVATE)?.edit()?.apply(block)?.apply()
+    }
+
+    fun setListShowCoverStrip(v: Boolean) { listShowCoverStrip = v; save { putBoolean("listShowCoverStrip", v) } }
+    fun setListShowBars(v: Boolean) { listShowBars = v; save { putBoolean("listShowBars", v) } }
+    fun setListShowNextUp(v: Boolean) { listShowNextUp = v; save { putBoolean("listShowNextUp", v) } }
+    fun setListShowAuthor(v: Boolean) { listShowAuthor = v; save { putBoolean("listShowAuthor", v) } }
+    fun setDetailShowChips(v: Boolean) { detailShowChips = v; save { putBoolean("detailShowChips", v) } }
+    fun setDetailShowMissing(v: Boolean) { detailShowMissing = v; save { putBoolean("detailShowMissing", v) } }
+    fun setDetailColumns(v: Int) { detailColumns = v.coerceIn(1, 3); save { putInt("detailColumns", detailColumns) } }
+}

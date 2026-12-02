@@ -3013,4 +3013,25 @@
     <string name="sv_authors">Authors</string>
     <string name="sv_series">Series</string>
     <string name="sv_all">All</string>
+    <string name="sv_settings">Series view</string>
+    <string name="sv_settings_list">Overview</string>
+    <string name="sv_settings_detail">Series details</string>
+    <string name="sv_opt_bars">Progress bars (one per volume)</string>
+    <string name="sv_opt_cover_strip">Row of volume covers</string>
+    <string name="sv_opt_next_up">Show what to read next</string>
+    <string name="sv_opt_author">Show author</string>
+    <string name="sv_opt_chips">Numbered volume chips</string>
+    <string name="sv_opt_missing">Show missing volumes</string>
+    <string name="sv_opt_columns">Volumes per row</string>
+    <string name="sv_columns_1">List</string>
+    <string name="sv_columns_2">2</string>
+    <string name="sv_columns_3">3</string>
+    <plurals name="sv_book_count">
+        <item quantity="one">%d book</item>
+        <item quantity="other">%d books</item>
+    </plurals>
+    <plurals name="sv_series_count">
+        <item quantity="one">%d series</item>
+        <item quantity="other">%d series</item>
+    </plurals>
 </resources>

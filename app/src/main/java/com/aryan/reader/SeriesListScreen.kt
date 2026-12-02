@@ -1,0 +1,409 @@
+package com.aryan.reader
+
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.aryan.reader.data.RecentFileItem
+import kotlinx.coroutines.delay
+import kotlin.math.ceil
+
+/*
+ * Reihen-Übersicht (Regale -> Reihen -> Alle), angelehnt an Liseurs SeriesOverview:
+ *
+ *   Karte   großes Cover des aktuellen Bands (oder Band 1, wenn noch nicht begonnen), daneben Name, Autor,
+ *           Bandanzahl, "Weiterlesen: Band 3", eine Leiste kleiner Bandcover und der Fortschrittsbalken.
+ *   Balken  ein Balken je Band. Bei sehr vielen Bänden werden mehrere Bände zu einem Balken zusammengefasst
+ *           (höchstens MAX_BARS), damit die Leiste nie überläuft.
+ *
+ * Was angezeigt wird, steuert [SeriesViewPrefs]; das Zahnrad oben öffnet [SeriesViewSettingsSheet].
+ */
+
+private const val MAX_BARS = 32
+
+@Composable
+internal fun SeriesListScreen(
+    series: List<Shelf>,
+    onSeriesSelected: (Shelf) -> Unit,
+    onBookClick: (RecentFileItem) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val played = remember { mutableSetOf<Any>() }
+    var showSettings by remember { mutableStateOf(false) }
+    val listState = rememberLazyListState()
+
+    LazyColumn(
+        state = listState,
+        modifier = modifier.fillMaxSize(),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 32.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        item(key = "header") {
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                Text(
+                    text = pluralStringResource(R.plurals.sv_series_count, series.size, series.size),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.weight(1f).padding(start = 4.dp),
+                )
+                IconButton(onClick = { showSettings = true }) {
+                    Icon(Icons.Default.Settings, contentDescription = stringResource(R.string.sv_settings))
+                }
+            }
+        }
+        items(series, key = { it.id }) { shelf ->
+            SeriesBanner(
+                shelf = shelf,
+                onClick = { onSeriesSelected(shelf) },
+                onCoverClick = onBookClick,
+                modifier = Modifier
+                    .animateItem()
+                    .entrance(series.indexOf(shelf), played, shelf.id),
+            )
+        }
+    }
+    if (showSettings) SeriesViewSettingsSheet(showList = true, showDetail = false, onDismiss = { showSettings = false })
+}
+
+@Composable
+private fun SeriesBanner(
+    shelf: Shelf,
+    onClick: () -> Unit,
+    onCoverClick: (RecentFileItem) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val volumes = shelf.directBooks
+    val next = remember(volumes) { nextUpOf(volumes) }
+    val featured = next ?: volumes.firstOrNull()
+    val finished = remember(volumes) { volumes.count { it.volumeState() == VolumeState.FINISHED } }
+    val author = remember(volumes) { volumes.firstNotNullOfOrNull { it.author?.takeIf { a -> a.isNotBlank() } } }
+    val scheme = MaterialTheme.colorScheme
+    val shape = RoundedCornerShape(22.dp)
+    val accent = scheme.primary
+
+    Surface(
+        shape = shape,
+        color = scheme.surfaceContainerLow,
+        border = BorderStroke(1.dp, scheme.outlineVariant.copy(alpha = 0.5f)),
+        modifier = modifier.fillMaxWidth(),
+    ) {
+        Box {
+            Box(
+                Modifier
+                    .matchParentSize()
+                    .background(Brush.linearGradient(listOf(scheme.primaryContainer.copy(alpha = 0.35f), Color.Transparent))),
+            )
+            Row(
+                modifier = Modifier
+                    .pressableTile(onClick = onClick, shape = shape, pressedScale = 0.98f)
+                    .padding(start = 14.dp, top = 14.dp, bottom = 14.dp, end = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (featured != null) {
+                    Box(
+                        Modifier
+                            .width(116.dp)
+                            .aspectRatio(2f / 3f)
+                            .shadow(6.dp, RoundedCornerShape(12.dp))
+                            .clip(RoundedCornerShape(12.dp))
+                            .pressableTile(onClick = { onCoverClick(featured) }, shape = RoundedCornerShape(12.dp)),
+                    ) {
+                        ThemedBookCover(item = featured, contentDescription = null, modifier = Modifier.fillMaxSize())
+                    }
+                }
+                Column(Modifier.padding(start = 16.dp).weight(1f)) {
+                    Row(Modifier.height(IntrinsicSize.Min)) {
+                        Box(
+                            Modifier
+                                .width(3.dp)
+                                .fillMaxHeight()
+                                .padding(vertical = 3.dp)
+                                .clip(RoundedCornerShape(2.dp))
+                                .background(accent),
+                        )
+                        Column(Modifier.padding(start = 10.dp)) {
+                            Text(
+                                text = shelf.name,
+                                style = MaterialTheme.typography.titleLarge.copy(fontSize = 21.sp, lineHeight = 26.sp),
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            if (SeriesViewPrefs.listShowAuthor && author != null) {
+                                Text(
+                                    text = author,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = accent,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.padding(top = 2.dp),
+                                )
+                            }
+                        }
+                    }
+                    Text(
+                        text = pluralStringResource(R.plurals.sv_book_count, volumes.size, volumes.size) +
+                            if (finished > 0) "  ·  " + stringResource(R.string.sv_progress, finished, volumes.size) else "",
+                        style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier.padding(top = 10.dp),
+                    )
+                    AnimatedVisibility(
+                        visible = SeriesViewPrefs.listShowNextUp,
+                        enter = fadeIn() + expandVertically(),
+                        exit = fadeOut() + shrinkVertically(),
+                    ) {
+                        val label = when {
+                            next != null -> {
+                                val name = next.seriesIndex?.let { stringResource(R.string.sv_volume, formatVolumeNumber(it)) }
+                                    ?: next.shownTitle()
+                                stringResource(
+                                    if (next.volumeState() == VolumeState.READING) R.string.sv_continue else R.string.sv_start,
+                                    name,
+                                )
+                            }
+                            volumes.isNotEmpty() -> stringResource(R.string.sv_all_read)
+                            else -> ""
+                        }
+                        if (label.isNotEmpty()) {
+                            Text(
+                                text = label,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = scheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.padding(top = 2.dp),
+                            )
+                        }
+                    }
+                    AnimatedVisibility(
+                        visible = SeriesViewPrefs.listShowCoverStrip,
+                        enter = fadeIn() + expandVertically(),
+                        exit = fadeOut() + shrinkVertically(),
+                    ) {
+                        LazyRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            contentPadding = PaddingValues(vertical = 4.dp),
+                            modifier = Modifier.padding(top = 8.dp),
+                        ) {
+                            items(volumes, key = { it.bookId }) { volume ->
+                                MiniCover(volume, onClick = { onCoverClick(volume) })
+                            }
+                        }
+                    }
+                    AnimatedVisibility(
+                        visible = SeriesViewPrefs.listShowBars,
+                        enter = fadeIn() + expandVertically(),
+                        exit = fadeOut() + shrinkVertically(),
+                    ) {
+                        SeriesBars(volumes = volumes, nextId = next?.bookId, modifier = Modifier.padding(top = 10.dp))
+                    }
+                }
+                Icon(
+                    Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                    contentDescription = null,
+                    tint = scheme.onSurfaceVariant,
+                    modifier = Modifier.padding(start = 4.dp),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun MiniCover(book: RecentFileItem, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(8.dp)
+    Box(
+        Modifier
+            .width(52.dp)
+            .aspectRatio(2f / 3f)
+            .shadow(3.dp, shape)
+            .clip(shape)
+            .pressableTile(onClick = onClick, shape = shape, pressedScale = 0.92f),
+    ) {
+        ThemedBookCover(
+            item = book,
+            contentDescription = null,
+            modifier = Modifier.fillMaxSize().graphicsLayer { alpha = if (book.volumeState() == VolumeState.FINISHED) 0.6f else 1f },
+        )
+        formatVolumeNumberOrNull(book.seriesIndex)?.let {
+            Text(
+                text = it,
+                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, lineHeight = 12.sp),
+                fontWeight = FontWeight.Bold,
+                color = Color.White,
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .clip(RoundedCornerShape(bottomEnd = 6.dp))
+                    .background(Color.Black.copy(alpha = 0.6f))
+                    .padding(horizontal = 5.dp, vertical = 1.dp),
+            )
+        }
+    }
+}
+
+// ------------------------------------------------------------------------------------------ bars
+
+internal data class BarBucket(val fraction: Float, val containsNext: Boolean)
+
+/** Ein Balken je Band; über [maxBars] Bänden werden aufeinanderfolgende Bände zu einem Balken gebündelt. */
+internal fun barBuckets(volumes: List<RecentFileItem>, nextId: String?, maxBars: Int = MAX_BARS): List<BarBucket> {
+    if (volumes.isEmpty()) return emptyList()
+    val per = if (volumes.size <= maxBars) 1 else ceil(volumes.size / maxBars.toFloat()).toInt()
+    return volumes.chunked(per).map { chunk ->
+        BarBucket(
+            fraction = chunk.sumOf { (it.percentRead() / 100f).toDouble() }.toFloat() / chunk.size,
+            containsNext = chunk.any { it.bookId == nextId },
+        )
+    }
+}
+
+@Composable
+internal fun SeriesBars(volumes: List<RecentFileItem>, nextId: String?, modifier: Modifier = Modifier) {
+    val buckets = remember(volumes, nextId) { barBuckets(volumes, nextId) }
+    val scheme = MaterialTheme.colorScheme
+    val gap = if (buckets.size > 16) 2.dp else 4.dp
+    Row(modifier.fillMaxWidth().height(8.dp), horizontalArrangement = Arrangement.spacedBy(gap), verticalAlignment = Alignment.CenterVertically) {
+        buckets.forEachIndexed { index, bucket ->
+            val fill = remember { Animatable(0f) }
+            LaunchedEffect(bucket.fraction) {
+                delay((index.coerceAtMost(40)) * 22L)
+                fill.animateTo(bucket.fraction, tween(650, easing = FastOutSlowInEasing))
+            }
+            val height by androidx.compose.animation.core.animateDpAsState(
+                if (bucket.containsNext) 8.dp else 5.dp, tween(300), label = "barHeight",
+            )
+            Box(
+                Modifier
+                    .weight(1f)
+                    .height(height)
+                    .clip(CircleShape)
+                    .background(scheme.surfaceContainerHighest),
+            ) {
+                Box(Modifier.fillMaxHeight().fillMaxWidth(fill.value).background(scheme.primary, CircleShape))
+            }
+        }
+    }
+}
+
+// --------------------------------------------------------------------------------------- settings
+
+internal fun formatVolumeNumber(index: Double): String =
+    if (index % 1.0 == 0.0) index.toLong().toString() else index.toString()
+
+internal fun formatVolumeNumberOrNull(index: Double?): String? = index?.let { formatVolumeNumber(it) }
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun SeriesViewSettingsSheet(showList: Boolean, showDetail: Boolean, onDismiss: () -> Unit) {
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+        Column(Modifier.padding(horizontal = 24.dp).padding(bottom = 24.dp).navigationBarsPadding()) {
+            Text(stringResource(R.string.sv_settings), style = MaterialTheme.typography.titleLarge)
+            if (showList) {
+                SettingsHeading(stringResource(R.string.sv_settings_list))
+                SettingSwitch(stringResource(R.string.sv_opt_bars), SeriesViewPrefs.listShowBars, SeriesViewPrefs::setListShowBars)
+                SettingSwitch(stringResource(R.string.sv_opt_cover_strip), SeriesViewPrefs.listShowCoverStrip, SeriesViewPrefs::setListShowCoverStrip)
+                SettingSwitch(stringResource(R.string.sv_opt_next_up), SeriesViewPrefs.listShowNextUp, SeriesViewPrefs::setListShowNextUp)
+                SettingSwitch(stringResource(R.string.sv_opt_author), SeriesViewPrefs.listShowAuthor, SeriesViewPrefs::setListShowAuthor)
+            }
+            if (showList && showDetail) HorizontalDivider(Modifier.padding(top = 12.dp))
+            if (showDetail) {
+                SettingsHeading(stringResource(R.string.sv_settings_detail))
+                SettingSwitch(stringResource(R.string.sv_opt_chips), SeriesViewPrefs.detailShowChips, SeriesViewPrefs::setDetailShowChips)
+                SettingSwitch(stringResource(R.string.sv_opt_missing), SeriesViewPrefs.detailShowMissing, SeriesViewPrefs::setDetailShowMissing)
+                Text(
+                    stringResource(R.string.sv_opt_columns),
+                    style = MaterialTheme.typography.bodyLarge,
+                    modifier = Modifier.padding(top = 12.dp, bottom = 8.dp),
+                )
+                val labels = listOf(R.string.sv_columns_1, R.string.sv_columns_2, R.string.sv_columns_3)
+                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                    labels.forEachIndexed { i, label ->
+                        SegmentedButton(
+                            selected = SeriesViewPrefs.detailColumns == i + 1,
+                            onClick = { SeriesViewPrefs.setDetailColumns(i + 1) },
+                            shape = SegmentedButtonDefaults.itemShape(i, labels.size),
+                        ) { Text(stringResource(label), maxLines = 1) }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SettingsHeading(text: String) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.labelLarge,
+        color = MaterialTheme.colorScheme.primary,
+        modifier = Modifier.padding(top = 16.dp, bottom = 4.dp),
+    )
+}
+
+@Composable
+private fun SettingSwitch(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+        Switch(checked = checked, onCheckedChange = onChange)
+    }
+}

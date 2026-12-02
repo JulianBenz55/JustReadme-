@@ -612,6 +612,7 @@ internal fun UnifiedShelvesSection(
 
     val mode = when {
         selectedShelf == null -> ShelvesMode.HOME
+        selectedShelf.id == SMART_SERIES_ID -> ShelvesMode.SERIES_LIST
         isVirtualSeriesShelfId(selectedShelf.id) -> ShelvesMode.SERIES
         else -> ShelvesMode.OTHER
     }
@@ -659,12 +660,18 @@ internal fun UnifiedShelvesSection(
                 )
             }
 
+            ShelvesMode.SERIES_LIST -> SeriesListScreen(
+                series = childShelves,
+                onSeriesSelected = onShelfSelected,
+                onBookClick = onBookClick,
+            )
+
             ShelvesMode.OTHER -> legacyShelves(Modifier)
         }
     }
 }
 
-private enum class ShelvesMode { HOME, SERIES, OTHER }
+private enum class ShelvesMode { HOME, SERIES_LIST, SERIES, OTHER }
 
 /**
  * Shelf-scoped actions for the shelf currently open in Library Beta.

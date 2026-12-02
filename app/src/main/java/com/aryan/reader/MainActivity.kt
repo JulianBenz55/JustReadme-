@@ -130,6 +130,7 @@ open class MainActivity : AppCompatActivity() {
         LibraryColumnsStore.load(this)
         AppBackgroundStore.load(this)
         ShelfOrderStore.load(this)
+        SeriesViewPrefs.load(this)
         BookReviewStore.load(this)
 
         setContent {

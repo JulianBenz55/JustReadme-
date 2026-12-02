@@ -43,6 +43,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
@@ -203,10 +205,24 @@ internal fun SeriesShelfScreen(
     val scope = rememberCoroutineScope()
     val played = remember(shelf.id) { mutableSetOf<Any>() }
     var highlighted by remember { mutableStateOf<Any?>(null) }
+    var showSettings by remember { mutableStateOf(false) }
+    val showChips = SeriesViewPrefs.detailShowChips
+    val columns = SeriesViewPrefs.detailColumns
+    // Im Raster gibt es keine Platzhalter; in der Liste nur, wenn die Einstellung es zulässt.
+    val shownRows = remember(rows, columns, SeriesViewPrefs.detailShowMissing) {
+        if (columns == 1 && SeriesViewPrefs.detailShowMissing) rows else rows.filterIsInstance<SeriesRow.Volume>()
+    }
+    fun rowKey(row: SeriesRow): Any = when (row) {
+        is SeriesRow.Volume -> row.book.bookId
+        is SeriesRow.Missing -> "missing_${row.number}"
+    }
 
-    fun scrollToRow(rowIndex: Int, key: Any) {
+    fun scrollToKey(key: Any) {
+        val position = shownRows.indexOfFirst { rowKey(it) == key }
+        if (position < 0) return
         scope.launch {
-            listState.animateScrollToItem(index = 2 + rowIndex)
+            val base = 1 + if (showChips) 1 else 0
+            listState.animateScrollToItem(index = base + if (columns == 1) position else position / columns)
             highlighted = key
             delay(1100)
             if (highlighted == key) highlighted = null
@@ -219,54 +235,64 @@ internal fun SeriesShelfScreen(
         contentPadding = PaddingValues(bottom = 32.dp),
     ) {
         item(key = "hero") {
-            SeriesHero(shelf = shelf, volumes = volumes, next = next, onOpen = onBookClick, onManage = onManageSeries)
+            SeriesHero(shelf = shelf, volumes = volumes, next = next, onOpen = onBookClick, onManage = onManageSeries, onSettings = { showSettings = true })
         }
-        item(key = "rail") {
+        if (showChips) item(key = "rail") {
             SeriesRail(
                 rows = rows,
                 nextId = next?.bookId,
-                onChipClick = { rowIndex ->
-                    val key: Any = when (val row = rows[rowIndex]) {
-                        is SeriesRow.Volume -> row.book.bookId
-                        is SeriesRow.Missing -> "missing_${row.number}"
-                    }
-                    scrollToRow(rowIndex, key)
-                },
+                onChipClick = { rowIndex -> scrollToKey(rowKey(rows[rowIndex])) },
                 modifier = Modifier.padding(top = 16.dp, bottom = 8.dp),
             )
         }
-        itemsIndexed(
-            items = rows,
-            key = { _, row ->
+        if (columns == 1) {
+            itemsIndexed(items = shownRows, key = { _, row -> rowKey(row) }) { position, row ->
                 when (row) {
-                    is SeriesRow.Volume -> row.book.bookId
-                    is SeriesRow.Missing -> "missing_${row.number}"
-                }
-            },
-        ) { position, row ->
-            when (row) {
-                is SeriesRow.Volume -> VolumeRow(
-                    book = row.book,
-                    selected = row.book.bookId in selectedBookIds,
-                    highlighted = highlighted == row.book.bookId,
-                    isNext = row.book.bookId == next?.bookId,
-                    onClick = { onBookClick(row.book) },
-                    onLongClick = { onBookLongClick(row.book) },
-                    modifier = Modifier
-                        .animateItem()
-                        .entrance(position, played, row.book.bookId),
-                )
+                    is SeriesRow.Volume -> VolumeRow(
+                        book = row.book,
+                        selected = row.book.bookId in selectedBookIds,
+                        highlighted = highlighted == row.book.bookId,
+                        isNext = row.book.bookId == next?.bookId,
+                        onClick = { onBookClick(row.book) },
+                        onLongClick = { onBookLongClick(row.book) },
+                        modifier = Modifier.animateItem().entrance(position, played, row.book.bookId),
+                    )
 
-                is SeriesRow.Missing -> MissingRow(
-                    number = row.number,
-                    highlighted = highlighted == "missing_${row.number}",
-                    modifier = Modifier
+                    is SeriesRow.Missing -> MissingRow(
+                        number = row.number,
+                        highlighted = highlighted == "missing_${row.number}",
+                        modifier = Modifier.animateItem().entrance(position, played, "missing_${row.number}"),
+                    )
+                }
+            }
+        } else {
+            val chunks = shownRows.filterIsInstance<SeriesRow.Volume>().chunked(columns)
+            itemsIndexed(items = chunks, key = { _, chunk -> "grid_" + chunk.first().book.bookId }) { position, chunk ->
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 6.dp)
                         .animateItem()
-                        .entrance(position, played, "missing_${row.number}"),
-                )
+                        .entrance(position, played, "grid_" + chunk.first().book.bookId),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    chunk.forEach { row ->
+                        VolumeTile(
+                            book = row.book,
+                            selected = row.book.bookId in selectedBookIds,
+                            highlighted = highlighted == row.book.bookId,
+                            isNext = row.book.bookId == next?.bookId,
+                            onClick = { onBookClick(row.book) },
+                            onLongClick = { onBookLongClick(row.book) },
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                    repeat(columns - chunk.size) { Spacer(Modifier.weight(1f)) }
+                }
             }
         }
     }
+    if (showSettings) SeriesViewSettingsSheet(showList = false, showDetail = true, onDismiss = { showSettings = false })
 }
 
 // --------------------------------------------------------------------------------------------- hero
@@ -278,6 +304,7 @@ private fun SeriesHero(
     next: RecentFileItem?,
     onOpen: (RecentFileItem) -> Unit,
     onManage: (() -> Unit)?,
+    onSettings: () -> Unit,
 ) {
     val cover = next ?: volumes.firstOrNull()
     val total = volumes.size
@@ -336,6 +363,9 @@ private fun SeriesHero(
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f),
                         )
+                        IconButton(onClick = onSettings, modifier = Modifier.size(40.dp)) {
+                            Icon(Icons.Default.Settings, contentDescription = stringResource(R.string.sv_settings))
+                        }
                         if (onManage != null) SeriesShelfActionsMenu(onManage = onManage)
                     }
                     if (author != null) {
@@ -612,6 +642,93 @@ private fun MissingRow(number: Int, highlighted: Boolean, modifier: Modifier = M
             text = stringResource(R.string.sv_missing, number.toString()),
             style = MaterialTheme.typography.bodyMedium,
             color = scheme.onSurfaceVariant,
+        )
+    }
+}
+
+// ------------------------------------------------------------------------------------------- tiles
+
+/** Ein Band im Raster (2 oder 3 pro Zeile): Cover mit Bandnummer, Fortschrittsbalken und Titel. */
+@Composable
+private fun VolumeTile(
+    book: RecentFileItem,
+    selected: Boolean,
+    highlighted: Boolean,
+    isNext: Boolean,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val background by animateColorAsState(
+        when {
+            selected -> scheme.secondaryContainer
+            highlighted -> scheme.primaryContainer.copy(alpha = 0.55f)
+            else -> Color.Transparent
+        },
+        animationSpec = tween(350),
+        label = "tileBg",
+    )
+    val progress = remember { Animatable(0f) }
+    LaunchedEffect(book.percentRead()) {
+        progress.animateTo(book.percentRead() / 100f, tween(700, easing = FastOutSlowInEasing))
+    }
+    val shape = RoundedCornerShape(14.dp)
+    Column(
+        modifier = modifier
+            .pressableTile(onClick = onClick, onLongClick = onLongClick, shape = shape, pressedScale = 0.97f)
+            .background(background, shape)
+            .padding(8.dp),
+    ) {
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .aspectRatio(2f / 3f)
+                .shadow(if (isNext) 8.dp else 3.dp, RoundedCornerShape(10.dp))
+                .clip(RoundedCornerShape(10.dp)),
+        ) {
+            ThemedBookCover(item = book, contentDescription = null, modifier = Modifier.fillMaxSize())
+            formatVolume(book.seriesIndex)?.let {
+                Text(
+                    text = it,
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = Color.White,
+                    modifier = Modifier
+                        .align(Alignment.TopStart)
+                        .clip(RoundedCornerShape(bottomEnd = 8.dp))
+                        .background(Color.Black.copy(alpha = 0.6f))
+                        .padding(horizontal = 8.dp, vertical = 2.dp),
+                )
+            }
+            if (book.volumeState() == VolumeState.FINISHED) {
+                Icon(
+                    Icons.Default.Check,
+                    contentDescription = stringResource(R.string.sv_read),
+                    tint = scheme.onPrimary,
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .padding(6.dp)
+                        .size(22.dp)
+                        .background(scheme.primary, CircleShape)
+                        .padding(3.dp),
+                )
+            }
+        }
+        if (book.volumeState() == VolumeState.READING) {
+            LinearProgressIndicator(
+                progress = { progress.value },
+                modifier = Modifier.padding(top = 8.dp).fillMaxWidth().height(4.dp).clip(CircleShape),
+                trackColor = scheme.surfaceContainerHighest,
+            )
+        }
+        Text(
+            text = book.shownTitle(),
+            style = MaterialTheme.typography.bodySmall,
+            fontWeight = if (isNext) FontWeight.SemiBold else FontWeight.Normal,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(top = 6.dp),
         )
     }
 }

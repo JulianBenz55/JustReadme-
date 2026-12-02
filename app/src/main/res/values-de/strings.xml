@@ -2233,4 +2233,25 @@
     <string name="sv_authors">Autoren</string>
     <string name="sv_series">Reihen</string>
     <string name="sv_all">Alle</string>
+    <string name="sv_settings">Reihenansicht</string>
+    <string name="sv_settings_list">Übersicht</string>
+    <string name="sv_settings_detail">Reihen-Details</string>
+    <string name="sv_opt_bars">Fortschrittsbalken (einer pro Band)</string>
+    <string name="sv_opt_cover_strip">Leiste mit Bandcovern</string>
+    <string name="sv_opt_next_up">Zeigen, was als Nächstes kommt</string>
+    <string name="sv_opt_author">Autor anzeigen</string>
+    <string name="sv_opt_chips">Nummerierte Band-Punkte</string>
+    <string name="sv_opt_missing">Fehlende Bände anzeigen</string>
+    <string name="sv_opt_columns">Bände pro Zeile</string>
+    <string name="sv_columns_1">Liste</string>
+    <string name="sv_columns_2">2</string>
+    <string name="sv_columns_3">3</string>
+    <plurals name="sv_book_count">
+        <item quantity="one">%d Buch</item>
+        <item quantity="other">%d Bücher</item>
+    </plurals>
+    <plurals name="sv_series_count">
+        <item quantity="one">%d Reihe</item>
+        <item quantity="other">%d Reihen</item>
+    </plurals>
 </resources>
