@@ -613,6 +613,8 @@ internal fun UnifiedShelvesSection(
     val mode = when {
         selectedShelf == null -> ShelvesMode.HOME
         selectedShelf.id == SMART_SERIES_ID -> ShelvesMode.SERIES_LIST
+        // Stichwort oder Autor, dessen Inhalt aus Reihen besteht: gleiche Reihen-Ansicht wie unter "Alle".
+        selectedShelf.childShelfIds.isNotEmpty() && selectedShelf.childShelfIds.all { isVirtualSeriesShelfId(it) } -> ShelvesMode.SERIES_LIST
         isVirtualSeriesShelfId(selectedShelf.id) -> ShelvesMode.SERIES
         else -> ShelvesMode.OTHER
     }
@@ -664,6 +666,7 @@ internal fun UnifiedShelvesSection(
                 series = childShelves,
                 onSeriesSelected = onShelfSelected,
                 onBookClick = onBookClick,
+                footerBooks = if (selectedShelf?.id == SMART_SERIES_ID) emptyList() else selectedShelf?.directBooks.orEmpty(),
             )
 
             ShelvesMode.OTHER -> legacyShelves(Modifier)

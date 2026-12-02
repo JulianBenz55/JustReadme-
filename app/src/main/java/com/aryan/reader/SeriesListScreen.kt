@@ -88,6 +88,8 @@ internal fun SeriesListScreen(
     onSeriesSelected: (Shelf) -> Unit,
     onBookClick: (RecentFileItem) -> Unit,
     modifier: Modifier = Modifier,
+    /** Bücher ohne Reihe (z. B. in einem Stichwort oder bei einem Autor), unter den Reihen gezeigt. */
+    footerBooks: List<RecentFileItem> = emptyList(),
 ) {
     val played = remember { mutableSetOf<Any>() }
     var showSettings by remember { mutableStateOf(false) }
@@ -121,6 +123,33 @@ internal fun SeriesListScreen(
                     .animateItem()
                     .entrance(series.indexOf(shelf), played, shelf.id),
             )
+        }
+        if (footerBooks.isNotEmpty()) {
+            item(key = "footer_title") {
+                Text(
+                    text = stringResource(R.string.section_single_books),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.animateItem().padding(start = 4.dp, top = 8.dp),
+                )
+            }
+            item(key = "footer_books") {
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.animateItem()) {
+                    items(footerBooks, key = { it.bookId }) { book ->
+                        val shape = RoundedCornerShape(12.dp)
+                        Box(
+                            Modifier
+                                .width(104.dp)
+                                .aspectRatio(2f / 3f)
+                                .shadow(4.dp, shape)
+                                .clip(shape)
+                                .pressableTile(onClick = { onBookClick(book) }, shape = shape, pressedScale = 0.95f),
+                        ) {
+                            ThemedBookCover(item = book, contentDescription = null, modifier = Modifier.fillMaxSize())
+                        }
+                    }
+                }
+            }
         }
     }
     if (showSettings) SeriesViewSettingsSheet(showList = true, showDetail = false, onDismiss = { showSettings = false })
@@ -201,8 +230,10 @@ private fun SeriesBanner(
                             }
                         }
                     }
+                    val tagLabel = LocalTagSeriesLabels.current[shelf.id]
                     Text(
-                        text = pluralStringResource(R.plurals.sv_book_count, volumes.size, volumes.size) +
+                        text = (tagLabel ?: pluralStringResource(R.plurals.sv_book_count, volumes.size, volumes.size)) +
+                            if (tagLabel != null) "" else
                             if (finished > 0) "  ·  " + stringResource(R.string.sv_progress, finished, volumes.size) else "",
                         style = MaterialTheme.typography.bodyMedium,
                         modifier = Modifier.padding(top = 10.dp),
