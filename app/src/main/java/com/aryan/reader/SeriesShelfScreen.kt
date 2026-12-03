@@ -36,6 +36,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
@@ -197,6 +198,8 @@ internal fun SeriesShelfScreen(
     onBookLongClick: (RecentFileItem) -> Unit,
     modifier: Modifier = Modifier,
     onManageSeries: (() -> Unit)? = null,
+    /** Reihen-Status: Namen der Stichwörter, in denen Bände dieser Reihe vorkommen. */
+    status: List<String> = emptyList(),
 ) {
     val volumes = shelf.directBooks
     val rows = remember(volumes) { buildRows(volumes) }
@@ -221,7 +224,8 @@ internal fun SeriesShelfScreen(
         val position = shownRows.indexOfFirst { rowKey(it) == key }
         if (position < 0) return
         scope.launch {
-            val base = 1 + if (showChips) 1 else 0
+            val showStatus = SeriesViewPrefs.listShowStatus && status.isNotEmpty()
+            val base = 1 + (if (showStatus) 1 else 0) + if (showChips) 1 else 0
             listState.animateScrollToItem(index = base + if (columns == 1) position else position / columns)
             highlighted = key
             delay(1100)
@@ -236,6 +240,15 @@ internal fun SeriesShelfScreen(
     ) {
         item(key = "hero") {
             SeriesHero(shelf = shelf, volumes = volumes, next = next, onOpen = onBookClick, onManage = onManageSeries, onSettings = { showSettings = true })
+        }
+        if (SeriesViewPrefs.listShowStatus && status.isNotEmpty()) item(key = "status") {
+            androidx.compose.foundation.lazy.LazyRow(
+                contentPadding = PaddingValues(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.padding(top = 12.dp).animateItem(),
+            ) {
+                items(status, key = { it }) { StatusPill(it) }
+            }
         }
         if (showChips) item(key = "rail") {
             SeriesRail(

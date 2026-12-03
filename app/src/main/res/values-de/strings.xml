@@ -2254,4 +2254,5 @@
         <item quantity="one">%d Reihe</item>
         <item quantity="other">%d Reihen</item>
     </plurals>
+    <string name="sv_opt_status">Reihen-Status (aus Stichwörtern)</string>
 </resources>

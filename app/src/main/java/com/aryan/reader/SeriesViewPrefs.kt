@@ -20,6 +20,7 @@ object SeriesViewPrefs {
     var listShowBars by mutableStateOf(true); private set
     var listShowNextUp by mutableStateOf(true); private set
     var listShowAuthor by mutableStateOf(true); private set
+    var listShowStatus by mutableStateOf(true); private set
 
     // Detailansicht einer Reihe
     var detailShowChips by mutableStateOf(true); private set
@@ -35,6 +36,7 @@ object SeriesViewPrefs {
         listShowBars = p.getBoolean("listShowBars", true)
         listShowNextUp = p.getBoolean("listShowNextUp", true)
         listShowAuthor = p.getBoolean("listShowAuthor", true)
+        listShowStatus = p.getBoolean("listShowStatus", true)
         detailShowChips = p.getBoolean("detailShowChips", true)
         detailShowMissing = p.getBoolean("detailShowMissing", true)
         detailColumns = p.getInt("detailColumns", 1).coerceIn(1, 3)
@@ -47,6 +49,7 @@ object SeriesViewPrefs {
     fun updateListShowCoverStrip(v: Boolean) { listShowCoverStrip = v; save { putBoolean("listShowCoverStrip", v) } }
     fun updateListShowBars(v: Boolean) { listShowBars = v; save { putBoolean("listShowBars", v) } }
     fun updateListShowNextUp(v: Boolean) { listShowNextUp = v; save { putBoolean("listShowNextUp", v) } }
+    fun updateListShowStatus(v: Boolean) { listShowStatus = v; save { putBoolean("listShowStatus", v) } }
     fun updateListShowAuthor(v: Boolean) { listShowAuthor = v; save { putBoolean("listShowAuthor", v) } }
     fun updateDetailShowChips(v: Boolean) { detailShowChips = v; save { putBoolean("detailShowChips", v) } }
     fun updateDetailShowMissing(v: Boolean) { detailShowMissing = v; save { putBoolean("detailShowMissing", v) } }

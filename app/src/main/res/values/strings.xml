@@ -3034,4 +3034,5 @@
         <item quantity="one">%d series</item>
         <item quantity="other">%d series</item>
     </plurals>
+    <string name="sv_opt_status">Series status (from tags)</string>
 </resources>

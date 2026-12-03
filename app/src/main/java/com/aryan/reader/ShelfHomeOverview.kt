@@ -277,7 +277,7 @@ private fun TileLabels(title: String, subtitle: String, center: Boolean, modifie
 // ------------------------------------------------------------------------------------------------ tiles
 
 @Composable
-private fun AuthorTile(shelf: Shelf, onClick: () -> Unit, modifier: Modifier = Modifier) {
+internal fun AuthorTile(shelf: Shelf, onClick: () -> Unit, modifier: Modifier = Modifier) {
     Column(
         modifier = modifier
             .width(96.dp)
@@ -296,7 +296,7 @@ private fun AuthorTile(shelf: Shelf, onClick: () -> Unit, modifier: Modifier = M
 
 /** Überlappender Coverstapel; die Cover fächern sich beim Erscheinen mit einer Feder auf. */
 @Composable
-private fun SeriesTile(shelf: Shelf, onClick: () -> Unit, modifier: Modifier = Modifier) {
+internal fun SeriesTile(shelf: Shelf, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val covers = remember(shelf.id, shelf.books) { shelf.books.take(3) }
     val spread = remember(shelf.id) { Animatable(0f) }
     LaunchedEffect(shelf.id) {
@@ -338,7 +338,7 @@ private fun SeriesTile(shelf: Shelf, onClick: () -> Unit, modifier: Modifier = M
 }
 
 @Composable
-private fun CollageTile(shelf: Shelf, onClick: () -> Unit, modifier: Modifier = Modifier) {
+internal fun CollageTile(shelf: Shelf, onClick: () -> Unit, modifier: Modifier = Modifier) {
     Column(
         modifier = modifier
             .width(100.dp)
@@ -352,7 +352,7 @@ private fun CollageTile(shelf: Shelf, onClick: () -> Unit, modifier: Modifier = 
 
 /** Ordnerform mit Reiter; die ersten zwei Cover schauen aus dem Ordner. */
 @Composable
-private fun FolderTile(shelf: Shelf, onClick: () -> Unit, modifier: Modifier = Modifier) {
+internal fun FolderTile(shelf: Shelf, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val scheme = MaterialTheme.colorScheme
     val covers = remember(shelf.id, shelf.books) { shelf.books.take(2) }
     Column(

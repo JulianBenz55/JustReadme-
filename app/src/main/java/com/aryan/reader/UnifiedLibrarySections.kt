@@ -526,26 +526,7 @@ internal fun UnifiedShelvesSection(
         )
     }
     // Bisherige Regalansicht (Autoren-/Ordnerlisten, Breadcrumbs, Reorder). Startseite und Reihen haben eigene Ansichten.
-    val legacyShelves: @Composable (Modifier) -> Unit = { legacyModifier ->
-    com.aryan.reader.shared.ui.SharedAndroidUnifiedShelves(
-        visibleShelves = visibleShelves,
-        selectedShelf = selectedShelf,
-        selectedBooks = orderedBooks,
-        noShelvesLabel = stringResource(R.string.unified_library_no_shelves),
-        shelfKey = { it.id },
-        shelfName = { it.name },
-        shelfBookCountLabel = { unifiedShelfCountLabel(it) },
-        bookKey = { it.bookId },
-        onShelfSelected = onShelfSelected,
-        widthClass = when (widthSizeClass) {
-            WindowWidthSizeClass.Compact -> com.aryan.reader.shared.ui.SharedAndroidHomeWidthClass.COMPACT
-            WindowWidthSizeClass.Medium -> com.aryan.reader.shared.ui.SharedAndroidHomeWidthClass.MEDIUM
-            else -> com.aryan.reader.shared.ui.SharedAndroidHomeWidthClass.EXPANDED
-        },
-        modifier = legacyModifier,
-        childShelves = childShelves,
-        onChildShelfSelected = onShelfSelected,
-        selectedShelfActions = { shelf ->
+    val shelfActions: @Composable (Shelf) -> Unit = { shelf ->
             when {
                 isAuthorShelfId(shelf.id) -> {
                     val key = authorKeyOfShelfId(shelf.id)
@@ -572,15 +553,8 @@ internal fun UnifiedShelvesSection(
                     onDelete = { onDeleteShelf(shelf.id) },
                 )
             }
-        },
-        shelfPreview = { shelf ->
-            if (isAuthorShelfId(shelf.id)) AuthorShelfPreview(shelf) else FolderCoverCollage(shelf)
-        },
-        topLevelSections = topLevelSections,
-        foldersSectionLabel = foldersLabel,
-        filesSectionLabel = filesLabel,
-        emptyShelfLabel = stringResource(R.string.shelf_empty),
-        breadcrumbContent = {
+    }
+    val breadcrumbBlock: @Composable () -> Unit = {
             if (selectedShelf != null) {
                 androidx.compose.foundation.layout.Column {
                     com.aryan.reader.shared.ui.SharedMobileShelfBreadcrumb(
@@ -594,7 +568,57 @@ internal fun UnifiedShelvesSection(
                     }
                 }
             }
+    }
+    // Kopfbereich für alle Ansichten: Breadcrumb, Autorenbild und Menü (u. a. Profilbild wählen).
+    val shelfHeader: @Composable () -> Unit = {
+        if (selectedShelf != null) {
+            androidx.compose.foundation.layout.Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = androidx.compose.foundation.layout.Arrangement.SpaceBetween,
+                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+            ) {
+                Box(Modifier.weight(1f)) { breadcrumbBlock() }
+                shelfActions(selectedShelf)
+            }
+        }
+    }
+    // Reihen-Status: Stichwörter, in denen Bände einer Reihe vorkommen.
+    val tagBookIds = remember(shelves) {
+        shelves.filter { it.type == ShelfType.TAG && !isVirtualShelfId(it.id) }
+            .map { tag -> tag.name to tag.books.map { it.bookId }.toHashSet() }
+    }
+    fun statusOf(series: Shelf): List<String> =
+        tagBookIds.filter { (_, ids) -> series.directBooks.any { it.bookId in ids } }.map { it.first }
+    val statusByShelf = remember(childShelves, tagBookIds) { childShelves.associate { it.id to statusOf(it) } }
+
+    val legacyShelves: @Composable (Modifier) -> Unit = { legacyModifier ->
+    com.aryan.reader.shared.ui.SharedAndroidUnifiedShelves(
+        visibleShelves = visibleShelves,
+        selectedShelf = selectedShelf,
+        selectedBooks = orderedBooks,
+        noShelvesLabel = stringResource(R.string.unified_library_no_shelves),
+        shelfKey = { it.id },
+        shelfName = { it.name },
+        shelfBookCountLabel = { unifiedShelfCountLabel(it) },
+        bookKey = { it.bookId },
+        onShelfSelected = onShelfSelected,
+        widthClass = when (widthSizeClass) {
+            WindowWidthSizeClass.Compact -> com.aryan.reader.shared.ui.SharedAndroidHomeWidthClass.COMPACT
+            WindowWidthSizeClass.Medium -> com.aryan.reader.shared.ui.SharedAndroidHomeWidthClass.MEDIUM
+            else -> com.aryan.reader.shared.ui.SharedAndroidHomeWidthClass.EXPANDED
         },
+        modifier = legacyModifier,
+        childShelves = childShelves,
+        onChildShelfSelected = onShelfSelected,
+        selectedShelfActions = shelfActions,
+        shelfPreview = { shelf ->
+            if (isAuthorShelfId(shelf.id)) AuthorShelfPreview(shelf) else FolderCoverCollage(shelf)
+        },
+        topLevelSections = topLevelSections,
+        foldersSectionLabel = foldersLabel,
+        filesSectionLabel = filesLabel,
+        emptyShelfLabel = stringResource(R.string.shelf_empty),
+        breadcrumbContent = breadcrumbBlock,
         bookCard = { item ->
             RecentFileCard(
                 item = item,
@@ -616,6 +640,8 @@ internal fun UnifiedShelvesSection(
         // Stichwort oder Autor, dessen Inhalt aus Reihen besteht: gleiche Reihen-Ansicht wie unter "Alle".
         selectedShelf.childShelfIds.isNotEmpty() && selectedShelf.childShelfIds.all { isVirtualSeriesShelfId(it) } -> ShelvesMode.SERIES_LIST
         isVirtualSeriesShelfId(selectedShelf.id) -> ShelvesMode.SERIES
+        // Ordner, Autoren und alle anderen Regale mit Unterregalen: Kacheln wie auf der Startseite.
+        childShelves.isNotEmpty() -> ShelvesMode.COLLECTION
         else -> ShelvesMode.OTHER
     }
     // Die zuletzt geöffnete Reihe bleibt während des Ausblendens sichtbar, statt kurz leer zu werden.
@@ -650,6 +676,7 @@ internal fun UnifiedShelvesSection(
             ShelvesMode.SERIES -> lastSeries[0]?.let { seriesShelf ->
                 SeriesShelfScreen(
                     shelf = seriesShelf,
+                    status = statusOf(seriesShelf),
                     selectedBookIds = selectedBookIds,
                     onBookClick = onBookClick,
                     onBookLongClick = onBookLongClick,
@@ -667,6 +694,30 @@ internal fun UnifiedShelvesSection(
                 onSeriesSelected = onShelfSelected,
                 onBookClick = onBookClick,
                 footerBooks = if (selectedShelf?.id == SMART_SERIES_ID) emptyList() else selectedShelf?.directBooks.orEmpty(),
+                header = shelfHeader,
+                statusByShelf = statusByShelf,
+            )
+
+            ShelvesMode.COLLECTION -> ShelfCollectionScreen(
+                children = childShelves,
+                books = orderedBooks,
+                header = shelfHeader,
+                foldersLabel = foldersLabel,
+                filesLabel = filesLabel,
+                onShelfSelected = onShelfSelected,
+                bookCard = { item ->
+                    RecentFileCard(
+                        item = item,
+                        isSelected = item.bookId in selectedBookIds,
+                        modifier = Modifier.fillMaxWidth(),
+                        onClick = { onBookClick(item) },
+                        onLongClick = { onBookLongClick(item) },
+                        isDownloading = item.bookId in downloadingBookIds,
+                        usePdfFileNameAsDisplayName = usePdfFileNameAsDisplayName,
+                        onTitleClick = { onBookTitleClick(item) },
+                    )
+                },
+                modifier = Modifier.fillMaxSize(),
             )
 
             ShelvesMode.OTHER -> legacyShelves(Modifier)
@@ -674,7 +725,7 @@ internal fun UnifiedShelvesSection(
     }
 }
 
-private enum class ShelvesMode { HOME, SERIES_LIST, SERIES, OTHER }
+private enum class ShelvesMode { HOME, SERIES_LIST, COLLECTION, SERIES, OTHER }
 
 /**
  * Shelf-scoped actions for the shelf currently open in Library Beta.

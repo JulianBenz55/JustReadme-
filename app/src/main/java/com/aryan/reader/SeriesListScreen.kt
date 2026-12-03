@@ -90,21 +90,48 @@ internal fun SeriesListScreen(
     modifier: Modifier = Modifier,
     /** Bücher ohne Reihe (z. B. in einem Stichwort oder bei einem Autor), unter den Reihen gezeigt. */
     footerBooks: List<RecentFileItem> = emptyList(),
+    /** Kopfbereich (Breadcrumb, Autorenbild, Menü) des geöffneten Regals. */
+    header: @Composable () -> Unit = {},
+    /** Reihen-Status: Namen der Stichwörter, in denen Bände der Reihe vorkommen, je Reihen-ID. */
+    statusByShelf: Map<String, List<String>> = emptyMap(),
 ) {
     val played = remember { mutableSetOf<Any>() }
     var showSettings by remember { mutableStateOf(false) }
     val listState = rememberLazyListState()
+    var statusFilter by remember { mutableStateOf<String?>(null) }
+    val statusOptions = remember(series, statusByShelf) {
+        series.flatMap { statusByShelf[it.id].orEmpty() }.groupingBy { it }.eachCount().entries.toList()
+    }
+    // Ein Filter, der nach einer Änderung nicht mehr existiert, wird verworfen.
+    val activeFilter = statusFilter?.takeIf { f -> statusOptions.any { it.key == f } }
+    val shown = remember(series, activeFilter, statusByShelf) {
+        if (activeFilter == null) series else series.filter { activeFilter in statusByShelf[it.id].orEmpty() }
+    }
 
     LazyColumn(
         state = listState,
         modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 32.dp),
+        contentPadding = PaddingValues(top = 4.dp, bottom = 96.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
+        item(key = "shelf_header") { header() }
+        if (SeriesViewPrefs.listShowStatus && statusOptions.isNotEmpty()) {
+            item(key = "status_filter") {
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(horizontal = 16.dp), modifier = Modifier.animateItem()) {
+                    items(statusOptions, key = { it.key }) { (name, count) ->
+                        androidx.compose.material3.FilterChip(
+                            selected = activeFilter == name,
+                            onClick = { statusFilter = if (activeFilter == name) null else name },
+                            label = { Text("$name  $count") },
+                        )
+                    }
+                }
+            }
+        }
         item(key = "header") {
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
                 Text(
-                    text = pluralStringResource(R.plurals.sv_series_count, series.size, series.size),
+                    text = pluralStringResource(R.plurals.sv_series_count, shown.size, shown.size),
                     style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.weight(1f).padding(start = 4.dp),
@@ -114,14 +141,16 @@ internal fun SeriesListScreen(
                 }
             }
         }
-        items(series, key = { it.id }) { shelf ->
+        items(shown, key = { it.id }) { shelf ->
             SeriesBanner(
                 shelf = shelf,
+                status = statusByShelf[shelf.id].orEmpty(),
                 onClick = { onSeriesSelected(shelf) },
                 onCoverClick = onBookClick,
                 modifier = Modifier
+                    .padding(horizontal = 16.dp)
                     .animateItem()
-                    .entrance(series.indexOf(shelf), played, shelf.id),
+                    .entrance(shown.indexOf(shelf), played, shelf.id),
             )
         }
         if (footerBooks.isNotEmpty()) {
@@ -130,11 +159,11 @@ internal fun SeriesListScreen(
                     text = stringResource(R.string.section_single_books),
                     style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.animateItem().padding(start = 4.dp, top = 8.dp),
+                    modifier = Modifier.animateItem().padding(start = 20.dp, top = 8.dp),
                 )
             }
             item(key = "footer_books") {
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.animateItem()) {
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(horizontal = 16.dp), modifier = Modifier.animateItem()) {
                     items(footerBooks, key = { it.bookId }) { book ->
                         val shape = RoundedCornerShape(12.dp)
                         Box(
@@ -158,6 +187,7 @@ internal fun SeriesListScreen(
 @Composable
 private fun SeriesBanner(
     shelf: Shelf,
+    status: List<String>,
     onClick: () -> Unit,
     onCoverClick: (RecentFileItem) -> Unit,
     modifier: Modifier = Modifier,
@@ -267,6 +297,16 @@ private fun SeriesBanner(
                         }
                     }
                     AnimatedVisibility(
+                        visible = SeriesViewPrefs.listShowStatus && status.isNotEmpty(),
+                        enter = fadeIn() + expandVertically(),
+                        exit = fadeOut() + shrinkVertically(),
+                    ) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 8.dp)) {
+                            status.take(3).forEach { StatusPill(it) }
+                            if (status.size > 3) StatusPill("+${status.size - 3}")
+                        }
+                    }
+                    AnimatedVisibility(
                         visible = SeriesViewPrefs.listShowCoverStrip,
                         enter = fadeIn() + expandVertically(),
                         exit = fadeOut() + shrinkVertically(),
@@ -298,6 +338,22 @@ private fun SeriesBanner(
             }
         }
     }
+}
+
+/** Kleine Status-Pille (Name eines Stichworts). */
+@Composable
+internal fun StatusPill(text: String, modifier: Modifier = Modifier) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.labelSmall,
+        color = MaterialTheme.colorScheme.onSecondaryContainer,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+        modifier = modifier
+            .clip(CircleShape)
+            .background(MaterialTheme.colorScheme.secondaryContainer)
+            .padding(horizontal = 10.dp, vertical = 3.dp),
+    )
 }
 
 @Composable
@@ -394,6 +450,7 @@ internal fun SeriesViewSettingsSheet(showList: Boolean, showDetail: Boolean, onD
                 SettingSwitch(stringResource(R.string.sv_opt_bars), SeriesViewPrefs.listShowBars, SeriesViewPrefs::updateListShowBars)
                 SettingSwitch(stringResource(R.string.sv_opt_cover_strip), SeriesViewPrefs.listShowCoverStrip, SeriesViewPrefs::updateListShowCoverStrip)
                 SettingSwitch(stringResource(R.string.sv_opt_next_up), SeriesViewPrefs.listShowNextUp, SeriesViewPrefs::updateListShowNextUp)
+                SettingSwitch(stringResource(R.string.sv_opt_status), SeriesViewPrefs.listShowStatus, SeriesViewPrefs::updateListShowStatus)
                 SettingSwitch(stringResource(R.string.sv_opt_author), SeriesViewPrefs.listShowAuthor, SeriesViewPrefs::updateListShowAuthor)
             }
             if (showList && showDetail) HorizontalDivider(Modifier.padding(top = 12.dp))
