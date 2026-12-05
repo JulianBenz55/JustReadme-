@@ -22,7 +22,16 @@ import com.aryan.reader.shared.SharedFileCapabilities
 import com.aryan.reader.shared.parseSharedDocumentXmlMetadata
 import com.aryan.reader.shared.sharedDocumentMetadataArchivePath
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
+import java.util.concurrent.atomic.AtomicInteger
+import java.util.zip.ZipFile
 import timber.log.Timber
 import java.io.File
 import java.io.InputStream
@@ -47,7 +56,12 @@ class MetadataExtractionWorker(
         const val WORK_NAME = "MetadataExtractionWorker"
         const val KEY_SOURCE_FOLDER_URI = "key_source_folder_uri"
         const val KEY_CLOUD_ROOT_ID = "key_cloud_root_id"
-        private const val METADATA_DB_BATCH_SIZE = 100
+        // Kleine Pakete + Zeitintervall: Cover erscheinen nach und nach statt erst nach 100 Büchern.
+        private const val METADATA_DB_BATCH_SIZE = 16
+        private const val METADATA_FLUSH_INTERVAL_MS = 700L
+        private val METADATA_PARALLELISM = Runtime.getRuntime().availableProcessors().coerceIn(2, 4)
+        // PDF-/Comic-/Dokument-Thumbnails sind speicherhungrig: davon laufen nur wenige gleichzeitig.
+        private const val HEAVY_THUMBNAIL_PARALLELISM = 2
         private const val METADATA_WORKER_BOOK_BATCH_SIZE = 300
         private const val METADATA_PROGRESS_LOG_EVERY = 250
         private val TEXT_METADATA_TYPES = setOf(
@@ -164,25 +178,37 @@ class MetadataExtractionWorker(
             )
 
             val pendingUpdates = mutableListOf<RecentFileItem>()
-            var processed = 0
-            var updated = 0
-            var coversUpdated = 0
-            var failed = 0
+            val flushMutex = Mutex()
+            var lastFlushAt = android.os.SystemClock.elapsedRealtime()
+            val processedCount = AtomicInteger(0)
+            val updatedCount = AtomicInteger(0)
+            val coversUpdatedCount = AtomicInteger(0)
+            val failedCount = AtomicInteger(0)
 
-            suspend fun flushUpdates() {
+            // Nur unter flushMutex aufrufen.
+            suspend fun flushUpdatesLocked() {
                 if (pendingUpdates.isEmpty()) return
                 val flushStart = ReaderPerfLog.nowNanos()
-                recentFilesRepository.updateExtractedMetadata(pendingUpdates)
+                recentFilesRepository.updateExtractedMetadata(pendingUpdates.toList())
                 ReaderPerfLog.d(
                     "MetadataWorker DB flush rows=${pendingUpdates.size} elapsed=${ReaderPerfLog.elapsedMs(flushStart)}ms"
                 )
                 pendingUpdates.clear()
+                lastFlushAt = android.os.SystemClock.elapsedRealtime()
             }
 
-            filesToProcess.forEach { item ->
-                if (isStopped) return@forEach
+            suspend fun enqueueUpdate(update: RecentFileItem) {
+                flushMutex.withLock {
+                    pendingUpdates.add(update)
+                    val dueByTime = android.os.SystemClock.elapsedRealtime() - lastFlushAt >= METADATA_FLUSH_INTERVAL_MS
+                    if (pendingUpdates.size >= METADATA_DB_BATCH_SIZE || dueByTime) flushUpdatesLocked()
+                }
+            }
 
-                if (item.sourceFolderUri == null) return@forEach
+            suspend fun processItem(item: RecentFileItem) {
+                if (isStopped) return
+
+                if (item.sourceFolderUri == null) return
 
                 var needsTextMetadata = item.type in TEXT_METADATA_TYPES && !item.folderTextMetadataParsed
                 var needsEmbeddedCover = false
@@ -191,22 +217,22 @@ class MetadataExtractionWorker(
                 try {
                     val uri = resolveVerifiedSourceUri(item, accountId, enabledFolderUris)
                         ?: run {
-                            failed++
+                            failedCount.incrementAndGet()
                             cloudFolderLogW(
                                 "event=metadata_extract_item result=skipped reason=source_unavailable " +
                                     "book=${cloudFolderSafeId(item.bookId)} " +
                                     "folder=${cloudFolderSafeUri(item.sourceFolderUri?.toUri())}"
                             )
-                            return@forEach
+                            return
                         }
                     if (!isReadableSource(uri)) {
-                        failed++
+                        failedCount.incrementAndGet()
                         cloudFolderLogW(
                             "event=metadata_extract_item result=skipped reason=source_unavailable " +
                                 "book=${cloudFolderSafeId(item.bookId)} " +
                                 "folder=${cloudFolderSafeUri(item.sourceFolderUri?.toUri())}"
                         )
-                        return@forEach
+                        return
                     }
                     val fileSize = item.fileSize.takeIf { it > 0L } ?: queryFileSize(uri)
                     val existingCoverIsAvailable = item.coverImagePath?.let { File(it).isFile } == true
@@ -228,12 +254,15 @@ class MetadataExtractionWorker(
                         FileType.MOBI,
                         FileType.FB2 -> {
                             if (needsTextMetadata || needsEmbeddedCover) {
-                                EmbeddedEbookMetadataExtractor.extract(
-                                    type = item.type,
-                                    displayName = item.displayName,
-                                    openStream = { openInputStream(uri) },
-                                    extractCover = needsEmbeddedCover
-                                ).toTextMetadata()
+                                withEpubZipFile(item.type, uri) { zip ->
+                                    EmbeddedEbookMetadataExtractor.extract(
+                                        type = item.type,
+                                        displayName = item.displayName,
+                                        openStream = { openInputStream(uri) },
+                                        extractCover = needsEmbeddedCover,
+                                        zipFile = zip
+                                    ).toTextMetadata()
+                                }
                             } else {
                                 TextMetadata()
                             }
@@ -283,7 +312,7 @@ class MetadataExtractionWorker(
                     val textMetadataParsed = item.folderTextMetadataParsed || needsTextMetadata
 
                     if (needsTextMetadata || needsEmbeddedCover || needsContentThumbnail || sizeChanged || titleChanged || authorChanged || descriptionChanged || seriesChanged || seriesIndexChanged || coverChanged) {
-                        pendingUpdates.add(
+                        enqueueUpdate(
                             item.copy(
                                 coverImagePath = coverPath ?: item.coverImagePath,
                                 title = title ?: item.title ?: item.displayName,
@@ -297,18 +326,15 @@ class MetadataExtractionWorker(
                             )
                         )
                         if (sizeChanged || titleChanged || authorChanged || descriptionChanged || seriesChanged || seriesIndexChanged || coverChanged) {
-                            updated++
+                            updatedCount.incrementAndGet()
                         }
-                        if (coverChanged) coversUpdated++
-                        if (pendingUpdates.size >= METADATA_DB_BATCH_SIZE) {
-                            flushUpdates()
-                        }
+                        if (coverChanged) coversUpdatedCount.incrementAndGet()
                     }
 
-                    processed++
-                    if (processed % METADATA_PROGRESS_LOG_EVERY == 0) {
+                    val processedNow = processedCount.incrementAndGet()
+                    if (processedNow % METADATA_PROGRESS_LOG_EVERY == 0) {
                         ReaderPerfLog.d(
-                            "MetadataWorker progress mode=metadata processed=$processed updated=$updated covers=$coversUpdated failed=$failed"
+                            "MetadataWorker progress mode=metadata processed=$processedNow updated=${updatedCount.get()} covers=${coversUpdatedCount.get()} failed=${failedCount.get()}"
                         )
                     }
                     cloudFolderLogD(
@@ -319,7 +345,7 @@ class MetadataExtractionWorker(
                             "roomUpdate=${needsTextMetadata || needsEmbeddedCover || needsContentThumbnail || sizeChanged || titleChanged || authorChanged || descriptionChanged || seriesChanged || seriesIndexChanged || coverChanged}",
                     )
                 } catch (e: Exception) {
-                    failed++
+                    failedCount.incrementAndGet()
                     cloudFolderLogW(
                         "event=metadata_extract_item_end $traceFields result=failure " +
                             "book=${cloudFolderSafeId(item.bookId)} " +
@@ -330,7 +356,27 @@ class MetadataExtractionWorker(
                 }
             }
 
-            flushUpdates()
+            val lightGate = Semaphore(METADATA_PARALLELISM)
+            val heavyGate = Semaphore(HEAVY_THUMBNAIL_PARALLELISM)
+            coroutineScope {
+                filesToProcess.map { item ->
+                    async {
+                        lightGate.withPermit {
+                            if (item.type in CONTENT_THUMBNAIL_TYPES) {
+                                heavyGate.withPermit { processItem(item) }
+                            } else {
+                                processItem(item)
+                            }
+                        }
+                    }
+                }.awaitAll()
+            }
+
+            flushMutex.withLock { flushUpdatesLocked() }
+            val processed = processedCount.get()
+            val updated = updatedCount.get()
+            val coversUpdated = coversUpdatedCount.get()
+            val failed = failedCount.get()
 
             val nextBatchEnqueued = !isStopped &&
                 failed == 0 &&
@@ -450,6 +496,26 @@ class MetadataExtractionWorker(
             fileFromUri(uri)?.takeIf(File::isFile)?.inputStream()
         } else {
             appContext.contentResolver.openInputStream(uri)
+        }
+    }
+
+    /**
+     * Öffnet ein EPUB mit wahlfreiem Zugriff (ZIP-Verzeichnis). Für SAF-Dateien über den Datei-Deskriptor;
+     * klappt das nicht (nicht durchsuchbarer Provider), kommt `null` und der Stream-Pfad übernimmt.
+     */
+    private inline fun <T> withEpubZipFile(type: FileType, uri: Uri, block: (ZipFile?) -> T): T {
+        if (type != FileType.EPUB) return block(null)
+        if (uri.scheme.equals("file", ignoreCase = true)) {
+            val zip = fileFromUri(uri)?.takeIf(File::isFile)?.let { runCatching { ZipFile(it) }.getOrNull() }
+            return try { block(zip) } finally { runCatching { zip?.close() } }
+        }
+        val pfd = runCatching { appContext.contentResolver.openFileDescriptor(uri, "r") }.getOrNull()
+        val zip = pfd?.let { runCatching { ZipFile("/proc/self/fd/${it.fd}") }.getOrNull() }
+        return try {
+            block(zip)
+        } finally {
+            runCatching { zip?.close() }
+            runCatching { pfd?.close() }
         }
     }
 

@@ -8,6 +8,7 @@ import java.io.InputStream
 import java.net.URLDecoder
 import java.nio.charset.Charset
 import java.util.Base64
+import java.util.zip.ZipFile
 import java.util.zip.ZipInputStream
 
 internal data class EmbeddedEbookMetadata(
@@ -47,40 +48,81 @@ internal object EmbeddedEbookMetadataExtractor {
         type: FileType,
         displayName: String,
         openStream: () -> InputStream?,
-        extractCover: Boolean = true
+        extractCover: Boolean = true,
+        zipFile: ZipFile? = null
     ): EmbeddedEbookMetadata {
         return when (type) {
-            FileType.EPUB -> extractEpub(openStream, extractCover)
+            FileType.EPUB -> extractEpub(openStream, extractCover, zipFile)
             FileType.MOBI -> extractMobi(openStream, extractCover)
             FileType.FB2 -> extractFb2(displayName, openStream, extractCover)
             else -> EmbeddedEbookMetadata()
         }
     }
 
-    private fun extractEpub(openStream: () -> InputStream?, extractCover: Boolean): EmbeddedEbookMetadata {
-        val containerXml = openStream()?.use { input ->
-            readFirstZipTextEntry(input, MAX_XML_ENTRY_BYTES) { name ->
-                name.equals("META-INF/container.xml", ignoreCase = true)
-            }?.text
+    /** Zugriff auf Einträge eines EPUBs: entweder wahlfrei per ZIP-Verzeichnis (schnell) oder per Stream (Fallback). */
+    private interface EpubEntryReader {
+        fun readText(exactName: String?, matches: (String) -> Boolean): ZipTextEntry?
+        fun readBytes(path: String): ByteArray?
+    }
+
+    private class StreamEpubReader(private val openStream: () -> InputStream?) : EpubEntryReader {
+        override fun readText(exactName: String?, matches: (String) -> Boolean): ZipTextEntry? =
+            openStream()?.use { input -> readFirstZipTextEntry(input, MAX_XML_ENTRY_BYTES, matches) }
+
+        override fun readBytes(path: String): ByteArray? = readZipEntryBytes(openStream, path, MAX_COVER_BYTES)
+    }
+
+    private class RandomAccessEpubReader(private val zip: ZipFile) : EpubEntryReader {
+        private fun find(exactName: String?, matches: (String) -> Boolean): java.util.zip.ZipEntry? {
+            if (exactName != null) {
+                zip.getEntry(exactName)?.takeIf { !it.isDirectory }?.let { return it }
+            }
+            val entries = zip.entries()
+            while (entries.hasMoreElements()) {
+                val entry = entries.nextElement()
+                if (!entry.isDirectory && matches(normalizeZipPath(entry.name))) return entry
+            }
+            return null
         }
+
+        override fun readText(exactName: String?, matches: (String) -> Boolean): ZipTextEntry? {
+            val entry = find(exactName, matches) ?: return null
+            val bytes = zip.getInputStream(entry).use { it.readBytesLimited(MAX_XML_ENTRY_BYTES) } ?: return null
+            return ZipTextEntry(path = normalizeZipPath(entry.name), text = bytes.toString(Charsets.UTF_8))
+        }
+
+        override fun readBytes(path: String): ByteArray? {
+            val entry = find(path) { it.equals(path, ignoreCase = true) } ?: return null
+            return zip.getInputStream(entry).use { it.readBytesLimited(MAX_COVER_BYTES) }
+        }
+    }
+
+    private fun extractEpub(
+        openStream: () -> InputStream?,
+        extractCover: Boolean,
+        zipFile: ZipFile? = null
+    ): EmbeddedEbookMetadata {
+        if (zipFile != null) {
+            // Schneller Pfad: Das Inhaltsverzeichnis des ZIPs liegt am Dateiende, so muss das Buch nicht
+            // mehrfach von vorn durchgestreamt werden. Bei jedem Problem greift der Stream-Pfad.
+            val fast = runCatching { extractEpubWith(RandomAccessEpubReader(zipFile), extractCover) }.getOrNull()
+            if (fast != null) return fast
+        }
+        return extractEpubWith(StreamEpubReader(openStream), extractCover)
+    }
+
+    private fun extractEpubWith(reader: EpubEntryReader, extractCover: Boolean): EmbeddedEbookMetadata {
+        val containerXml = reader.readText("META-INF/container.xml") { name ->
+            name.equals("META-INF/container.xml", ignoreCase = true)
+        }?.text
         val declaredOpfPath = containerXml
             ?.let(::parseEpubRootfilePath)
             ?.let(::normalizeZipPath)
             ?.takeIf { it.isNotBlank() }
 
         val opfEntry = declaredOpfPath
-            ?.let { path ->
-                openStream()?.use { input ->
-                    readFirstZipTextEntry(input, MAX_XML_ENTRY_BYTES) { name ->
-                        name.equals(path, ignoreCase = true)
-                    }
-                }
-            }
-            ?: openStream()?.use { input ->
-                readFirstZipTextEntry(input, MAX_XML_ENTRY_BYTES) { name ->
-                    name.endsWith(".opf", ignoreCase = true)
-                }
-            }
+            ?.let { path -> reader.readText(path) { name -> name.equals(path, ignoreCase = true) } }
+            ?: reader.readText(null) { name -> name.endsWith(".opf", ignoreCase = true) }
             ?: return EmbeddedEbookMetadata()
         val opfPath = opfEntry.path
         val opf = opfEntry.text
@@ -89,14 +131,16 @@ internal object EmbeddedEbookMetadataExtractor {
             .let { if (it.isBlank()) "" else "$it/" }
         val manifest = parseEpubManifest(opf)
         val cover = if (extractCover) {
-            val coverItem = findExplicitEpubCover(opf, manifest)
-            coverItem
-                ?.takeIf { it.rasterExtension != null }
-                ?.let { item ->
+            // Erst das ausdrücklich markierte Cover, dann Bilder, die nach Cover aussehen.
+            val candidates = listOfNotNull(findExplicitEpubCover(opf, manifest)) + findHeuristicEpubCovers(manifest)
+            candidates
+                .filter { it.rasterExtension != null }
+                .distinctBy { it.href }
+                .firstNotNullOfOrNull { item ->
                     val rawPath = resolveEpubZipPath(basePath, item.href)
                     val decodedPath = resolveEpubZipPath(basePath, item.href.percentDecodedOrSelf())
                     listOf(decodedPath, rawPath).distinct().firstNotNullOfOrNull { path ->
-                        readZipEntryBytes(openStream, path, MAX_COVER_BYTES)?.let { bytes ->
+                        reader.readBytes(path)?.let { bytes ->
                             EmbeddedEbookCover(bytes = bytes, extension = item.rasterExtension ?: "png")
                         }
                     }
@@ -114,6 +158,17 @@ internal object EmbeddedEbookMetadataExtractor {
             seriesIndex = series?.index,
             cover = cover
         )
+    }
+
+    /** Fallback für EPUBs ohne Cover-Markierung: Bilder, deren Id oder Pfad "cover"/"titel" enthält. */
+    private fun findHeuristicEpubCovers(manifest: List<EpubManifestItem>): List<EpubManifestItem> {
+        val images = manifest.filter { it.rasterExtension != null }
+        val named = images.filter { item ->
+            item.id.contains("cover", ignoreCase = true) ||
+                item.href.contains("cover", ignoreCase = true) ||
+                item.href.contains("titel", ignoreCase = true)
+        }
+        return named.take(3)
     }
 
     private fun readFirstZipTextEntry(

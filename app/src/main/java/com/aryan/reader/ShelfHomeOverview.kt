@@ -1,10 +1,8 @@
 package com.aryan.reader
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -26,7 +24,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -48,7 +45,7 @@ import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 
 /*
- * Startseite der Regale: oben "Weiterlesen", darunter je Regaltyp eine seitlich scrollbare Zeile.
+ * Startseite der Regale: je Regaltyp eine seitlich scrollbare Zeile.
  *
  *   Autoren   runde Kachel (Foto oder 4-Cover-Vorschau)
  *   Reihen    überlappender Coverstapel, der sich beim Erscheinen auffächert
@@ -74,15 +71,9 @@ internal fun ShelfHomeOverview(
     val seriesRoot = smartListRoots.firstOrNull { it.id == SMART_SERIES_ID }
     val authors = remember(authorsRoot, byId) { authorsRoot?.childShelfIds?.mapNotNull { byId[it] }.orEmpty() }
     val series = remember(seriesRoot, byId) { seriesRoot?.childShelfIds?.mapNotNull { byId[it] }.orEmpty() }
-    val continueBook = remember(shelves) {
-        shelves.asSequence()
-            .flatMap { it.books.asSequence() }
-            .filter { !it.isDeleted && it.volumeState() == VolumeState.READING }
-            .maxByOrNull { it.timestamp }
-    }
     val played = remember { mutableSetOf<Any>() }
 
-    if (continueBook == null && authors.isEmpty() && series.isEmpty() && ownShelves.isEmpty() && deviceFolders.isEmpty()) {
+    if (authors.isEmpty() && series.isEmpty() && ownShelves.isEmpty() && deviceFolders.isEmpty()) {
         Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             Text(
                 text = stringResource(R.string.unified_library_no_shelves),
@@ -100,17 +91,6 @@ internal fun ShelfHomeOverview(
             .padding(bottom = 32.dp),
     ) {
         var section = 0
-        if (continueBook != null) {
-            SectionHeader(stringResource(R.string.unified_library_continue_reading), null, Modifier.entrance(section, played, "h_continue"))
-            ContinueCard(
-                book = continueBook,
-                onClick = { onBookClick(continueBook) },
-                modifier = Modifier
-                    .padding(horizontal = 16.dp)
-                    .entrance(section, played, "continue"),
-            )
-            section++
-        }
         if (authors.isNotEmpty()) {
             SectionHeader(
                 title = stringResource(R.string.sv_authors),
@@ -184,68 +164,6 @@ private fun ShelfRow(
     ) {
         itemsIndexed(items, key = { _, shelf -> shelf.id }) { position, shelf ->
             tile(shelf, Modifier.entrance(position, played, "$keyPrefix:${shelf.id}"))
-        }
-    }
-}
-
-@Composable
-private fun ContinueCard(book: RecentFileItem, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    val scheme = MaterialTheme.colorScheme
-    val progress = remember { Animatable(0f) }
-    LaunchedEffect(book.bookId, book.percentRead()) {
-        progress.animateTo(book.percentRead() / 100f, tween(900, easing = FastOutSlowInEasing))
-    }
-    val shape = RoundedCornerShape(16.dp)
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .pressableTile(onClick = onClick, shape = shape, pressedScale = 0.98f)
-            .background(scheme.surfaceContainerHigh, shape)
-            .padding(12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        ThemedBookCover(
-            item = book,
-            contentDescription = null,
-            modifier = Modifier
-                .width(64.dp)
-                .aspectRatio(2f / 3f)
-                .shadow(4.dp, RoundedCornerShape(6.dp))
-                .clip(RoundedCornerShape(6.dp)),
-        )
-        Column(Modifier.padding(start = 14.dp).weight(1f)) {
-            Text(
-                text = book.shownTitle(),
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-            val subtitle = book.seriesName?.takeIf { it.isNotBlank() } ?: book.author?.takeIf { it.isNotBlank() }
-            if (subtitle != null) {
-                Text(
-                    text = subtitle,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = scheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            LinearProgressIndicator(
-                progress = { progress.value },
-                modifier = Modifier
-                    .padding(top = 10.dp)
-                    .fillMaxWidth()
-                    .height(5.dp)
-                    .clip(CircleShape),
-                trackColor = scheme.surfaceContainerHighest,
-            )
-            Text(
-                text = "${book.percentRead().toInt()} %",
-                style = MaterialTheme.typography.labelSmall,
-                color = scheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = 4.dp),
-            )
         }
     }
 }
