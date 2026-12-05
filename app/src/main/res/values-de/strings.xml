@@ -2255,4 +2255,13 @@
         <item quantity="other">%d Reihen</item>
     </plurals>
     <string name="sv_opt_status">Reihen-Status (aus Stichwörtern)</string>
+    <string name="reader_end_volume_finished">Band beendet</string>
+    <string name="reader_end_book_finished">Buch beendet</string>
+    <string name="reader_end_next_up">Als Nächstes</string>
+    <string name="reader_end_continue_volume">Weiter mit Band %1$s</string>
+    <string name="reader_end_continue">Weiterlesen</string>
+    <string name="reader_end_volume_number">Band %1$s</string>
+    <string name="reader_end_last_in_library">Das war der letzte Band in deiner Bibliothek.</string>
+    <string name="reader_end_stay">Hier bleiben</string>
+    <string name="reader_end_leave">Zur Bibliothek</string>
 </resources>

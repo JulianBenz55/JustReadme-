@@ -3035,4 +3035,13 @@
         <item quantity="other">%d series</item>
     </plurals>
     <string name="sv_opt_status">Series status (from tags)</string>
+    <string name="reader_end_volume_finished">Volume finished</string>
+    <string name="reader_end_book_finished">Finished</string>
+    <string name="reader_end_next_up">Up next</string>
+    <string name="reader_end_continue_volume">Continue with volume %1$s</string>
+    <string name="reader_end_continue">Continue reading</string>
+    <string name="reader_end_volume_number">Volume %1$s</string>
+    <string name="reader_end_last_in_library">That was the last volume in your library.</string>
+    <string name="reader_end_stay">Stay here</string>
+    <string name="reader_end_leave">Back to library</string>
 </resources>

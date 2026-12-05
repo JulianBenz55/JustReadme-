@@ -266,10 +266,10 @@ fun AppNavigation(
         (currentDestination == SharedMobileAppDestination.PDF_VIEWER && uiState.pdfSplitWorkspace.isOpen)
 
     LaunchedEffect(currentRoute, uiState.selectedFileType, uiState.isLoading, uiState.selectedEpubBook, uiState.selectedPdfUri) {
-        if (!uiState.isLoading && shouldSyncSelectedFileRoute(currentRoute)) {
+        if (shouldSyncSelectedFileRoute(currentRoute)) {
             when (uiState.selectedFileType?.readerSurfaceOnAndroid()) {
                 ReaderFeatureSurface.PDF_VIEWER -> {
-                    if (uiState.selectedPdfUri != null) {
+                    if (!uiState.isLoading && uiState.selectedPdfUri != null) {
                         if (currentDestination != SharedMobileAppDestination.PDF_VIEWER) {
                             navController.syncRouteTo(SharedMobileAppDestination.PDF_VIEWER)
                         }
@@ -277,14 +277,16 @@ fun AppNavigation(
                 }
                 ReaderFeatureSurface.EPUB_READER,
                 ReaderFeatureSurface.TEXT_READER -> {
-                    if (uiState.selectedEpubBook != null) {
+                    // Open the reader right after the tap: the route shows a loading screen while the
+                    // book is parsed, instead of leaving the library on screen until parsing is done.
+                    if (uiState.selectedEpubBook != null || uiState.isLoading) {
                         if (currentDestination != SharedMobileAppDestination.EPUB_READER) {
                             navController.syncRouteTo(SharedMobileAppDestination.EPUB_READER)
                         }
                     }
                 }
                 null -> {
-                    if (currentDestination?.isReader == true) {
+                    if (!uiState.isLoading && currentDestination?.isReader == true) {
                         navController.syncRouteTo(SharedMobileAppDestination.MAIN)
                     }
                 }
@@ -307,7 +309,15 @@ fun AppNavigation(
             }
         }
 
-        NavHost(navController = navController, startDestination = SharedMobileAppDestination.MAIN.route) {
+        // The default NavHost cross-fade takes 700 ms, which made opening a book feel slow.
+        NavHost(
+            navController = navController,
+            startDestination = SharedMobileAppDestination.MAIN.route,
+            enterTransition = { fadeIn(animationSpec = tween(140)) },
+            exitTransition = { fadeOut(animationSpec = tween(90)) },
+            popEnterTransition = { fadeIn(animationSpec = tween(140)) },
+            popExitTransition = { fadeOut(animationSpec = tween(90)) },
+        ) {
         composable(SharedMobileAppDestination.MAIN.route) {
             Timber.d("Navigating to Main Screen (${SharedMobileAppDestination.MAIN.route}).")
             if (uiState.isTemporaryExternalOpen) {
@@ -349,7 +359,7 @@ fun AppNavigation(
                         "customName=${navItem?.customName} usePdfFileName=${uiState.usePdfFileNameAsDisplayName}"
                 )
                 Timber.i("Displaying PDF Viewer for URI: $pdfUri, initialPage: $initialPage")
-                Box(modifier = Modifier.fillMaxSize()) {
+                Box(modifier = Modifier.fillMaxSize().readerEndNestedScroll()) {
                     if (uiState.pdfSplitWorkspace.isOpen) {
                         PdfSplitReaderScreen(
                             workspace = uiState.pdfSplitWorkspace,
@@ -431,6 +441,7 @@ fun AppNavigation(
                     }
 
                     CustomTopBanner(bannerMessage = uiState.bannerMessage)
+                    if (!uiState.pdfSplitWorkspace.isOpen) ReaderEndHost(viewModel = viewModel, uiState = uiState)
                 }
                 if (showPdfSplitPicker && !uiState.pdfSplitWorkspace.isOpen) {
                     PdfSplitPdfPicker(
@@ -488,7 +499,7 @@ fun AppNavigation(
                     uiState.recentFiles.find { it.uriString == uiState.selectedEpubUri.toString() }?.bookId
                     val customFonts by viewModel.customFonts.collectAsStateWithLifecycle()
 
-                    Box(modifier = Modifier.fillMaxSize()) {
+                    Box(modifier = Modifier.fillMaxSize().readerEndNestedScroll()) {
                         EpubReaderScreen(
                             epubBook = epubBook,
                             renderMode = renderMode,
@@ -534,11 +545,15 @@ fun AppNavigation(
                         }
 
                         CustomTopBanner(bannerMessage = uiState.bannerMessage)
+                        ReaderEndHost(viewModel = viewModel, uiState = uiState)
                     }
                 }
                 isLoading -> {
                     Timber.d("EPUB Reader: Showing loading indicator.")
-                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Box(
+                        modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
+                        contentAlignment = Alignment.Center,
+                    ) {
                         CircularProgressIndicator()
                     }
                 }

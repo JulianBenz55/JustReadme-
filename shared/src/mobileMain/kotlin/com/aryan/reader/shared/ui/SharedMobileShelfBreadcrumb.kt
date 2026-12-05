@@ -1,6 +1,21 @@
 package com.aryan.reader.shared.ui
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.animateContentSize
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.key
+import androidx.compose.runtime.remember
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -45,79 +60,84 @@ fun SharedMobileShelfBreadcrumb(
     if (entries.isEmpty()) return
     val scrollState = rememberScrollState()
     LaunchedEffect(entries.map { it.id }) {
-        scrollState.animateScrollTo(scrollState.maxValue)
+        scrollState.animateScrollTo(scrollState.maxValue, tween(320))
     }
+    val scheme = MaterialTheme.colorScheme
+    // Rounded pill that floats on the background; crumbs are soft chips that fade and grow in.
     Surface(
-        tonalElevation = 1.dp,
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        shape = RoundedCornerShape(28.dp),
+        color = scheme.surfaceContainerHigh.copy(alpha = 0.85f),
         modifier = modifier.fillMaxWidth().testTag("ShelfBreadcrumb"),
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .horizontalScroll(scrollState)
-                .padding(horizontal = 8.dp, vertical = 6.dp),
+                .animateContentSize(tween(260))
+                .padding(horizontal = 6.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(2.dp),
         ) {
             entries.forEachIndexed { index, entry ->
-                val isLast = index == entries.lastIndex
-                if (index > 0) {
-                    Icon(
-                        Icons.AutoMirrored.Filled.NavigateNext,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(18.dp),
-                    )
-                }
-                if (entry.id == null) {
-                    if (isLast) {
-                        FilledTonalIconButton(
-                            onClick = {},
-                            enabled = false,
-                            modifier = Modifier.testTag("ShelfBreadcrumbHome"),
-                        ) {
-                            Icon(Icons.Default.Home, contentDescription = homeContentDescription)
-                        }
-                    } else {
-                        IconButton(
-                            onClick = { onNavigate(entry) },
-                            modifier = Modifier.testTag("ShelfBreadcrumbHome"),
-                        ) {
-                            Icon(
-                                Icons.Default.Home,
-                                contentDescription = homeContentDescription,
-                                tint = MaterialTheme.colorScheme.primary,
-                            )
-                        }
-                    }
-                } else if (isLast) {
-                    Text(
-                        text = entry.name,
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier
-                            .widthIn(max = 180.dp)
-                            .padding(horizontal = 8.dp)
-                            .testTag("ShelfBreadcrumbItem_${entry.id}"),
-                    )
-                } else {
-                    TextButton(
-                        onClick = { onNavigate(entry) },
-                        modifier = Modifier.testTag("ShelfBreadcrumbItem_${entry.id}"),
+                key(entry.id ?: "home") {
+                    val isLast = index == entries.lastIndex
+                    val appear = remember { MutableTransitionState(false).apply { targetState = true } }
+                    AnimatedVisibility(
+                        visibleState = appear,
+                        enter = fadeIn(tween(240)) + expandHorizontally(tween(260)),
                     ) {
-                        Text(
-                            text = entry.name,
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.Medium,
-                            color = MaterialTheme.colorScheme.primary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.widthIn(max = 160.dp),
-                        )
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            if (index > 0) {
+                                Icon(
+                                    Icons.AutoMirrored.Filled.NavigateNext,
+                                    contentDescription = null,
+                                    tint = scheme.onSurfaceVariant,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            }
+                            val container by animateColorAsState(
+                                if (isLast) scheme.primaryContainer else scheme.surfaceContainerHigh.copy(alpha = 0f),
+                                tween(260),
+                                label = "crumbContainer",
+                            )
+                            val content by animateColorAsState(
+                                if (isLast) scheme.onPrimaryContainer else scheme.primary,
+                                tween(260),
+                                label = "crumbContent",
+                            )
+                            val shape = if (entry.id == null) CircleShape else RoundedCornerShape(20.dp)
+                            Box(
+                                modifier = Modifier
+                                    .clip(shape)
+                                    .background(container, shape)
+                                    .then(if (isLast) Modifier else Modifier.clickable { onNavigate(entry) })
+                                    .padding(
+                                        horizontal = if (entry.id == null) 8.dp else 14.dp,
+                                        vertical = 8.dp,
+                                    )
+                                    .testTag(if (entry.id == null) "ShelfBreadcrumbHome" else "ShelfBreadcrumbItem_${entry.id}"),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                if (entry.id == null) {
+                                    Icon(
+                                        Icons.Default.Home,
+                                        contentDescription = homeContentDescription,
+                                        tint = content,
+                                        modifier = Modifier.size(20.dp),
+                                    )
+                                } else {
+                                    Text(
+                                        text = entry.name,
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = if (isLast) FontWeight.SemiBold else FontWeight.Medium,
+                                        color = content,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.widthIn(max = if (isLast) 200.dp else 150.dp),
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
             }

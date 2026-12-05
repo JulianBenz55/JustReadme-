@@ -43,7 +43,7 @@ enum class AppBackgroundStyle(val id: String) {
     COLOR_TO_BLACK("color_to_black");
 
     companion object {
-        fun fromId(id: String?): AppBackgroundStyle = entries.firstOrNull { it.id == id } ?: GRADIENT
+        fun fromId(id: String?): AppBackgroundStyle = entries.firstOrNull { it.id == id } ?: BLACK
     }
 }
 
@@ -52,7 +52,7 @@ object AppBackgroundStore {
     private const val PREFS = "app_background_prefs"
     private const val KEY_STYLE = "style"
 
-    var style by mutableStateOf(AppBackgroundStyle.GRADIENT)
+    var style by mutableStateOf(AppBackgroundStyle.BLACK)
         private set
 
     fun load(context: Context) {

@@ -15,6 +15,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.dp
 import com.aryan.reader.data.RecentFileItem
 
@@ -33,16 +34,38 @@ internal fun ShelfCollectionScreen(
     onShelfSelected: (Shelf) -> Unit,
     bookCard: @Composable (RecentFileItem) -> Unit,
     modifier: Modifier = Modifier,
+    widthClass: com.aryan.reader.shared.ui.SharedAndroidHomeWidthClass = com.aryan.reader.shared.ui.SharedAndroidHomeWidthClass.COMPACT,
 ) {
     val played = remember { mutableSetOf<Any>() }
+    // Same number of items per row as the library start page ("books per row").
+    val userColumns = com.aryan.reader.shared.ui.LocalLibraryColumns.current
+        .coerceIn(com.aryan.reader.shared.ui.LibraryColumnsMin, com.aryan.reader.shared.ui.LibraryColumnsMax)
+    val columns = when (widthClass) {
+        com.aryan.reader.shared.ui.SharedAndroidHomeWidthClass.COMPACT -> userColumns
+        com.aryan.reader.shared.ui.SharedAndroidHomeWidthClass.MEDIUM -> userColumns + 2
+        com.aryan.reader.shared.ui.SharedAndroidHomeWidthClass.EXPANDED -> userColumns + 3
+    }
+    androidx.compose.foundation.layout.BoxWithConstraints(modifier) {
+    val spacing = 16.dp
+    val sidePadding = 20.dp
+    val cellWidth = (maxWidth - sidePadding * 2 - spacing * (columns - 1)) / columns
     LazyVerticalGrid(
-        columns = GridCells.Adaptive(116.dp),
-        modifier = modifier,
-        contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 96.dp),
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        columns = GridCells.Fixed(columns),
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(start = sidePadding, end = sidePadding, bottom = 96.dp),
+        horizontalArrangement = Arrangement.spacedBy(spacing),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        item(key = "shelf_header", span = { GridItemSpan(maxLineSpan) }) { header() }
+        item(key = "shelf_header", span = { GridItemSpan(maxLineSpan) }) {
+            // The header draws its own side padding, so it is widened over the grid's content padding.
+            Box(
+                Modifier.layout { measurable, constraints ->
+                    val extra = sidePadding.roundToPx() * 2
+                    val placeable = measurable.measure(constraints.copy(maxWidth = constraints.maxWidth + extra))
+                    layout(constraints.maxWidth, placeable.height) { placeable.place(-extra / 2, 0) }
+                },
+            ) { header() }
+        }
         if (children.isNotEmpty() && books.isNotEmpty()) {
             item(key = "label_folders", span = { GridItemSpan(maxLineSpan) }) { SectionLabel(foldersLabel) }
         }
@@ -57,10 +80,10 @@ internal fun ShelfCollectionScreen(
             ) {
                 val open = { onShelfSelected(shelf) }
                 when {
-                    isAuthorShelfId(shelf.id) -> AuthorTile(shelf, open)
-                    isVirtualSeriesShelfId(shelf.id) -> SeriesTile(shelf, open)
-                    shelf.type == ShelfType.FOLDER -> FolderTile(shelf, open)
-                    else -> CollageTile(shelf, open)
+                    isAuthorShelfId(shelf.id) -> AuthorTile(shelf, open, cellWidth = cellWidth)
+                    isVirtualSeriesShelfId(shelf.id) -> SeriesTile(shelf, open, cellWidth = cellWidth)
+                    shelf.type == ShelfType.FOLDER -> FolderTile(shelf, open, cellWidth = cellWidth)
+                    else -> CollageTile(shelf, open, cellWidth = cellWidth)
                 }
             }
         }
@@ -68,8 +91,9 @@ internal fun ShelfCollectionScreen(
             if (children.isNotEmpty()) {
                 item(key = "label_files", span = { GridItemSpan(maxLineSpan) }) { SectionLabel(filesLabel) }
             }
-            items(books, key = { it.bookId }) { book -> Box(Modifier.padding(4.dp)) { bookCard(book) } }
+            items(books, key = { it.bookId }) { book -> bookCard(book) }
         }
+    }
     }
 }
 

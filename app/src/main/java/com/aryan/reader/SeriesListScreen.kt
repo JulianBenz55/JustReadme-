@@ -11,6 +11,7 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
@@ -163,18 +164,35 @@ internal fun SeriesListScreen(
                 )
             }
             item(key = "footer_books") {
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(horizontal = 16.dp), modifier = Modifier.animateItem()) {
-                    items(footerBooks, key = { it.bookId }) { book ->
-                        val shape = RoundedCornerShape(12.dp)
-                        Box(
-                            Modifier
-                                .width(104.dp)
-                                .aspectRatio(2f / 3f)
-                                .shadow(4.dp, shape)
-                                .clip(shape)
-                                .pressableTile(onClick = { onBookClick(book) }, shape = shape, pressedScale = 0.95f),
-                        ) {
-                            ThemedBookCover(item = book, contentDescription = null, modifier = Modifier.fillMaxSize())
+                // Same number of books per row as the library start page.
+                val widthDp = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp
+                val base = com.aryan.reader.shared.ui.LocalLibraryColumns.current
+                    .coerceIn(com.aryan.reader.shared.ui.LibraryColumnsMin, com.aryan.reader.shared.ui.LibraryColumnsMax)
+                val perRow = when {
+                    widthDp < 600 -> base
+                    widthDp < 840 -> base + 2
+                    else -> base + 3
+                }
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                    modifier = Modifier.padding(horizontal = 20.dp).animateItem(),
+                ) {
+                    footerBooks.chunked(perRow).forEach { row ->
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                            row.forEach { book ->
+                                val shape = RoundedCornerShape(12.dp)
+                                Box(
+                                    Modifier
+                                        .weight(1f)
+                                        .aspectRatio(2f / 3f)
+                                        .shadow(4.dp, shape)
+                                        .clip(shape)
+                                        .pressableTile(onClick = { onBookClick(book) }, shape = shape, pressedScale = 0.95f),
+                                ) {
+                                    ThemedBookCover(item = book, contentDescription = null, modifier = Modifier.fillMaxSize())
+                                }
+                            }
+                            repeat(perRow - row.size) { Spacer(Modifier.weight(1f)) }
                         }
                     }
                 }

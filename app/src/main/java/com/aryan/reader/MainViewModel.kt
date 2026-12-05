@@ -766,8 +766,8 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
             isScreenCaptureProtectionEnabled = prefs.getBoolean(KEY_SCREEN_CAPTURE_PROTECTION, false),
             appAppearance = AppAppearanceState(
                 themeMode = try {
-                    AppThemeMode.valueOf(prefs.getString(KEY_APP_THEME_MODE, AppThemeMode.SYSTEM.name) ?: AppThemeMode.SYSTEM.name)
-                } catch (_: Exception) { AppThemeMode.SYSTEM },
+                    AppThemeMode.valueOf(prefs.getString(KEY_APP_THEME_MODE, AppThemeMode.DARK.name) ?: AppThemeMode.DARK.name)
+                } catch (_: Exception) { AppThemeMode.DARK },
                 contrastOption = try {
                     AppContrastOption.valueOf(prefs.getString(KEY_APP_CONTRAST_OPTION, AppContrastOption.STANDARD.name) ?: AppContrastOption.STANDARD.name)
                 } catch (_: Exception) { AppContrastOption.STANDARD },
@@ -4110,6 +4110,8 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
 
     open fun clearSelectedFile() {
         Timber.i("clearSelectedFile called.")
+        ReaderEnd.reset()
+        preloadedEpub = null
 
         val appOpenCount = prefs.getInt(KEY_APP_OPEN_COUNT, 0)
         if (!hasRequestedReviewInThisSession && appOpenCount >= 3) {
@@ -7904,6 +7906,7 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
         preserveTtsOnOpen: Boolean = false,
         persistToLibrary: Boolean = true
     ) {
+        ReaderEnd.reset()
         val openBookStartTime = System.currentTimeMillis()
         ReaderPerfLog.d("FileOpen start bookId=$bookId type=$type")
         Timber.tag("FileOpenPerf")
@@ -7945,32 +7948,7 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
             applyTabState(tabState.tabState)
         }
 
-        if (uri.scheme != "opds-pse") {
-            try {
-                if (uri.scheme == "file") {
-                    uri.path?.let {
-                        val file = File(it)
-                        val size = file.length()
-                        val name = file.name
-                        Timber.tag("FileOpenPerf").d("[$bookId] File details | name=$name | size=${size} bytes | sizeMB=${size / (1024.0 * 1024)}")
-                    }
-                } else {
-                    val cursor = appContext.contentResolver.query(uri, null, null, null, null)
-                    cursor?.use {
-                        if (it.moveToFirst()) {
-                            val sizeIndex = it.getColumnIndex(OpenableColumns.SIZE)
-                            val nameIndex = it.getColumnIndex(OpenableColumns.DISPLAY_NAME)
-                            val size = if (sizeIndex != -1) it.getLong(sizeIndex) else -1L
-                            val name = if (nameIndex != -1) it.getString(nameIndex) else "unknown"
-                            Timber.tag("FileOpenPerf")
-                                .d("[$bookId] File details | name=$name | size=${size} bytes | sizeMB=${size / (1024.0 * 1024)}")
-                        }
-                    }
-                }
-            } catch (e: Exception) {
-                Timber.tag("FileOpenPerf").e(e, "[$bookId] Failed to get file details")
-            }
-        }
+        // (File size diagnostics used to run here on the main thread; they delayed every open.)
 
         viewModelScope.launch {
             _internalState.update { state ->
@@ -8384,7 +8362,9 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
             }
             Timber.d("Starting EPUB parsing for URI: $uri")
             try {
-                val epubBook = withContext(Dispatchers.IO) {
+                val preloaded = preloadedEpub?.takeIf { it.first == bookId }?.second
+                preloadedEpub = null
+                val epubBook = preloaded ?: withContext(Dispatchers.IO) {
                     appContext.contentResolver.openInputStream(uri).use { inputStream ->
                         if (inputStream == null) {
                             throw Exception("Could not open input stream for URI")
@@ -8401,7 +8381,17 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
                 Timber.tag("FileOpenPerf")
                     .d("[$bookId] loadEpub: createEpubBook completed | chapters=${epubBook.chapters.size} | elapsed=${System.currentTimeMillis() - loadStart}ms")
 
-                if (persistToLibrary) {
+                // The reader was closed (back) while the book was still parsing: do not reopen it.
+                if (!_internalState.value.readerSession.hasActiveReader ||
+                    _internalState.value.readerSession.bookId != bookId
+                ) {
+                    return@launch
+                }
+
+                // A book that is already in the library is shown first and its library entry is
+                // refreshed afterwards; a new book is stored first so position saves find its row.
+                val alreadyInLibrary = persistToLibrary && bookStore.getFileByBookId(bookId) != null
+                suspend fun storeInLibrary() {
                     addFileToRecent(
                         uri,
                         FileType.EPUB,
@@ -8413,12 +8403,14 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
                         bundleResult = bundleResult
                     )
                 }
+                if (persistToLibrary && !alreadyInLibrary) storeInLibrary()
 
                 _internalState.update { state ->
                     markReaderSessionReady(state, bookId).copy(selectedEpubBook = epubBook)
                 }
                 Timber.tag("FileOpenPerf")
                     .d("[$bookId] loadEpub COMPLETE | totalElapsed=${System.currentTimeMillis() - loadStart}ms")
+                if (alreadyInLibrary) storeInLibrary()
             } catch (e: Exception) {
                 Timber.e(e, "Error parsing EPUB for URI: $uri")
                 _internalState.update {
@@ -8805,6 +8797,43 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
                 downloadBook(item, openWhenComplete = true)
             }
         }
+    }
+
+    /** The EPUB parsed ahead of time for the next volume of the series (book id to parsed book). */
+    private var preloadedEpub: Pair<String, EpubBook>? = null
+    private var preloadJob: Job? = null
+
+    /**
+     * Parses the next volume in the background while the last pages of the current one are read,
+     * so "continue with the next volume" opens it without waiting for the parser.
+     */
+    fun preloadNextVolume(item: RecentFileItem) {
+        if (item.type != FileType.EPUB || !item.isAvailable) return
+        if (preloadedEpub?.first == item.bookId) return
+        if (preloadJob?.isActive == true) return
+        val uri = item.getUri() ?: return
+        preloadJob = viewModelScope.launch(Dispatchers.IO) {
+            try {
+                val book = appContext.contentResolver.openInputStream(uri)?.use { inputStream ->
+                    epubParser.createEpubBook(
+                        inputStream = inputStream,
+                        bookId = item.bookId,
+                        originalBookNameHint = item.displayName,
+                        sourceFingerprint = epubSourceFingerprint(uri)
+                    )
+                } ?: return@launch
+                preloadedEpub = item.bookId to book
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Timber.w(e, "Preloading the next volume failed for ${item.bookId}")
+            }
+        }
+    }
+
+    /** Leaves the finished book and opens [item] in the same reader screen. */
+    fun openNextVolume(item: RecentFileItem) {
+        onRecentFileClicked(item)
     }
 
     /** True when Android still holds a persisted read grant for this SAF tree. */

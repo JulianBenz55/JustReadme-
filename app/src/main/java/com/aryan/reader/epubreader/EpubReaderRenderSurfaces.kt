@@ -136,6 +136,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.media3.common.util.UnstableApi
+import com.aryan.reader.ReaderEnd
 import com.aryan.reader.BookWordReplacementsSheet
 import com.aryan.reader.BuildConfig
 import com.aryan.reader.BuiltInThemes
@@ -1910,6 +1911,8 @@ internal fun EpubReaderRenderSurfaces(
                                                         if (motionPolicy.shouldAnimate(prefs.isPageTurnAnimationEnabled)) {
                                                             paginatedPagerState.animateScrollToPage(targetPage, animationSpec = tween(700))
                                                         } else paginatedPagerState.scrollToPage(targetPage)
+                                                    } else if (prefs.rightToLeftPagination) {
+                                                        ReaderEnd.pushPastEnd()
                                                     }
                                                 }
                                             }
@@ -1926,6 +1929,8 @@ internal fun EpubReaderRenderSurfaces(
                                                             if (motionPolicy.shouldAnimate(prefs.isPageTurnAnimationEnabled)) {
                                                                 paginatedPagerState.animateScrollToPage(targetPage, animationSpec = tween(700))
                                                             } else paginatedPagerState.scrollToPage(targetPage)
+                                                        } else if (!prefs.rightToLeftPagination) {
+                                                            ReaderEnd.pushPastEnd()
                                                         }
                                                     }
                                                 }

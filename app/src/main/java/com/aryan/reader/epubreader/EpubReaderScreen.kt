@@ -154,6 +154,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.platform.LocalContext
 import androidx.media3.common.util.UnstableApi
+import com.aryan.reader.ReaderEnd
 import com.aryan.reader.shared.AiDefinitionResult
 import com.aryan.reader.BuildConfig
 import com.aryan.reader.copyPlainTextToClipboard
@@ -1010,6 +1011,14 @@ fun EpubReaderHost(
         }
     }
 
+
+    // Scrolling readers: the end of the book is reached when the progress hits 100 %.
+    LaunchedEffect(currentRenderMode, currentBookProgress) {
+        if (currentRenderMode == RenderMode.VERTICAL_SCROLL) {
+            ReaderEnd.atEnd = currentBookProgress >= 99.5f
+            ReaderEnd.nearEnd = currentBookProgress >= 97f
+        }
+    }
 
     var isFormatLocal by remember { mutableStateOf(loadFormatIsLocal(context, bookId)) }
     val format = remember(isFormatLocal, bookId) { EpubReaderFormatState(context, bookId, isFormatLocal) }
@@ -2822,6 +2831,16 @@ fun EpubReaderHost(
                 "restore_complete currentPage=${paginatedPagerState.currentPage} pageCount=${paginatedPagerState.pageCount}"
             )
         }
+    }
+
+    // Paginated reader: the last page (spread) means the end of the book.
+    LaunchedEffect(paginatedPagerState, currentRenderMode) {
+        if (currentRenderMode != RenderMode.PAGINATED) return@LaunchedEffect
+        snapshotFlow { paginatedPagerState.currentPage to paginatedPagerState.pageCount }
+            .collectLatest { (page, count) ->
+                ReaderEnd.atEnd = count > 0 && page >= count - 1
+                ReaderEnd.nearEnd = count > 0 && page >= count - 2
+            }
     }
 
     LaunchedEffect(paginatedPagerState, paginator, currentRenderMode, isPagerInitialized, navigation.isPaginatedReconfigurationRestoring) {
@@ -4977,6 +4996,10 @@ fun EpubReaderHost(
             }
 
             fun navigateReaderPageBy(delta: Int) {
+                if (delta > 0 && ReaderEnd.atEnd) {
+                    ReaderEnd.pushPastEnd()
+                    return
+                }
                 when {
                     isNativeVerticalMode -> navigateReaderPage(nativeVerticalCurrentPage + delta)
                     currentRenderMode == RenderMode.VERTICAL_SCROLL -> scrollVerticalReaderBy(delta * keyboardPageScrollPx)
@@ -5066,6 +5089,8 @@ fun EpubReaderHost(
                                         if (motionPolicy.shouldAnimate(prefs.isPageTurnAnimationEnabled)) {
                                             paginatedPagerState.animateScrollToPage(targetPage, animationSpec = tween(700))
                                         } else paginatedPagerState.scrollToPage(targetPage)
+                                    } else {
+                                        ReaderEnd.pushPastEnd()
                                     }
                                 }
                             }

@@ -652,14 +652,9 @@ internal fun UnifiedShelvesSection(
         targetState = mode,
         modifier = modifier,
         transitionSpec = {
-            val deeper = targetState.ordinal > initialState.ordinal
-            (
-                androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(260, delayMillis = 60)) +
-                    androidx.compose.animation.scaleIn(
-                        initialScale = if (deeper) 0.94f else 1.04f,
-                        animationSpec = androidx.compose.animation.core.tween(320),
-                    )
-                ) togetherWith androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(160))
+            androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(240, delayMillis = 40)) togetherWith
+                androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(140)) using
+                androidx.compose.animation.SizeTransform(clip = false)
         },
         label = "shelvesMode",
     ) { current ->
@@ -674,11 +669,18 @@ internal fun UnifiedShelvesSection(
             )
 
             ShelvesMode.SERIES -> lastSeries[0]?.let { seriesShelf ->
+              androidx.compose.foundation.layout.Column(Modifier.fillMaxSize()) {
+                // The breadcrumb stays visible, so opening a series no longer makes the bar jump away.
+                breadcrumbBlock()
                 SeriesShelfScreen(
                     shelf = seriesShelf,
                     status = statusOf(seriesShelf),
                     selectedBookIds = selectedBookIds,
-                    onBookClick = onBookClick,
+                    onBookClick = { book ->
+                        // Opened from the series: its order decides which volume comes next.
+                        ReaderEnd.openedFromSeries = seriesShelf.directBooks.map { it.bookId }
+                        onBookClick(book)
+                    },
                     onBookLongClick = onBookLongClick,
                     onManageSeries = onManageSeries?.let { manage ->
                         {
@@ -686,13 +688,20 @@ internal fun UnifiedShelvesSection(
                             if (seriesName.isNotEmpty()) manage(seriesName)
                         }
                     },
+                    modifier = Modifier.weight(1f),
                 )
+              }
             }
 
             ShelvesMode.SERIES_LIST -> SeriesListScreen(
                 series = childShelves,
                 onSeriesSelected = onShelfSelected,
-                onBookClick = onBookClick,
+                onBookClick = { book ->
+                    ReaderEnd.openedFromSeries = childShelves
+                        .firstOrNull { shelf -> shelf.directBooks.any { it.bookId == book.bookId } }
+                        ?.directBooks?.map { it.bookId }
+                    onBookClick(book)
+                },
                 footerBooks = if (selectedShelf?.id == SMART_SERIES_ID) emptyList() else selectedShelf?.directBooks.orEmpty(),
                 header = shelfHeader,
                 statusByShelf = statusByShelf,
@@ -718,6 +727,11 @@ internal fun UnifiedShelvesSection(
                     )
                 },
                 modifier = Modifier.fillMaxSize(),
+                widthClass = when (widthSizeClass) {
+                    WindowWidthSizeClass.Compact -> com.aryan.reader.shared.ui.SharedAndroidHomeWidthClass.COMPACT
+                    WindowWidthSizeClass.Medium -> com.aryan.reader.shared.ui.SharedAndroidHomeWidthClass.MEDIUM
+                    else -> com.aryan.reader.shared.ui.SharedAndroidHomeWidthClass.EXPANDED
+                },
             )
 
             ShelvesMode.OTHER -> legacyShelves(Modifier)

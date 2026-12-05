@@ -1162,6 +1162,28 @@ private fun PdfViewerScreenContent(
             totalPages = totalDisplayPages,
         )
     }
+    // "Volume finished" hint: only the paginated PDF reader knows a clear last page; the free-scrolling
+    // vertical reader has no reliable bottom signal here, so it never reports the end.
+    LaunchedEffect(
+        currentPage,
+        totalDisplayPages,
+        isDocumentReady,
+        initialScrollDone,
+        ownsPaneGlobals,
+        displayMode,
+        pdfSpreadSettings.pageSpreadMode,
+        pdfSpreadSettings.pdfFirstPageStandaloneInSpread,
+    ) {
+        if (!ownsPaneGlobals) return@LaunchedEffect
+        if (!isDocumentReady || !initialScrollDone || totalDisplayPages <= 0 || displayMode != DisplayMode.PAGINATION) {
+            com.aryan.reader.ReaderEnd.atEnd = false
+            com.aryan.reader.ReaderEnd.nearEnd = false
+            return@LaunchedEffect
+        }
+        val lastShown = PdfSpreadLayout.visiblePageIndices(currentPage, totalDisplayPages, pdfSpreadSettings).maxOrNull() ?: currentPage
+        com.aryan.reader.ReaderEnd.atEnd = lastShown >= totalDisplayPages - 1
+        com.aryan.reader.ReaderEnd.nearEnd = lastShown >= totalDisplayPages - 2
+    }
     val currentVisibleAllAnnotations by rememberUpdatedState(visibleAllAnnotations)
     val currentRichTextController by rememberUpdatedState(richTextController)
 

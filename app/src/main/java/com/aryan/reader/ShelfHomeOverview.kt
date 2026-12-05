@@ -195,15 +195,16 @@ private fun TileLabels(title: String, subtitle: String, center: Boolean, modifie
 // ------------------------------------------------------------------------------------------------ tiles
 
 @Composable
-internal fun AuthorTile(shelf: Shelf, onClick: () -> Unit, modifier: Modifier = Modifier) {
+internal fun AuthorTile(shelf: Shelf, onClick: () -> Unit, modifier: Modifier = Modifier, cellWidth: androidx.compose.ui.unit.Dp? = null) {
+    val w = cellWidth ?: 96.dp
     Column(
         modifier = modifier
-            .width(96.dp)
+            .width(w)
             .pressableTile(onClick = onClick, shape = RoundedCornerShape(16.dp))
             .padding(6.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Box(Modifier.size(84.dp).clip(CircleShape)) { AuthorShelfPreview(shelf) }
+        Box(Modifier.size(w - 12.dp).clip(CircleShape)) { AuthorShelfPreview(shelf) }
         TileLabels(
             title = shelf.name,
             subtitle = pluralStringResource(R.plurals.book_count, shelf.bookCount, shelf.bookCount),
@@ -214,7 +215,8 @@ internal fun AuthorTile(shelf: Shelf, onClick: () -> Unit, modifier: Modifier = 
 
 /** Überlappender Coverstapel; die Cover fächern sich beim Erscheinen mit einer Feder auf. */
 @Composable
-internal fun SeriesTile(shelf: Shelf, onClick: () -> Unit, modifier: Modifier = Modifier) {
+internal fun SeriesTile(shelf: Shelf, onClick: () -> Unit, modifier: Modifier = Modifier, cellWidth: androidx.compose.ui.unit.Dp? = null) {
+    val f = (cellWidth ?: 108.dp) / 108.dp
     val covers = remember(shelf.id, shelf.books) { shelf.books.take(3) }
     val spread = remember(shelf.id) { Animatable(0f) }
     LaunchedEffect(shelf.id) {
@@ -224,11 +226,11 @@ internal fun SeriesTile(shelf: Shelf, onClick: () -> Unit, modifier: Modifier = 
     val finished = shelf.books.count { it.volumeState() == VolumeState.FINISHED }
     Column(
         modifier = modifier
-            .width(108.dp)
+            .width(108.dp * f)
             .pressableTile(onClick = onClick, shape = RoundedCornerShape(16.dp))
             .padding(6.dp),
     ) {
-        Box(Modifier.width(96.dp).height(100.dp)) {
+        Box(Modifier.width(96.dp * f).height(100.dp * f)) {
             covers.asReversed().forEachIndexed { k, item ->
                 ThemedBookCover(
                     item = item,
@@ -236,11 +238,11 @@ internal fun SeriesTile(shelf: Shelf, onClick: () -> Unit, modifier: Modifier = 
                     modifier = Modifier
                         .offset {
                             IntOffset(
-                                x = (14.dp.toPx() * k * spread.value).roundToInt(),
-                                y = ((covers.size - 1 - k) * 2.dp.toPx() * spread.value).roundToInt(),
+                                x = (14.dp.toPx() * f * k * spread.value).roundToInt(),
+                                y = ((covers.size - 1 - k) * 2.dp.toPx() * f * spread.value).roundToInt(),
                             )
                         }
-                        .width(58.dp)
+                        .width(58.dp * f)
                         .aspectRatio(2f / 3f)
                         .shadow(3.dp, RoundedCornerShape(5.dp))
                         .clip(RoundedCornerShape(5.dp)),
@@ -256,34 +258,36 @@ internal fun SeriesTile(shelf: Shelf, onClick: () -> Unit, modifier: Modifier = 
 }
 
 @Composable
-internal fun CollageTile(shelf: Shelf, onClick: () -> Unit, modifier: Modifier = Modifier) {
+internal fun CollageTile(shelf: Shelf, onClick: () -> Unit, modifier: Modifier = Modifier, cellWidth: androidx.compose.ui.unit.Dp? = null) {
+    val w = cellWidth ?: 100.dp
     Column(
         modifier = modifier
-            .width(100.dp)
+            .width(w)
             .pressableTile(onClick = onClick, shape = RoundedCornerShape(16.dp))
             .padding(6.dp),
     ) {
-        Box(Modifier.size(88.dp)) { FolderCoverCollage(shelf) }
+        Box(Modifier.size(w - 12.dp)) { FolderCoverCollage(shelf) }
         TileLabels(title = shelf.name, subtitle = unifiedShelfCountLabel(shelf), center = false)
     }
 }
 
 /** Ordnerform mit Reiter; die ersten zwei Cover schauen aus dem Ordner. */
 @Composable
-internal fun FolderTile(shelf: Shelf, onClick: () -> Unit, modifier: Modifier = Modifier) {
+internal fun FolderTile(shelf: Shelf, onClick: () -> Unit, modifier: Modifier = Modifier, cellWidth: androidx.compose.ui.unit.Dp? = null) {
+    val f = (cellWidth ?: 108.dp) / 108.dp
     val scheme = MaterialTheme.colorScheme
     val covers = remember(shelf.id, shelf.books) { shelf.books.take(2) }
     Column(
         modifier = modifier
-            .width(108.dp)
+            .width(108.dp * f)
             .pressableTile(onClick = onClick, shape = RoundedCornerShape(16.dp))
             .padding(6.dp),
     ) {
-        Box(Modifier.width(96.dp).height(80.dp)) {
+        Box(Modifier.width(96.dp * f).height(80.dp * f)) {
             Box(
                 Modifier
-                    .width(40.dp)
-                    .height(14.dp)
+                    .width(40.dp * f)
+                    .height(14.dp * f)
                     .background(scheme.surfaceContainerHighest, RoundedCornerShape(topStart = 7.dp, topEnd = 7.dp)),
             )
             Box(
@@ -297,8 +301,8 @@ internal fun FolderTile(shelf: Shelf, onClick: () -> Unit, modifier: Modifier = 
                     item = item,
                     contentDescription = null,
                     modifier = Modifier
-                        .padding(start = (10 + (covers.size - 1 - k) * 20).dp, top = (18 + (covers.size - 1 - k) * 4).dp)
-                        .width(34.dp)
+                        .padding(start = ((10 + (covers.size - 1 - k) * 20) * f).dp, top = ((18 + (covers.size - 1 - k) * 4) * f).dp)
+                        .width(34.dp * f)
                         .aspectRatio(2f / 3f)
                         .clip(RoundedCornerShape(4.dp)),
                 )
