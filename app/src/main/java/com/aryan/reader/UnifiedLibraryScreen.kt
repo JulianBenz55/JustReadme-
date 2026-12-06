@@ -628,7 +628,7 @@ fun UnifiedLibraryScreen(
                 )
                 // Lune-style soft colour drifting behind the glass cards (only with the default background).
                 .then(
-                    if (AppBackgroundStore.style == AppBackgroundStyle.GRADIENT || !MaterialTheme.colorScheme.isDarkScheme()) {
+                    if (AppBackgroundStore.style == AppBackgroundStyle.GRADIENT) {
                         Modifier.luneAmbientBlobs(
                             primary = MaterialTheme.colorScheme.primary,
                             secondary = MaterialTheme.colorScheme.secondary,

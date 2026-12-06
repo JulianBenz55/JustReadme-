@@ -71,6 +71,18 @@ import kotlin.math.abs
  * The readers only report where they are ([ReaderEnd.atEnd] / [ReaderEnd.nearEnd]) and when the
  * user pushes past the end ([ReaderEnd.pushPastEnd]); everything else lives here.
  */
+/**
+ * Books whose "volume finished" card was shown. Every position write for these books is stored as
+ * 100 %, no matter which code path (reader close, TTS, late callbacks) performs it.
+ */
+object FinishedBooksRegistry {
+    private val ids = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+    fun add(bookId: String) { ids.add(bookId) }
+    fun remove(bookId: String) { ids.remove(bookId) }
+    operator fun contains(bookId: String): Boolean = bookId in ids
+    fun effective(bookId: String, progress: Float): Float = if (bookId in ids) 100f else progress
+}
+
 object ReaderEnd {
     /** The reader shows the last page (or the bottom of the last page in a scrolling reader). */
     var atEnd by mutableStateOf(false)
@@ -180,11 +192,12 @@ internal fun ReaderEndHost(
     uiState: ReaderScreenState,
     modifier: Modifier = Modifier,
 ) {
-    val bookId = uiState.selectedBookId
-
-    val current = remember(bookId, uiState.rawLibraryFiles) {
-        uiState.rawLibraryFiles.firstOrNull { it.bookId == bookId }
+    val openUri = (uiState.selectedEpubUri ?: uiState.selectedPdfUri)?.toString()
+    val current = remember(uiState.selectedBookId, openUri, uiState.rawLibraryFiles) {
+        uiState.rawLibraryFiles.firstOrNull { it.bookId == uiState.selectedBookId }
+            ?: openUri?.let { uri -> uiState.rawLibraryFiles.firstOrNull { it.uriString == uri } }
     }
+    val bookId = uiState.selectedBookId ?: current?.bookId
     val next = remember(current, uiState.rawLibraryFiles) {
         findNextVolume(current, uiState.rawLibraryFiles, ReaderEnd.openedFromSeries)
     }
@@ -203,14 +216,20 @@ internal fun ReaderEndHost(
         current = current,
         next = next,
         onContinue = { target ->
+            // Store 100 % synchronously before the reader is torn down / the next volume opens.
+            bookId?.let(viewModel::markBookFinished)
             ReaderEnd.dismiss()
             viewModel.openNextVolume(target)
         },
         onLeave = {
+            bookId?.let(viewModel::markBookFinished)
             ReaderEnd.dismiss()
             viewModel.clearSelectedFile()
         },
-        onStay = ReaderEnd::dismiss,
+        onStay = {
+            bookId?.let(viewModel::unmarkBookFinished)
+            ReaderEnd.dismiss()
+        },
         modifier = modifier,
     )
 }

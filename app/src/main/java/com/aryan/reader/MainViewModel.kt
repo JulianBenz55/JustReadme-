@@ -4338,7 +4338,7 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
                         val locator = locatorConverter.getLocatorFromCfi(book, nextIdx, cfi, bookId)
                         if (locator != null) {
                             bookStore.getFileByBookId(bookId)?.uriString?.let { uriString ->
-                                bookStore.updateEpubReadingPosition(uriString, locator, cfi, 0f)
+                                bookStore.updateEpubReadingPosition(uriString, locator, cfi, bookStore.getFileByBookId(bookId)?.progressPercentage ?: 0f)
                             }
                         }
                     }
@@ -7907,7 +7907,7 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
         persistToLibrary: Boolean = true
     ) {
         ReaderEnd.reset()
-        finishedBooks.remove(bookId)
+        FinishedBooksRegistry.remove(bookId)
         val openBookStartTime = System.currentTimeMillis()
         ReaderPerfLog.d("FileOpen start bookId=$bookId type=$type")
         Timber.tag("FileOpenPerf")
@@ -8448,8 +8448,8 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
                     uriString = book.uriString ?: uri.toString(),
                     locator = locator,
                     cfiForWebView = cfiForWebView,
-                    // A finished book stays at 100 % when late saves report the last page as 98-99 %.
-                    progress = if (book.bookId in finishedBooks && progress >= 95f) 100f else progress
+                    // A finished book stays at 100 % when late saves (e.g. from the closing reader) report 98-99 % or less.
+                    progress = FinishedBooksRegistry.effective(book.bookId, progress)
                 )
                 val updated = bookStore.getFileByBookId(book.bookId)
                 logCloudSyncTrace {
@@ -8614,7 +8614,7 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
                 bookStore.updatePdfReadingPosition(
                     uriString = book.uriString ?: uri.toString(),
                     page = page,
-                    progress = if (book.bookId in finishedBooks && progress >= 95f) 100f else progress
+                    progress = FinishedBooksRegistry.effective(book.bookId, progress)
                 )
                 val updated = bookStore.getFileByBookId(book.bookId)
                 logCloudSyncTrace {
@@ -8804,36 +8804,50 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     /** Books the user reached the end of ("volume finished" screen); their saves keep 100 %. */
-    private val finishedBooks = java.util.Collections.synchronizedSet(mutableSetOf<String>())
+    private val finishedBooks = FinishedBooksRegistry
 
     /**
      * Stores 100 % for a book whose end the user reached. Runs in the same per-book save queue as the
      * normal position saves, and later saves from the closing reader cannot lower it again.
      */
     fun markBookFinished(bookId: String) {
-        finishedBooks.add(bookId)
-        viewModelScope.launch {
-            val book = bookStore.getFileByBookId(bookId) ?: return@launch
-            val uriString = book.uriString ?: return@launch
-            enqueueReaderStateSave(uriString) {
-                val current = bookStore.getFileByBookId(bookId) ?: return@enqueueReaderStateSave
-                if ((current.progressPercentage ?: 0f) >= 100f) return@enqueueReaderStateSave
-                when (current.type) {
-                    FileType.PDF -> bookStore.updatePdfReadingPosition(uriString, current.lastPage ?: 0, 100f)
-                    else -> bookStore.updateEpubReadingPosition(
-                        uriString = uriString,
-                        locator = Locator(
-                            chapterIndex = current.lastChapterIndex ?: 0,
-                            blockIndex = current.locatorBlockIndex ?: 0,
-                            charOffset = current.locatorCharOffset ?: 0,
-                        ),
-                        cfiForWebView = current.lastPositionCfi,
-                        progress = 100f,
-                    )
-                }
-                scheduleReadingPositionFlush(bookId, reason = "book_finished")
+        FinishedBooksRegistry.add(bookId)
+        // Enqueue synchronously when the book is known: clearSelectedFile() waits only for jobs that are
+        // already queued, so a launch{} here could be too late and the close snapshot would store < 100 %.
+        val knownUri = uiState.value.rawLibraryFiles.firstOrNull { it.bookId == bookId }?.uriString
+        if (knownUri != null) {
+            enqueueReaderStateSave(knownUri) { writeFinishedProgress(bookId) }
+        } else {
+            viewModelScope.launch {
+                val uriString = bookStore.getFileByBookId(bookId)?.uriString ?: return@launch
+                enqueueReaderStateSave(uriString) { writeFinishedProgress(bookId) }
             }
         }
+    }
+
+    /** The user stays on the last page: the book only counts as finished again at the next end screen. */
+    fun unmarkBookFinished(bookId: String) {
+        FinishedBooksRegistry.remove(bookId)
+    }
+
+    private suspend fun writeFinishedProgress(bookId: String) {
+        val current = bookStore.getFileByBookId(bookId) ?: return
+        val uriString = current.uriString ?: return
+        if ((current.progressPercentage ?: 0f) >= 100f) return
+        when (current.type) {
+            FileType.PDF -> bookStore.updatePdfReadingPosition(uriString, current.lastPage ?: 0, 100f)
+            else -> bookStore.updateEpubReadingPosition(
+                uriString = uriString,
+                locator = Locator(
+                    chapterIndex = current.lastChapterIndex ?: 0,
+                    blockIndex = current.locatorBlockIndex ?: 0,
+                    charOffset = current.locatorCharOffset ?: 0,
+                ),
+                cfiForWebView = current.lastPositionCfi,
+                progress = 100f,
+            )
+        }
+        scheduleReadingPositionFlush(bookId, reason = "book_finished")
     }
 
     /** The EPUB parsed ahead of time for the next volume of the series (book id to parsed book). */

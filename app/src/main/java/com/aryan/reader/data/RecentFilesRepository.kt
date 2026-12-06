@@ -844,6 +844,7 @@ class RecentFilesRepository(
     override suspend fun updateEpubReadingPosition(uriString: String, locator: Locator, cfiForWebView: String?, progress: Float) = withContext(Dispatchers.IO) {
         val item = recentFileDao.getFileByUri(uriString)
         if (item != null) {
+            val progress = com.aryan.reader.FinishedBooksRegistry.effective(item.bookId, progress)
             val currentTime = System.currentTimeMillis()
             val operation = com.aryan.reader.cloudFolderOperationId("reader-position", item.bookId, currentTime)
             val correlation = com.aryan.reader.cloudFolderSyncCorrelationId("reader-position", item.bookId, currentTime)
@@ -979,6 +980,7 @@ class RecentFilesRepository(
     override suspend fun updatePdfReadingPosition(uriString: String, page: Int, progress: Float) = withContext(Dispatchers.IO) {
         val item = recentFileDao.getFileByUri(uriString)
         if (item != null) {
+            val progress = com.aryan.reader.FinishedBooksRegistry.effective(item.bookId, progress)
             val currentTime = System.currentTimeMillis()
             val operation = com.aryan.reader.cloudFolderOperationId("reader-position", item.bookId, currentTime)
             val correlation = com.aryan.reader.cloudFolderSyncCorrelationId("reader-position", item.bookId, currentTime)
