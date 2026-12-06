@@ -168,6 +168,7 @@ internal fun UnifiedContinueReadingCard(item: RecentFileItem, onClick: () -> Uni
     } else {
         LayoutDirection.Ltr
     }
+    val coverPalette = rememberCoverPalette(item)
     com.aryan.reader.shared.ui.SharedAndroidUnifiedContinueCard(
         sectionLabel = stringResource(R.string.unified_library_continue_reading),
         title = item.cardTitle(),
@@ -175,7 +176,8 @@ internal fun UnifiedContinueReadingCard(item: RecentFileItem, onClick: () -> Uni
         progressPercent = progress,
         progressLabel = stringResource(R.string.progress_complete, progress.toInt()),
         sourceLabel = if (item.sourceFolderUri != null) "· Local folder" else null,
-        coverTone = generatedBookCoverColor(item),
+        coverTone = coverPalette.primary,
+        coverAccentTone = coverPalette.secondary,
         cardLayoutDirection = appLayoutDirection,
         onClick = onClick,
         modifier = modifier,

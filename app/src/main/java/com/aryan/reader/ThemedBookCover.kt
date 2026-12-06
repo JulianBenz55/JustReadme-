@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -30,6 +31,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import android.graphics.BitmapFactory
+import androidx.palette.graphics.Palette
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.aryan.reader.data.RecentFileItem
@@ -198,6 +203,81 @@ internal fun generatedBookCoverColor(item: RecentFileItem): Color {
         )
         baseOptions[item.coverColorSeed() % baseOptions.size]
     }
+}
+
+
+/** Two representative colours sampled from the actual cover artwork. */
+internal data class CoverPalette(
+    val primary: Color,
+    val secondary: Color,
+)
+
+/**
+ * Extracts a small, sampled bitmap off the main thread. The generated-cover
+ * colours are used only when the book has no readable cover image.
+ */
+@Composable
+internal fun rememberCoverPalette(item: RecentFileItem): CoverPalette {
+    val fallbackPrimary = generatedBookCoverColor(item)
+    val colorScheme = MaterialTheme.colorScheme
+    val fallbackSecondary = remember(fallbackPrimary, colorScheme.tertiaryContainer) {
+        lerp(fallbackPrimary, colorScheme.tertiaryContainer, 0.38f)
+    }
+    val path = item.coverImagePath
+    val palette = produceState(
+        initialValue = CoverPalette(fallbackPrimary, fallbackSecondary),
+        key1 = path,
+        key2 = fallbackPrimary,
+        key3 = fallbackSecondary,
+    ) {
+        value = withContext(Dispatchers.IO) {
+            path?.takeIf { it.isNotBlank() }?.let { extractCoverPalette(File(it)) }
+                ?: CoverPalette(fallbackPrimary, fallbackSecondary)
+        }
+    }
+    return palette.value
+}
+
+private fun extractCoverPalette(file: File): CoverPalette? {
+    if (!file.isFile) return null
+    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    BitmapFactory.decodeFile(file.absolutePath, bounds)
+    if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+
+    val largestSide = maxOf(bounds.outWidth, bounds.outHeight)
+    val sampleSize = (largestSide / 256).coerceAtLeast(1)
+    val options = BitmapFactory.Options().apply {
+        inSampleSize = sampleSize
+        inPreferredConfig = android.graphics.Bitmap.Config.RGB_565
+    }
+    val bitmap = BitmapFactory.decodeFile(file.absolutePath, options) ?: return null
+    return try {
+        val swatches = Palette.from(bitmap).maximumColorCount(16).generate().swatches
+            .filter { it.population > 0 }
+            .sortedByDescending { it.population }
+        if (swatches.isEmpty()) return null
+
+        // Prefer colours with enough saturation and avoid near-white/near-black
+        // swatches, which tend to make the card look washed out or muddy.
+        val usable = swatches.filter {
+            val hsl = it.hsl
+            hsl[1] >= 0.14f && hsl[2] in 0.12f..0.88f
+        }
+        val candidates = usable.ifEmpty { swatches }
+        val first = candidates.first()
+        val second = candidates.firstOrNull { candidate ->
+            hueDistance(first.hsl[0], candidate.hsl[0]) >= 24f
+        } ?: candidates.getOrNull(1) ?: first
+
+        CoverPalette(Color(first.rgb), Color(second.rgb))
+    } finally {
+        bitmap.recycle()
+    }
+}
+
+private fun hueDistance(first: Float, second: Float): Float {
+    val difference = kotlin.math.abs(first - second) % 360f
+    return minOf(difference, 360f - difference)
 }
 
 private fun RecentFileItem.coverColorSeed(): Int {

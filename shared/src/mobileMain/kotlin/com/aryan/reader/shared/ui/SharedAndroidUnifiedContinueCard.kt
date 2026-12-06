@@ -43,6 +43,7 @@ fun SharedAndroidUnifiedContinueCard(
     progressLabel: String,
     sourceLabel: String?,
     coverTone: Color,
+    coverAccentTone: Color = coverTone,
     cardLayoutDirection: LayoutDirection,
     onClick: () -> Unit,
     cover: @Composable (Modifier) -> Unit,
@@ -63,16 +64,21 @@ fun SharedAndroidUnifiedContinueCard(
         shadowElevation = 5.dp,
     ) {
         CompositionLocalProvider(LocalLayoutDirection provides cardLayoutDirection) {
+            // The first two stops come from the actual cover image. A soft
+            // fade into inverseSurface keeps the text area readable while
+            // preserving the book's visual identity.
             val backgroundBrush = if (isRtl) {
                 Brush.horizontalGradient(
                     0f to MaterialTheme.colorScheme.inverseSurface,
-                    0.48f to coverTone.copy(alpha = 0.28f),
-                    1f to coverTone.copy(alpha = 0.74f),
+                    0.30f to coverAccentTone.copy(alpha = 0.24f),
+                    0.66f to coverAccentTone.copy(alpha = 0.66f),
+                    1f to coverTone.copy(alpha = 0.82f),
                 )
             } else {
                 Brush.horizontalGradient(
-                    0f to coverTone.copy(alpha = 0.74f),
-                    0.48f to coverTone.copy(alpha = 0.28f),
+                    0f to coverTone.copy(alpha = 0.82f),
+                    0.34f to coverAccentTone.copy(alpha = 0.66f),
+                    0.70f to coverAccentTone.copy(alpha = 0.24f),
                     1f to MaterialTheme.colorScheme.inverseSurface,
                 )
             }
