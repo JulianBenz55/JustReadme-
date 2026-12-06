@@ -2117,9 +2117,11 @@
     <string name="server_error_not_found">Unter dieser Adresse wurde kein Bücherkatalog gefunden. Prüfe die Adresse oder wähle \"OPDS-Katalog\" und gib die genaue OPDS-Adresse ein.</string>
     <string name="app_background_title">Hintergrund</string>
     <string name="app_background_gradient">Verlauf</string>
-    <string name="app_background_black">Schwarz</string>
+    <string name="app_background_black">Einfarbig</string>
     <string name="app_background_color_to_black">Farbe zu Schwarz</string>
-    <string name="app_background_hint">Die Schwarz-Optionen gelten im dunklen Modus.</string>
+    <string name="app_background_color_to_white">Farbe zu Weiß</string>
+    <string name="app_background_color_to_system">Farbe zum Systemhintergrund</string>
+    <string name="app_background_hint">Hintergründe passen sich automatisch an den Appearance-Modus an.</string>
     <string name="tooltip_orientation_auto">Drehung: automatisch</string>
     <string name="tooltip_orientation_landscape">Drehung: fest horizontal</string>
     <string name="tooltip_orientation_portrait">Drehung: fest vertikal</string>

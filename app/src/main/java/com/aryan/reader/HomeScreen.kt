@@ -733,7 +733,7 @@ fun AppThemeBottomSheet(
         onCustomThemeAdded = onCustomThemeAdded,
         onCustomThemeDeleted = onCustomThemeDeleted,
         onDismiss = onDismiss,
-        extraControls = { AppBackgroundStyleControls() },
+        extraControls = { AppBackgroundStyleControls(appearanceMode = uiState.appThemeMode) },
     )
 }
 

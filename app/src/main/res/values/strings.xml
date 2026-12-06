@@ -2897,9 +2897,11 @@
     <string name="server_error_not_found">No book catalog found at this address. Check the address or choose \"OPDS catalog\" and enter the exact OPDS address.</string>
     <string name="app_background_title">Background</string>
     <string name="app_background_gradient">Gradient</string>
-    <string name="app_background_black">Black</string>
+    <string name="app_background_black">Solid</string>
     <string name="app_background_color_to_black">Color to black</string>
-    <string name="app_background_hint">The black options apply in dark mode.</string>
+    <string name="app_background_color_to_white">Color to white</string>
+    <string name="app_background_color_to_system">Color to system background</string>
+    <string name="app_background_hint">Background styles automatically adapt to the Appearance mode.</string>
     <string name="tooltip_orientation_auto">Rotation: automatic</string>
     <string name="tooltip_orientation_landscape">Rotation: locked to landscape</string>
     <string name="tooltip_orientation_portrait">Rotation: locked to portrait</string>

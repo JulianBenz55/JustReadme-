@@ -623,7 +623,7 @@ fun UnifiedLibraryScreen(
                     appBackgroundBrush(
                         style = AppBackgroundStore.style,
                         scheme = MaterialTheme.colorScheme,
-                        dark = MaterialTheme.colorScheme.isDarkScheme(),
+                        appearanceMode = uiState.appThemeMode,
                     ),
                 )
                 // Lune-style soft colour drifting behind the glass cards (only with the default background).

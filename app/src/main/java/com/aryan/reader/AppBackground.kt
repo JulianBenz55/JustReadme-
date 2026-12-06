@@ -36,14 +36,14 @@ enum class AppBackgroundStyle(val id: String) {
     /** The theme colour as a soft gradient into the normal background (the original look). */
     GRADIENT("gradient"),
 
-    /** Plain black. */
-    BLACK("black"),
+    /** A single appearance-aware base colour. Keep the persisted id for compatibility. */
+    SOLID("black"),
 
-    /** The theme colour at the top, fading into black. */
+    /** The theme colour at the top, fading into the active appearance base colour. */
     COLOR_TO_BLACK("color_to_black");
 
     companion object {
-        fun fromId(id: String?): AppBackgroundStyle = entries.firstOrNull { it.id == id } ?: BLACK
+        fun fromId(id: String?): AppBackgroundStyle = entries.firstOrNull { it.id == id } ?: SOLID
     }
 }
 
@@ -52,7 +52,7 @@ object AppBackgroundStore {
     private const val PREFS = "app_background_prefs"
     private const val KEY_STYLE = "style"
 
-    var style by mutableStateOf(AppBackgroundStyle.BLACK)
+    var style by mutableStateOf(AppBackgroundStyle.SOLID)
         private set
 
     fun load(context: Context) {
@@ -69,31 +69,46 @@ object AppBackgroundStore {
 
 internal fun ColorScheme.isDarkScheme(): Boolean = background.luminance() < 0.5f
 
-/**
- * The background painted behind the library. The black styles only make sense with a dark theme
- * (dark text on black would be unreadable), so in a light theme every style falls back to the gradient.
- */
-internal fun appBackgroundBrush(style: AppBackgroundStyle, scheme: ColorScheme, dark: Boolean): Brush = when {
-    !dark || style == AppBackgroundStyle.GRADIENT -> Brush.verticalGradient(
-        colorStops = arrayOf(
-            0.0f to scheme.primary.copy(alpha = 0.16f),
-            0.42f to scheme.tertiary.copy(alpha = 0.07f),
-            1.0f to scheme.background,
-        ),
-    )
-    style == AppBackgroundStyle.BLACK -> SolidColor(Color.Black)
-    else -> Brush.verticalGradient(
-        colorStops = arrayOf(
-            0.0f to lerp(Color.Black, scheme.primary, 0.5f),
-            0.55f to lerp(Color.Black, scheme.primary, 0.12f),
-            1.0f to Color.Black,
-        ),
-    )
+/** Resolve the neutral end colour from the selected Appearance mode. */
+private fun appBackgroundBaseColor(mode: AppThemeMode, scheme: ColorScheme): Color = when (mode) {
+    AppThemeMode.DARK -> Color.Black
+    AppThemeMode.LIGHT -> Color.White
+    // In System mode, use the actual system-derived Material colour scheme (including dynamic colour).
+    AppThemeMode.SYSTEM -> scheme.background
 }
 
-/** Background picker shown in the app theme sheet: three small previews. */
+/**
+ * The library background and its previews share this renderer so their appearance never diverges.
+ * Gradient and colour-to-base keep the chosen theme accent while adapting their neutral end colour.
+ */
+internal fun appBackgroundBrush(
+    style: AppBackgroundStyle,
+    scheme: ColorScheme,
+    appearanceMode: AppThemeMode,
+): Brush {
+    val base = appBackgroundBaseColor(appearanceMode, scheme)
+    return when (style) {
+        AppBackgroundStyle.GRADIENT -> Brush.verticalGradient(
+            colorStops = arrayOf(
+                0.0f to lerp(base, scheme.primary, 0.16f),
+                0.42f to lerp(base, scheme.tertiary, 0.07f),
+                1.0f to base,
+            ),
+        )
+        AppBackgroundStyle.SOLID -> SolidColor(base)
+        AppBackgroundStyle.COLOR_TO_BLACK -> Brush.verticalGradient(
+            colorStops = arrayOf(
+                0.0f to lerp(base, scheme.primary, 0.50f),
+                0.55f to lerp(base, scheme.primary, 0.12f),
+                1.0f to base,
+            ),
+        )
+    }
+}
+
+/** Background picker shown in the app theme sheet: three live previews. */
 @Composable
-internal fun AppBackgroundStyleControls() {
+internal fun AppBackgroundStyleControls(appearanceMode: AppThemeMode) {
     val context = LocalContext.current
     val scheme = MaterialTheme.colorScheme
 
@@ -111,8 +126,12 @@ internal fun AppBackgroundStyleControls() {
                 val selected = AppBackgroundStore.style == option
                 val label = when (option) {
                     AppBackgroundStyle.GRADIENT -> R.string.app_background_gradient
-                    AppBackgroundStyle.BLACK -> R.string.app_background_black
-                    AppBackgroundStyle.COLOR_TO_BLACK -> R.string.app_background_color_to_black
+                    AppBackgroundStyle.SOLID -> R.string.app_background_black
+                    AppBackgroundStyle.COLOR_TO_BLACK -> when (appearanceMode) {
+                        AppThemeMode.DARK -> R.string.app_background_color_to_black
+                        AppThemeMode.LIGHT -> R.string.app_background_color_to_white
+                        AppThemeMode.SYSTEM -> R.string.app_background_color_to_system
+                    }
                 }
                 Column(
                     modifier = Modifier.weight(1f),
@@ -124,8 +143,8 @@ internal fun AppBackgroundStyleControls() {
                             .fillMaxWidth()
                             .height(88.dp)
                             .clip(RoundedCornerShape(14.dp))
-                            // The preview always shows the dark look, so the black options are visible.
-                            .background(appBackgroundBrush(option, scheme, dark = true))
+                            // The preview uses the same appearance-aware colours as the real library background.
+                            .background(appBackgroundBrush(option, scheme, appearanceMode))
                             .border(
                                 width = if (selected) 2.dp else 1.dp,
                                 color = if (selected) scheme.primary else scheme.outlineVariant,
@@ -141,10 +160,5 @@ internal fun AppBackgroundStyleControls() {
                 }
             }
         }
-        Text(
-            stringResource(R.string.app_background_hint),
-            style = MaterialTheme.typography.bodySmall,
-            color = scheme.onSurfaceVariant,
-        )
     }
 }

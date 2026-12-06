@@ -60,7 +60,7 @@ import timber.log.Timber
 
 private fun launchEmailFeedback(context: android.content.Context) {
     val intent = Intent(Intent.ACTION_SENDTO).apply {
-        data = "mailto:julianbenz366@gmail.com".toUri()
+        data = "mailto:epistemereader@gmail.com".toUri()
         putExtra(Intent.EXTRA_SUBJECT, context.getString(R.string.feedback_email_subject))
     }
     try {
@@ -91,7 +91,7 @@ fun FeedbackScreen(
             openDescription = stringResource(R.string.action_open),
         ),
         onNavigateBack = onNavigateBack,
-        onFirstClick = { uriHandler.openUri("https://github.com/JulianBenz55/JustReadme-/issues") },
+        onFirstClick = { uriHandler.openUri("https://github.com/Aryan-Raj3112/episteme/issues") },
         onSecondClick = { launchEmailFeedback(context) },
         heroIcon = {
             Icon(
