@@ -89,9 +89,9 @@ private val SharedLightColorScheme = lightColorScheme(
     onError = Color(0xFFFFFFFF),
     errorContainer = Color(0xFFFFDAD6),
     onErrorContainer = Color(0xFF93000A),
-    background = Color(0xFFF9FAEF),
+    background = Color(0xFFFFFFFF),
     onBackground = Color(0xFF1A1C16),
-    surface = Color(0xFFF9FAEF),
+    surface = Color(0xFFFFFFFF),
     onSurface = Color(0xFF1A1C16),
     surfaceVariant = Color(0xFFE1E4D5),
     onSurfaceVariant = Color(0xFF44483D),
@@ -102,7 +102,7 @@ private val SharedLightColorScheme = lightColorScheme(
     inverseOnSurface = Color(0xFFF1F2E6),
     inversePrimary = Color(0xFFB1D18A),
     surfaceDim = Color(0xFFDADBD0),
-    surfaceBright = Color(0xFFF9FAEF),
+    surfaceBright = Color(0xFFFFFFFF),
     surfaceContainerLowest = Color(0xFFFFFFFF),
     surfaceContainerLow = Color(0xFFF3F4E9),
     surfaceContainer = Color(0xFFEEEFE3),
@@ -231,7 +231,20 @@ fun sharedAppColorScheme(
         SharedLightColorScheme
     }
 
-    return baseColorScheme.withTextDimFactor(textDimFactor)
+    // Keep Light mode genuinely white even when a custom seed colour is selected.
+    // Accent and container colours remain theme-aware.
+    val appearanceAdjustedScheme = if (darkTheme) {
+        baseColorScheme
+    } else {
+        baseColorScheme.copy(
+            background = Color(0xFFFFFFFF),
+            surface = Color(0xFFFFFFFF),
+            surfaceBright = Color(0xFFFFFFFF),
+            surfaceContainerLowest = Color(0xFFFFFFFF)
+        )
+    }
+
+    return appearanceAdjustedScheme.withTextDimFactor(textDimFactor)
 }
 
 @Composable
