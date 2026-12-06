@@ -652,9 +652,15 @@ internal fun UnifiedShelvesSection(
         targetState = mode,
         modifier = modifier,
         transitionSpec = {
-            androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(240, delayMillis = 40)) togetherWith
-                androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(140)) using
-                androidx.compose.animation.SizeTransform(clip = false)
+            val fade = androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(240, delayMillis = 40))
+            // A series has no breadcrumb: the previous screen (with its bar) must vanish at once
+            // instead of fading out while the series fades in.
+            val exit = if (targetState == ShelvesMode.SERIES) {
+                androidx.compose.animation.ExitTransition.None
+            } else {
+                androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(140))
+            }
+            fade togetherWith exit using androidx.compose.animation.SizeTransform(clip = false)
         },
         label = "shelvesMode",
     ) { current ->
@@ -669,9 +675,6 @@ internal fun UnifiedShelvesSection(
             )
 
             ShelvesMode.SERIES -> lastSeries[0]?.let { seriesShelf ->
-              androidx.compose.foundation.layout.Column(Modifier.fillMaxSize()) {
-                // The breadcrumb stays visible, so opening a series no longer makes the bar jump away.
-                breadcrumbBlock()
                 SeriesShelfScreen(
                     shelf = seriesShelf,
                     status = statusOf(seriesShelf),
@@ -688,9 +691,7 @@ internal fun UnifiedShelvesSection(
                             if (seriesName.isNotEmpty()) manage(seriesName)
                         }
                     },
-                    modifier = Modifier.weight(1f),
                 )
-              }
             }
 
             ShelvesMode.SERIES_LIST -> SeriesListScreen(

@@ -7907,6 +7907,7 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
         persistToLibrary: Boolean = true
     ) {
         ReaderEnd.reset()
+        finishedBooks.remove(bookId)
         val openBookStartTime = System.currentTimeMillis()
         ReaderPerfLog.d("FileOpen start bookId=$bookId type=$type")
         Timber.tag("FileOpenPerf")
@@ -8447,7 +8448,8 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
                     uriString = book.uriString ?: uri.toString(),
                     locator = locator,
                     cfiForWebView = cfiForWebView,
-                    progress = progress
+                    // A finished book stays at 100 % when late saves report the last page as 98-99 %.
+                    progress = if (book.bookId in finishedBooks && progress >= 95f) 100f else progress
                 )
                 val updated = bookStore.getFileByBookId(book.bookId)
                 logCloudSyncTrace {
@@ -8610,7 +8612,9 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
                         "beforeReadTs=${book.effectiveReadingPositionModifiedTimestamp()} page=$page progress=$progress",
                 )
                 bookStore.updatePdfReadingPosition(
-                    uriString = book.uriString ?: uri.toString(), page = page, progress = progress
+                    uriString = book.uriString ?: uri.toString(),
+                    page = page,
+                    progress = if (book.bookId in finishedBooks && progress >= 95f) 100f else progress
                 )
                 val updated = bookStore.getFileByBookId(book.bookId)
                 logCloudSyncTrace {
@@ -8795,6 +8799,39 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
                 }
             } else {
                 downloadBook(item, openWhenComplete = true)
+            }
+        }
+    }
+
+    /** Books the user reached the end of ("volume finished" screen); their saves keep 100 %. */
+    private val finishedBooks = java.util.Collections.synchronizedSet(mutableSetOf<String>())
+
+    /**
+     * Stores 100 % for a book whose end the user reached. Runs in the same per-book save queue as the
+     * normal position saves, and later saves from the closing reader cannot lower it again.
+     */
+    fun markBookFinished(bookId: String) {
+        finishedBooks.add(bookId)
+        viewModelScope.launch {
+            val book = bookStore.getFileByBookId(bookId) ?: return@launch
+            val uriString = book.uriString ?: return@launch
+            enqueueReaderStateSave(uriString) {
+                val current = bookStore.getFileByBookId(bookId) ?: return@enqueueReaderStateSave
+                if ((current.progressPercentage ?: 0f) >= 100f) return@enqueueReaderStateSave
+                when (current.type) {
+                    FileType.PDF -> bookStore.updatePdfReadingPosition(uriString, current.lastPage ?: 0, 100f)
+                    else -> bookStore.updateEpubReadingPosition(
+                        uriString = uriString,
+                        locator = Locator(
+                            chapterIndex = current.lastChapterIndex ?: 0,
+                            blockIndex = current.locatorBlockIndex ?: 0,
+                            charOffset = current.locatorCharOffset ?: 0,
+                        ),
+                        cfiForWebView = current.lastPositionCfi,
+                        progress = 100f,
+                    )
+                }
+                scheduleReadingPositionFlush(bookId, reason = "book_finished")
             }
         }
     }

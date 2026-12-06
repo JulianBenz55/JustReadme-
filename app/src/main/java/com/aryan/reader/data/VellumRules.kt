@@ -77,7 +77,7 @@ object TagInheritancePlanner {
 // ---------------------------------------------------------------- series playlists in tag views
 
 /** One volume as the tag view needs it: its place in the series and whether it is read. */
-data class PlaylistVolume(val bookId: String, val finished: Boolean, val started: Boolean)
+data class PlaylistVolume(val bookId: String, val finished: Boolean, val started: Boolean, val index: Double? = null)
 
 /** Header numbers of a series playlist inside one tag's view. */
 data class SeriesPlaylistStats(
@@ -102,13 +102,18 @@ object SeriesPlaylistRules {
         knownVolumeCount: Int?,
         storyComplete: Boolean
     ): SeriesPlaylistStats {
+        // Without an entered volume count, the highest volume number in the library is the series size:
+        // having volumes 1, 2 and 6 gives "2/6" instead of "2/?".
+        val highestIndex = libraryVolumes.mapNotNull { it.index }.maxOrNull()
+            ?.let { kotlin.math.ceil(it).toInt() }?.takeIf { it > 0 }
+        val knownCount = knownVolumeCount?.takeIf { it > 0 } ?: highestIndex
         val progress = SeriesProgressCalculator.calculate(
             libraryVolumes.map { VolumeState(it.finished, it.started) },
-            knownVolumeCount,
+            knownCount,
             storyComplete
         )
         val total = when {
-            knownVolumeCount != null && knownVolumeCount > 0 -> maxOf(knownVolumeCount, libraryVolumes.size)
+            knownCount != null -> maxOf(knownCount, libraryVolumes.size)
             storyComplete -> libraryVolumes.size
             else -> null
         }

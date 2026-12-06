@@ -193,6 +193,11 @@ internal fun ReaderEndHost(
         if (ReaderEnd.nearEnd && next != null) viewModel.preloadNextVolume(next)
     }
 
+    // The end screen means the book is finished: store 100 % right away, whichever button is pressed.
+    LaunchedEffect(ReaderEnd.overlayVisible, bookId) {
+        if (ReaderEnd.overlayVisible && bookId != null) viewModel.markBookFinished(bookId)
+    }
+
     ReaderEndOverlay(
         visible = ReaderEnd.overlayVisible,
         current = current,

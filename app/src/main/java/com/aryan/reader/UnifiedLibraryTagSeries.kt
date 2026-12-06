@@ -144,7 +144,7 @@ internal fun buildTagSeriesView(
             ?: key
         val volumes = (bySeries[key] ?: sorted).map { book ->
             val finished = book.tags.any { it.id == SYSTEM_TAG_FINISHED }
-            PlaylistVolume(book.bookId, finished, finished || (book.progressPercentage ?: 0f) > 0f)
+            PlaylistVolume(book.bookId, finished, finished || (book.progressPercentage ?: 0f) > 0f, book.seriesIndex)
         }
         val info = seriesInfo[key]
         stats[id] = SeriesPlaylistRules.stats(
