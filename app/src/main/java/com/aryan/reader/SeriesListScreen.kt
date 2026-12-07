@@ -84,7 +84,8 @@ import kotlin.math.ceil
  * Was angezeigt wird, steuert [SeriesViewPrefs]; das Zahnrad oben öffnet [SeriesViewSettingsSheet].
  */
 
-private const val MAX_BARS = 32
+/** Bis zu dieser Bandzahl bekommt jeder Band seinen eigenen Balken; darüber gibt es einen durchgehenden Ladebalken. */
+internal const val MAX_BARS = 25
 
 @Composable
 internal fun SeriesListScreen(
@@ -415,15 +416,19 @@ private fun MiniCover(book: RecentFileItem, onClick: () -> Unit) {
 
 internal data class BarBucket(val fraction: Float, val containsNext: Boolean)
 
-/** Ein Balken je Band; über [maxBars] Bänden werden aufeinanderfolgende Bände zu einem Balken gebündelt. */
+/** Ein Balken je Band (bis [maxBars]); darüber ein einziger durchgehender Balken über die ganze Reihe. */
 internal fun barBuckets(volumes: List<RecentFileItem>, nextId: String?, maxBars: Int = MAX_BARS): List<BarBucket> {
     if (volumes.isEmpty()) return emptyList()
-    val per = if (volumes.size <= maxBars) 1 else ceil(volumes.size / maxBars.toFloat()).toInt()
-    return volumes.chunked(per).map { chunk ->
-        BarBucket(
-            fraction = chunk.sumOf { (it.percentRead() / 100f).toDouble() }.toFloat() / chunk.size,
-            containsNext = chunk.any { it.bookId == nextId },
+    if (volumes.size > maxBars) {
+        return listOf(
+            BarBucket(
+                fraction = volumes.sumOf { (it.percentRead() / 100f).toDouble() }.toFloat() / volumes.size,
+                containsNext = false,
+            ),
         )
+    }
+    return volumes.map { volume ->
+        BarBucket(fraction = volume.percentRead() / 100f, containsNext = volume.bookId == nextId)
     }
 }
 
@@ -431,7 +436,7 @@ internal fun barBuckets(volumes: List<RecentFileItem>, nextId: String?, maxBars:
 internal fun SeriesBars(volumes: List<RecentFileItem>, nextId: String?, modifier: Modifier = Modifier) {
     val buckets = remember(volumes, nextId) { barBuckets(volumes, nextId) }
     val scheme = MaterialTheme.colorScheme
-    val gap = if (buckets.size > 16) 2.dp else 4.dp
+    val gap = if (buckets.size > 16) 2.dp else 4.dp // bei einem Sammelbalken ohne Wirkung
     // Eine Reihe füllt sich nur beim ersten Erscheinen in dieser Ansicht; beim Zurückscrollen steht sie sofort da.
     val tracker = LocalEntranceTracker.current
     val barsKey = remember(volumes) { "bars:${volumes.firstOrNull()?.bookId}:${volumes.size}" }

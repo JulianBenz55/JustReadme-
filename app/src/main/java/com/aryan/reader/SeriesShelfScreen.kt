@@ -387,9 +387,6 @@ private fun SeriesHero(
     val cover = next ?: volumes.firstOrNull()
     val total = volumes.size
     val finished = volumes.count { it.volumeState() == VolumeState.FINISHED }
-    val fraction = if (total == 0) 0f else volumes.sumOf { (it.percentRead() / 100f).toDouble() }.toFloat() / total
-    val animatedFraction = remember { Animatable(0f) }
-    LaunchedEffect(fraction) { animatedFraction.animateTo(fraction, tween(900, easing = FastOutSlowInEasing)) }
     val surface = MaterialTheme.colorScheme.surface
     val author = volumes.firstNotNullOfOrNull { it.author?.takeIf { a -> a.isNotBlank() } }
 
@@ -462,15 +459,7 @@ private fun SeriesHero(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(top = 10.dp),
                     )
-                    LinearProgressIndicator(
-                        progress = { animatedFraction.value },
-                        modifier = Modifier
-                            .padding(top = 6.dp)
-                            .fillMaxWidth()
-                            .height(6.dp)
-                            .clip(CircleShape),
-                        trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                    )
+                    SeriesBars(volumes = volumes, nextId = next?.bookId, modifier = Modifier.padding(top = 8.dp))
                 }
             }
 

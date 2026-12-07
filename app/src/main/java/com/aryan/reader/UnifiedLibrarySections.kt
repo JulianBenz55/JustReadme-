@@ -1,5 +1,6 @@
 package com.aryan.reader
 
+import com.aryan.reader.data.SYSTEM_TAG_FINISHED
 import android.view.View
 import androidx.compose.animation.togetherWith
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -587,10 +588,19 @@ internal fun UnifiedShelvesSection(
     // Reihen-Status: Stichwörter, in denen Bände einer Reihe vorkommen.
     val tagBookIds = remember(shelves) {
         shelves.filter { it.type == ShelfType.TAG && !isVirtualShelfId(it.id) }
-            .map { tag -> tag.name to tag.books.map { it.bookId }.toHashSet() }
+            .map { tag -> Triple(tag.id, tag.name, tag.books.map { it.bookId }.toHashSet()) }
     }
+    // "Gelesen" gilt für eine Reihe erst, wenn ALLE ihre Bände im Schlagwort "Gelesen" liegen (5/5);
+    // bei allen anderen Schlagwörtern genügt ein einzelner Band (z. B. "Wird gelesen", "To Read").
+    val finishedShelfId = "tag_$SYSTEM_TAG_FINISHED"
     fun statusOf(series: Shelf): List<String> =
-        tagBookIds.filter { (_, ids) -> series.directBooks.any { it.bookId in ids } }.map { it.first }
+        tagBookIds.filter { (id, _, ids) ->
+            if (id == finishedShelfId) {
+                series.directBooks.isNotEmpty() && series.directBooks.all { it.bookId in ids }
+            } else {
+                series.directBooks.any { it.bookId in ids }
+            }
+        }.map { it.second }
     val statusByShelf = remember(childShelves, tagBookIds) { childShelves.associate { it.id to statusOf(it) } }
 
     val legacyShelves: @Composable (Modifier) -> Unit = { legacyModifier ->

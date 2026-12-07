@@ -74,7 +74,8 @@ private fun appBackgroundBaseColor(mode: AppThemeMode, scheme: ColorScheme): Col
     AppThemeMode.DARK -> Color.Black
     AppThemeMode.LIGHT -> Color.White
     // In System mode, use the actual system-derived Material colour scheme (including dynamic colour).
-    AppThemeMode.SYSTEM -> scheme.background
+    // Im hellen Modus immer das hellste Weiß, damit der Hintergrund so hell ist wie die übrigen Flächen.
+    AppThemeMode.SYSTEM -> if (scheme.isDarkScheme()) scheme.background else Color.White
 }
 
 /**
