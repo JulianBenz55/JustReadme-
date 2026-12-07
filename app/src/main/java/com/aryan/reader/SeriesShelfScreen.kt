@@ -1,5 +1,6 @@
 package com.aryan.reader
 
+import android.os.SystemClock
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
@@ -53,6 +54,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -141,20 +143,78 @@ private fun buildRows(volumes: List<RecentFileItem>): List<SeriesRow> {
 
 // ------------------------------------------------------------------------------------ animation helpers
 
-/** Einblenden von unten, gestaffelt nach [index]. Jedes [key] spielt nur einmal, auch nach dem Zurückscrollen. */
-@Composable
-internal fun Modifier.entrance(index: Int, played: MutableSet<Any>, key: Any): Modifier {
-    val progress = remember(key) { Animatable(if (key in played) 1f else 0f) }
-    LaunchedEffect(key) {
-        if (progress.value < 1f) {
-            delay(index.coerceAtMost(8) * 45L)
-            progress.animateTo(1f, tween(durationMillis = 380, easing = FastOutSlowInEasing))
-        }
+/**
+ * Merkt sich je Ansicht, welche Kacheln schon eingeblendet wurden und wann die ersten erschienen sind.
+ *
+ * Nur die erste Bildschirmfüllung wird gestaffelt eingeblendet. Kacheln, die erst später beim Scrollen
+ * erscheinen, dürfen nicht auf eine Staffelung warten, die für die ersten Kacheln gedacht war.
+ * Das Zeitfenster beginnt mit der ersten Kachel (nicht mit dem Aufbau der Ansicht), damit die Staffelung
+ * auch dann spielt, wenn die Daten erst etwas später eintreffen.
+ */
+internal class EntranceTracker {
+    private val played = HashSet<Any>()
+    private var firstTileAt = -1L
+
+    fun hasPlayed(key: Any): Boolean = key in played
+
+    fun markPlayed(key: Any) {
         played += key
+    }
+
+    /** True, solange die ersten Kacheln der Ansicht gerade erst erschienen sind (erste Bildschirmfüllung). */
+    fun inInitialWindow(): Boolean {
+        val now = SystemClock.uptimeMillis()
+        if (firstTileAt < 0L) firstTileAt = now
+        return now - firstTileAt < INITIAL_WINDOW_MILLIS
+    }
+
+    private companion object {
+        const val INITIAL_WINDOW_MILLIS = 700L
+    }
+}
+
+/** Die Ansicht, deren Kacheln gerade ihren Einblend-Zustand teilen (null = jede Kachel spielt für sich). */
+internal val LocalEntranceTracker = compositionLocalOf<EntranceTracker?> { null }
+
+private class EntrancePlan(val delayMillis: Long, val durationMillis: Int, val travelDp: Float)
+
+private val NoEntrance = EntrancePlan(delayMillis = 0L, durationMillis = 0, travelDp = 0f)
+
+/**
+ * Einblenden von unten.
+ *
+ * - Erste Bildschirmfüllung: gestaffelt nach [index] (höchstens 8 Stufen), damit die Reihenfolge stimmt.
+ * - Später hereinscrollende Kacheln: sofort, nur ein kurzes Einblenden ohne Verschiebung. So warten sie
+ *   beim Scrollen nie auf eine Verzögerung und erscheinen nicht außer der Reihe.
+ * - Jedes [key] spielt nur einmal, auch nach dem Zurückscrollen oder mitten in der Animation.
+ */
+@Composable
+internal fun Modifier.entrance(index: Int, played: EntranceTracker, key: Any): Modifier {
+    // Einmal je Kachel entschieden, nicht bei jeder Neuzusammensetzung.
+    val plan = remember(key) {
+        when {
+            played.hasPlayed(key) -> NoEntrance
+            played.inInitialWindow() -> EntrancePlan(
+                delayMillis = index.coerceIn(0, 8) * 45L,
+                durationMillis = 380,
+                travelDp = 28f,
+            )
+            else -> EntrancePlan(delayMillis = 0L, durationMillis = 160, travelDp = 0f)
+        }
+    }
+    if (plan === NoEntrance) {
+        LaunchedEffect(key) { played.markPlayed(key) }
+        return this
+    }
+    val progress = remember(key) { Animatable(0f) }
+    LaunchedEffect(key) {
+        played.markPlayed(key)
+        if (plan.delayMillis > 0L) delay(plan.delayMillis)
+        progress.animateTo(1f, tween(durationMillis = plan.durationMillis, easing = FastOutSlowInEasing))
     }
     return this.graphicsLayer {
         alpha = progress.value
-        translationY = (1f - progress.value) * 28.dp.toPx()
+        translationY = (1f - progress.value) * plan.travelDp.dp.toPx()
     }
 }
 
@@ -206,7 +266,7 @@ internal fun SeriesShelfScreen(
     val next = remember(volumes) { nextUpOf(volumes) }
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
-    val played = remember(shelf.id) { mutableSetOf<Any>() }
+    val played = remember(shelf.id) { EntranceTracker() }
     var highlighted by remember { mutableStateOf<Any?>(null) }
     var showSettings by remember { mutableStateOf(false) }
     val showChips = SeriesViewPrefs.detailShowChips
@@ -231,6 +291,12 @@ internal fun SeriesShelfScreen(
             delay(1100)
             if (highlighted == key) highlighted = null
         }
+    }
+
+    // Rasterzeilen einmal berechnen: im LazyColumn-Block würde jede Neuzusammensetzung (z. B. beim Hervorheben)
+    // die ganze Liste neu aufteilen.
+    val chunks = remember(shownRows, columns) {
+        if (columns == 1) emptyList<List<SeriesRow.Volume>>() else shownRows.filterIsInstance<SeriesRow.Volume>().chunked(columns)
     }
 
     LazyColumn(
@@ -279,7 +345,6 @@ internal fun SeriesShelfScreen(
                 }
             }
         } else {
-            val chunks = shownRows.filterIsInstance<SeriesRow.Volume>().chunked(columns)
             itemsIndexed(items = chunks, key = { _, chunk -> "grid_" + chunk.first().book.bookId }) { position, chunk ->
                 Row(
                     Modifier

@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -48,6 +49,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -56,6 +58,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -96,7 +99,7 @@ internal fun SeriesListScreen(
     /** Reihen-Status: Namen der Stichwörter, in denen Bände der Reihe vorkommen, je Reihen-ID. */
     statusByShelf: Map<String, List<String>> = emptyMap(),
 ) {
-    val played = remember { mutableSetOf<Any>() }
+    val played = remember { EntranceTracker() }
     var showSettings by remember { mutableStateOf(false) }
     val listState = rememberLazyListState()
     var statusFilter by remember { mutableStateOf<String?>(null) }
@@ -109,6 +112,18 @@ internal fun SeriesListScreen(
         if (activeFilter == null) series else series.filter { activeFilter in statusByShelf[it.id].orEmpty() }
     }
 
+    // Gleiche Bücherzahl pro Zeile wie auf der Startseite der Bibliothek.
+    val widthDp = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp
+    val libraryColumns = com.aryan.reader.shared.ui.LocalLibraryColumns.current
+        .coerceIn(com.aryan.reader.shared.ui.LibraryColumnsMin, com.aryan.reader.shared.ui.LibraryColumnsMax)
+    val footerPerRow = when {
+        widthDp < 600 -> libraryColumns
+        widthDp < 840 -> libraryColumns + 2
+        else -> libraryColumns + 3
+    }
+    val footerRows = remember(footerBooks, footerPerRow) { footerBooks.chunked(footerPerRow) }
+
+    CompositionLocalProvider(LocalEntranceTracker provides played) {
     LazyColumn(
         state = listState,
         modifier = modifier.fillMaxSize(),
@@ -142,7 +157,7 @@ internal fun SeriesListScreen(
                 }
             }
         }
-        items(shown, key = { it.id }) { shelf ->
+        itemsIndexed(shown, key = { _, shelf -> shelf.id }) { position, shelf ->
             SeriesBanner(
                 shelf = shelf,
                 status = statusByShelf[shelf.id].orEmpty(),
@@ -151,7 +166,7 @@ internal fun SeriesListScreen(
                 modifier = Modifier
                     .padding(horizontal = 16.dp)
                     .animateItem()
-                    .entrance(shown.indexOf(shelf), played, shelf.id),
+                    .entrance(position, played, shelf.id),
             )
         }
         if (footerBooks.isNotEmpty()) {
@@ -163,41 +178,31 @@ internal fun SeriesListScreen(
                     modifier = Modifier.animateItem().padding(start = 20.dp, top = 8.dp),
                 )
             }
-            item(key = "footer_books") {
-                // Same number of books per row as the library start page.
-                val widthDp = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp
-                val base = com.aryan.reader.shared.ui.LocalLibraryColumns.current
-                    .coerceIn(com.aryan.reader.shared.ui.LibraryColumnsMin, com.aryan.reader.shared.ui.LibraryColumnsMax)
-                val perRow = when {
-                    widthDp < 600 -> base
-                    widthDp < 840 -> base + 2
-                    else -> base + 3
-                }
-                Column(
-                    verticalArrangement = Arrangement.spacedBy(16.dp),
-                    modifier = Modifier.padding(horizontal = 20.dp).animateItem(),
+            // Eine Zeile je Item: nur die sichtbaren Cover werden aufgebaut und geladen. Früher lag die ganze
+            // Büchergruppe in einem einzigen Item, so dass beim Erscheinen alle Cover auf einmal geladen wurden.
+            items(footerRows, key = { row -> "footer_" + row.first().bookId }) { row ->
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = 20.dp).animateItem(),
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
-                    footerBooks.chunked(perRow).forEach { row ->
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                            row.forEach { book ->
-                                val shape = RoundedCornerShape(12.dp)
-                                Box(
-                                    Modifier
-                                        .weight(1f)
-                                        .aspectRatio(2f / 3f)
-                                        .shadow(4.dp, shape)
-                                        .clip(shape)
-                                        .pressableTile(onClick = { onBookClick(book) }, shape = shape, pressedScale = 0.95f),
-                                ) {
-                                    ThemedBookCover(item = book, contentDescription = null, modifier = Modifier.fillMaxSize())
-                                }
-                            }
-                            repeat(perRow - row.size) { Spacer(Modifier.weight(1f)) }
+                    row.forEach { book ->
+                        val shape = RoundedCornerShape(12.dp)
+                        Box(
+                            Modifier
+                                .weight(1f)
+                                .aspectRatio(2f / 3f)
+                                .shadow(4.dp, shape)
+                                .clip(shape)
+                                .pressableTile(onClick = { onBookClick(book) }, shape = shape, pressedScale = 0.95f),
+                        ) {
+                            ThemedBookCover(item = book, contentDescription = null, modifier = Modifier.fillMaxSize())
                         }
                     }
+                    repeat(footerPerRow - row.size) { Spacer(Modifier.weight(1f)) }
                 }
             }
         }
+    }
     }
     if (showSettings) SeriesViewSettingsSheet(showList = true, showDetail = false, onDismiss = { showSettings = false })
 }
@@ -427,27 +432,42 @@ internal fun SeriesBars(volumes: List<RecentFileItem>, nextId: String?, modifier
     val buckets = remember(volumes, nextId) { barBuckets(volumes, nextId) }
     val scheme = MaterialTheme.colorScheme
     val gap = if (buckets.size > 16) 2.dp else 4.dp
+    // Eine Reihe füllt sich nur beim ersten Erscheinen in dieser Ansicht; beim Zurückscrollen steht sie sofort da.
+    val tracker = LocalEntranceTracker.current
+    val barsKey = remember(volumes) { "bars:${volumes.firstOrNull()?.bookId}:${volumes.size}" }
+    val animateFill = remember(barsKey) { tracker?.hasPlayed(barsKey) != true }
     Row(modifier.fillMaxWidth().height(8.dp), horizontalArrangement = Arrangement.spacedBy(gap), verticalAlignment = Alignment.CenterVertically) {
         buckets.forEachIndexed { index, bucket ->
-            val fill = remember { Animatable(0f) }
+            val fill = remember { Animatable(if (animateFill) 0f else bucket.fraction) }
             LaunchedEffect(bucket.fraction) {
-                delay((index.coerceAtMost(40)) * 22L)
-                fill.animateTo(bucket.fraction, tween(650, easing = FastOutSlowInEasing))
+                if (animateFill) delay((index.coerceAtMost(12)) * 22L)
+                fill.animateTo(bucket.fraction, tween(if (animateFill) 550 else 250, easing = FastOutSlowInEasing))
             }
             val height by androidx.compose.animation.core.animateDpAsState(
                 if (bucket.containsNext) 8.dp else 5.dp, tween(300), label = "barHeight",
             )
+            val fillColor = scheme.primary
             Box(
                 Modifier
                     .weight(1f)
                     .height(height)
                     .clip(CircleShape)
-                    .background(scheme.surfaceContainerHighest),
-            ) {
-                Box(Modifier.fillMaxHeight().fillMaxWidth(fill.value).background(scheme.primary, CircleShape))
-            }
+                    .background(scheme.surfaceContainerHighest)
+                    // Der Füllstand wird nur gezeichnet: kein Neuaufbau pro Animations-Frame.
+                    .drawBehind {
+                        val width = size.width * fill.value
+                        if (width > 0f) {
+                            drawRoundRect(
+                                color = fillColor,
+                                size = androidx.compose.ui.geometry.Size(width, size.height),
+                                cornerRadius = androidx.compose.ui.geometry.CornerRadius(size.height / 2f),
+                            )
+                        }
+                    },
+            )
         }
     }
+    LaunchedEffect(barsKey) { tracker?.markPlayed(barsKey) }
 }
 
 // --------------------------------------------------------------------------------------- settings

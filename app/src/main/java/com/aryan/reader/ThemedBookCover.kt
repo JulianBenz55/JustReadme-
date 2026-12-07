@@ -17,6 +17,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -49,20 +52,19 @@ fun ThemedBookCover(
     contentScale: ContentScale = ContentScale.Crop
 ) {
     val context = LocalContext.current
-    val coverFile = remember(item.coverImagePath) {
-        item.coverImagePath
-            ?.takeIf { it.isNotBlank() }
-            ?.let(::File)
-            ?.takeIf { it.isFile }
-    }
+    // No File.isFile here: a disk stat per card on the main thread while composing is exactly
+    // what a fast fling stumbles over. A missing or unreadable file now surfaces as a Coil error
+    // (off the main thread) and swaps to the generated cover below.
+    val coverPath = item.coverImagePath?.takeIf { it.isNotBlank() }
+    var failedPath by remember { mutableStateOf<String?>(null) }
     // Stable request identity: without remember, every recomposition builds a
     // new ImageRequest and Coil restarts the load (flicker + decode churn).
     // Coil sizes the decode to the laid-out AsyncImage automatically.
-    val coverRequest = remember(coverFile) {
-        coverFile?.let {
+    val coverRequest = remember(coverPath) {
+        coverPath?.let { path ->
             ImageRequest.Builder(context)
-                .data(it)
-                .memoryCacheKey(it.path)
+                .data(File(path))
+                .memoryCacheKey(path)
                 .crossfade(true)
                 .allowHardware(true)
                 .build()
@@ -72,11 +74,12 @@ fun ThemedBookCover(
     Box(modifier = modifier) {
         // Generated art is only a fallback: composing it under an opaque
         // cover wastes a full gradient + text draw on every card.
-        if (coverRequest != null) {
+        if (coverRequest != null && failedPath != coverPath) {
             AsyncImage(
                 model = coverRequest,
                 contentDescription = contentDescription,
                 contentScale = contentScale,
+                onError = { failedPath = coverPath },
                 modifier = Modifier.fillMaxSize()
             )
         } else {

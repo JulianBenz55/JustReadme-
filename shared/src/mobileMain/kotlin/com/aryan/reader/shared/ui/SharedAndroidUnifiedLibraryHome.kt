@@ -93,6 +93,7 @@ fun <T> SharedAndroidUnifiedLibraryHome(
     // One grid for everything: the open-tabs row, the "continue reading" card and the filter chips
     // are its first items, so they scroll away with the books instead of staying pinned on top.
     // The books use the same grid metrics as the shelves, with no container behind them.
+    ProvideCardAppearMemory {
     LazyVerticalGrid(
         columns = gridCells,
         modifier = modifier.fillMaxSize().padding(horizontal = 20.dp),
@@ -209,12 +210,16 @@ fun <T> SharedAndroidUnifiedLibraryHome(
             }
         } else {
             // The old list view is replaced by the "1 per row" card of the grid.
-            items(books, key = itemKey) {
+            items(books, key = itemKey, contentType = { BookGridContentType }) {
                 bookCard(it)
             }
         }
     }
+    }
 }
+
+/** One content type for every book cell, so the grid recycles book cards with book cards. */
+private const val BookGridContentType = "book"
 
 @Composable
 fun <T> SharedAndroidUnifiedLibrarySearch(
@@ -302,6 +307,7 @@ fun <T> SharedAndroidUnifiedLibrarySearch(
                 )
             }
         } else {
+            ProvideCardAppearMemory {
             LazyVerticalGrid(
                 columns = widthClass.libraryGridCells(),
                 modifier = Modifier.weight(1f),
@@ -309,9 +315,10 @@ fun <T> SharedAndroidUnifiedLibrarySearch(
                 horizontalArrangement = Arrangement.spacedBy(16.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
-                items(books, key = itemKey) {
+                items(books, key = itemKey, contentType = { BookGridContentType }) {
                     bookCard(it)
                 }
+            }
             }
         }
     }

@@ -161,13 +161,15 @@ fun <T> SharedAndroidHomeRecentGrid(
             style = MaterialTheme.typography.titleLarge,
             modifier = Modifier.padding(bottom = 8.dp, top = if (showTabs) 8.dp else 24.dp),
         )
-        LazyVerticalGrid(
-            columns = gridCells,
-            contentPadding = contentPadding,
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
-            verticalArrangement = Arrangement.spacedBy(24.dp),
-        ) {
-            items(recentItems, key = itemKey) { recentCard(it) }
+        ProvideCardAppearMemory {
+            LazyVerticalGrid(
+                columns = gridCells,
+                contentPadding = contentPadding,
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                verticalArrangement = Arrangement.spacedBy(24.dp),
+            ) {
+                items(recentItems, key = itemKey, contentType = { "recent" }) { recentCard(it) }
+            }
         }
     }
 }

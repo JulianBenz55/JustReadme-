@@ -37,11 +37,13 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -54,6 +56,80 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.TimeMark
+import kotlin.time.TimeSource
+import kotlinx.coroutines.delay
+
+/**
+ * How one card fades in. Decided once per card, when it is first composed.
+ */
+internal class CardAppearPlan(val delayMillis: Int, val durationMillis: Int, val travelDp: Float) {
+    companion object {
+        /** No grid memory around the card: the plain fade-in it always had. */
+        val Standalone = CardAppearPlan(delayMillis = 0, durationMillis = 320, travelDp = 24f)
+
+        /** The card already appeared in this grid: it is simply there. */
+        val AlreadyShown = CardAppearPlan(delayMillis = 0, durationMillis = 0, travelDp = 0f)
+
+        /** The card scrolled in after the first screenful: quick, short travel, no waiting. */
+        val ScrolledIn = CardAppearPlan(delayMillis = 0, durationMillis = 200, travelDp = 10f)
+    }
+}
+
+/**
+ * Remembers, per grid, which cards have already faded in and when the first card appeared.
+ *
+ * Without it every card replayed its fade-in each time it scrolled back into view, and cards that
+ * scrolled in late looked like they arrived out of order. With it, the first screenful fades in as a
+ * short staggered cascade in layout order, later cards appear at once, and a card never replays while
+ * the grid stays on screen.
+ */
+internal class CardAppearMemory {
+    private val shown = mutableSetOf<String>()
+    // The window starts with the first card, not with the grid: if the books arrive a moment after
+    // the grid was built, the first screenful still gets its cascade.
+    private var firstCardAt: TimeMark? = null
+    private var staggered = 0
+
+    fun hasShown(id: String): Boolean = id in shown
+
+    fun markShown(id: String) {
+        shown += id
+    }
+
+    fun plan(): CardAppearPlan {
+        val start = firstCardAt ?: TimeSource.Monotonic.markNow().also { firstCardAt = it }
+        if (start.elapsedNow() >= InitialWindow) return CardAppearPlan.ScrolledIn
+        val rank = staggered
+        staggered += 1
+        val step = if (rank > MaxStaggerSteps) MaxStaggerSteps else rank
+        return CardAppearPlan(delayMillis = step * StaggerStepMillis, durationMillis = 320, travelDp = 24f)
+    }
+
+    private companion object {
+        val InitialWindow = 700.milliseconds
+        const val MaxStaggerSteps = 8
+        const val StaggerStepMillis = 40
+    }
+}
+
+private val LocalCardAppearMemory = staticCompositionLocalOf<CardAppearMemory?> { null }
+
+/** Wrap a book grid so its cards share one [CardAppearMemory] for as long as the grid is on screen. */
+@Composable
+fun ProvideCardAppearMemory(content: @Composable () -> Unit) {
+    val memory = remember { CardAppearMemory() }
+    CompositionLocalProvider(LocalCardAppearMemory provides memory, content = content)
+}
+
+/** Drawn over covers that have artwork; one shared brush instead of a new one per recomposition. */
+private val CoverScrim = Brush.verticalGradient(
+    0f to Color.Black.copy(alpha = 0.12f),
+    0.3f to Color.Transparent,
+    0.7f to Color.Transparent,
+    1f to Color.Black.copy(alpha = 0.35f),
+)
 
 /** Cards at least this wide switch from the cover grid style to the wide list style. */
 private val WideCardMinWidth = 260.dp
@@ -94,9 +170,27 @@ fun SharedAndroidHomeRecentCard(
     /** Tapping the title (instead of the cover) runs this; the rest of the card keeps [onClick]. */
     onTitleClick: (() -> Unit)? = null,
 ) {
-    var shown by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { shown = true }
-    val appear by animateFloatAsState(if (shown) 1f else 0f, tween(durationMillis = 320), label = "cardAppear")
+    val appearMemory = LocalCardAppearMemory.current
+    val appearPlan = remember(bookId) {
+        when {
+            appearMemory == null -> CardAppearPlan.Standalone
+            appearMemory.hasShown(bookId) -> CardAppearPlan.AlreadyShown
+            else -> appearMemory.plan()
+        }
+    }
+    var shown by remember(bookId) { mutableStateOf(appearPlan === CardAppearPlan.AlreadyShown) }
+    LaunchedEffect(bookId) {
+        appearMemory?.markShown(bookId)
+        if (!shown) {
+            if (appearPlan.delayMillis > 0) delay(appearPlan.delayMillis.toLong())
+            shown = true
+        }
+    }
+    val appear by animateFloatAsState(
+        if (shown) 1f else 0f,
+        tween(durationMillis = appearPlan.durationMillis),
+        label = "cardAppear",
+    )
 
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
@@ -111,7 +205,7 @@ fun SharedAndroidHomeRecentCard(
             .testTag("HomeRecentFileCard_$bookId")
             .graphicsLayer {
                 alpha = appear * (if (isAvailable) 1f else 0.8f)
-                translationY = (1f - appear) * 24.dp.toPx()
+                translationY = (1f - appear) * appearPlan.travelDp.dp.toPx()
                 scaleX = pressScale
                 scaleY = pressScale
             }
@@ -195,14 +289,7 @@ private fun GridBookCard(
             cover(Modifier.fillMaxSize())
             if (hasCustomCover) {
                 Box(
-                    Modifier.fillMaxSize().background(
-                        Brush.verticalGradient(
-                            0f to Color.Black.copy(alpha = 0.12f),
-                            0.3f to Color.Transparent,
-                            0.7f to Color.Transparent,
-                            1f to Color.Black.copy(alpha = 0.35f),
-                        ),
-                    ),
+                    Modifier.fillMaxSize().background(CoverScrim),
                 )
             }
             if (showStatusBadges) statusBadges(Modifier.align(Alignment.TopStart).padding(6.dp))

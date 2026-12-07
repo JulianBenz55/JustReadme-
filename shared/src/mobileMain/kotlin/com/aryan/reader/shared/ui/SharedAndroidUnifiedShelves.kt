@@ -130,6 +130,7 @@ fun <S, B> SharedAndroidUnifiedShelves(
                     Text(emptyShelfLabel, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             } else {
+                ProvideCardAppearMemory {
                 LazyVerticalGrid(
                     columns = widthClass.libraryGridCells(),
                     modifier = Modifier.fillMaxSize().padding(horizontal = 20.dp),
@@ -167,7 +168,8 @@ fun <S, B> SharedAndroidUnifiedShelves(
                             UnifiedShelfSectionLabel(filesSectionLabel)
                         }
                     }
-                    items(selectedBooks, key = bookKey) { bookCard(it) }
+                    items(selectedBooks, key = bookKey, contentType = { "book" }) { bookCard(it) }
+                }
                 }
             }
         }

@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -27,22 +26,22 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.aryan.reader.data.RecentFileItem
 import kotlinx.coroutines.delay
-import kotlin.math.roundToInt
 
 /*
  * Startseite der Regale: je Regaltyp eine seitlich scrollbare Zeile.
@@ -71,7 +70,7 @@ internal fun ShelfHomeOverview(
     val seriesRoot = smartListRoots.firstOrNull { it.id == SMART_SERIES_ID }
     val authors = remember(authorsRoot, byId) { authorsRoot?.childShelfIds?.mapNotNull { byId[it] }.orEmpty() }
     val series = remember(seriesRoot, byId) { seriesRoot?.childShelfIds?.mapNotNull { byId[it] }.orEmpty() }
-    val played = remember { mutableSetOf<Any>() }
+    val played = remember { EntranceTracker() }
 
     if (authors.isEmpty() && series.isEmpty() && ownShelves.isEmpty() && deviceFolders.isEmpty()) {
         Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -84,6 +83,7 @@ internal fun ShelfHomeOverview(
         return
     }
 
+    CompositionLocalProvider(LocalEntranceTracker provides played) {
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -118,6 +118,7 @@ internal fun ShelfHomeOverview(
             SectionHeader(stringResource(R.string.shelf_section_device_folders), null, Modifier.entrance(section, played, "h_folders"))
             ShelfRow(deviceFolders, played, "f") { shelf, modifier -> FolderTile(shelf, { onShelfSelected(shelf) }, modifier) }
         }
+    }
     }
 }
 
@@ -154,7 +155,7 @@ private fun SectionHeader(title: String, onAll: (() -> Unit)?, modifier: Modifie
 @Composable
 private fun ShelfRow(
     items: List<Shelf>,
-    played: MutableSet<Any>,
+    played: EntranceTracker,
     keyPrefix: String,
     tile: @Composable (Shelf, Modifier) -> Unit,
 ) {
@@ -218,10 +219,25 @@ internal fun AuthorTile(shelf: Shelf, onClick: () -> Unit, modifier: Modifier = 
 internal fun SeriesTile(shelf: Shelf, onClick: () -> Unit, modifier: Modifier = Modifier, cellWidth: androidx.compose.ui.unit.Dp? = null) {
     val f = (cellWidth ?: 108.dp) / 108.dp
     val covers = remember(shelf.id, shelf.books) { shelf.books.take(3) }
-    val spread = remember(shelf.id) { Animatable(0f) }
+    // Der Stapel fächert sich nur beim ersten Erscheinen in dieser Ansicht auf. Beim Zurückscrollen steht er
+    // sofort offen da; früher klappte er bei jedem Wiedereintritt erst zu und nach 300 ms wieder auf.
+    val tracker = LocalEntranceTracker.current
+    val fanKey = "fan:${shelf.id}"
+    val fanPlan = remember(shelf.id) {
+        when {
+            tracker?.hasPlayed(fanKey) == true -> -1L
+            // Erste Bildschirmfüllung: nach dem Einblenden der Kachel. Später hereinscrollend: fast sofort.
+            tracker == null || tracker.inInitialWindow() -> 260L
+            else -> 60L
+        }
+    }
+    val spread = remember(shelf.id) { Animatable(if (fanPlan < 0L) 1f else 0f) }
     LaunchedEffect(shelf.id) {
-        delay(300)
-        spread.animateTo(1f, spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessLow))
+        tracker?.markPlayed(fanKey)
+        if (fanPlan >= 0L) {
+            delay(fanPlan)
+            spread.animateTo(1f, spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessLow))
+        }
     }
     val finished = shelf.books.count { it.volumeState() == VolumeState.FINISHED }
     Column(
@@ -236,11 +252,10 @@ internal fun SeriesTile(shelf: Shelf, onClick: () -> Unit, modifier: Modifier = 
                     item = item,
                     contentDescription = null,
                     modifier = Modifier
-                        .offset {
-                            IntOffset(
-                                x = (14.dp.toPx() * f * k * spread.value).roundToInt(),
-                                y = ((covers.size - 1 - k) * 2.dp.toPx() * f * spread.value).roundToInt(),
-                            )
+                        // Verschiebung im Zeichnen statt im Layout: kein Neu-Platzieren pro Animations-Frame.
+                        .graphicsLayer {
+                            translationX = 14.dp.toPx() * f * k * spread.value
+                            translationY = (covers.size - 1 - k) * 2.dp.toPx() * f * spread.value
                         }
                         .width(58.dp * f)
                         .aspectRatio(2f / 3f)

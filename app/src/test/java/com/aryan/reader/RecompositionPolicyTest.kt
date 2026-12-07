@@ -37,8 +37,12 @@ class RecompositionPolicyTest {
     @Test
     fun `cover request is stable and generated art is fallback-only`() {
         val source = readMain("ThemedBookCover.kt")
-        assertTrue(source.contains("val coverRequest = remember(coverFile)"))
-        assertTrue(source.contains("if (coverRequest != null)"))
+        assertTrue(source.contains("val coverRequest = remember(coverPath)"))
+        // A missing or unreadable file falls back to the generated cover via Coil's onError,
+        // so composition never has to stat the file on the main thread.
+        assertTrue(source.contains("if (coverRequest != null && failedPath != coverPath)"))
+        assertTrue(source.contains("onError = { failedPath = coverPath }"))
+        assertFalse(source.contains("takeIf { it.isFile }"))
         assertFalse(source.contains("GeneratedBookCover(item = item, modifier = Modifier.fillMaxSize())\n        if (coverFile"))
         assertTrue(source.contains("internal fun generatedBookCoverColor(item: RecentFileItem): Color"))
     }

@@ -10,9 +10,11 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -37,7 +39,7 @@ internal fun ShelfCollectionScreen(
     modifier: Modifier = Modifier,
     widthClass: com.aryan.reader.shared.ui.SharedAndroidHomeWidthClass = com.aryan.reader.shared.ui.SharedAndroidHomeWidthClass.COMPACT,
 ) {
-    val played = remember { mutableSetOf<Any>() }
+    val played = remember { EntranceTracker() }
     // Same number of items per row as the library start page ("books per row").
     val userColumns = com.aryan.reader.shared.ui.LocalLibraryColumns.current
         .coerceIn(com.aryan.reader.shared.ui.LibraryColumnsMin, com.aryan.reader.shared.ui.LibraryColumnsMax)
@@ -46,10 +48,12 @@ internal fun ShelfCollectionScreen(
         com.aryan.reader.shared.ui.SharedAndroidHomeWidthClass.MEDIUM -> userColumns + 2
         com.aryan.reader.shared.ui.SharedAndroidHomeWidthClass.EXPANDED -> userColumns + 3
     }
+    CompositionLocalProvider(LocalEntranceTracker provides played) {
     androidx.compose.foundation.layout.BoxWithConstraints(modifier) {
     val spacing = 16.dp
     val sidePadding = 20.dp
     val cellWidth = (maxWidth - sidePadding * 2 - spacing * (columns - 1)) / columns
+    com.aryan.reader.shared.ui.ProvideCardAppearMemory {
     LazyVerticalGrid(
         columns = GridCells.Fixed(columns),
         modifier = Modifier.fillMaxSize(),
@@ -70,8 +74,7 @@ internal fun ShelfCollectionScreen(
         if (children.isNotEmpty() && books.isNotEmpty()) {
             item(key = "label_folders", span = { GridItemSpan(maxLineSpan) }) { SectionLabel(foldersLabel) }
         }
-        items(children, key = { it.id }) { shelf ->
-            val index = children.indexOf(shelf)
+        itemsIndexed(children, key = { _, shelf -> shelf.id }) { index, shelf ->
             Box(
                 Modifier
                     .fillMaxWidth()
@@ -92,8 +95,10 @@ internal fun ShelfCollectionScreen(
             if (children.isNotEmpty()) {
                 item(key = "label_files", span = { GridItemSpan(maxLineSpan) }) { SectionLabel(filesLabel) }
             }
-            items(books, key = { it.bookId }) { book -> bookCard(book) }
+            items(books, key = { it.bookId }, contentType = { "book" }) { book -> bookCard(book) }
         }
+    }
+    }
     }
     }
 }
