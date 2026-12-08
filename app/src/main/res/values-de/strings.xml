@@ -523,10 +523,10 @@
     <string name="about_play_version">Playstore-Version</string>
     <string name="about_version_name">Version %1$s</string>
     <string name="about_build_code">Build %1$s</string>
-    <string name="about_github_desc">Basiert auf Episteme von Aryan Raj. Originalen Quellcode durchsuchen, Sterne vergeben, Forken und Fehler berichten.</string>
+    <string name="about_github_desc">Quellcode dieser Version (AGPL-3.0). Basiert auf Episteme von Aryan Raj.</string>
     <string name="about_privacy_desc">Wie wir Ihre Daten verarbeiten.</string>
     <string name="about_terms_desc">Nutzungsbedingungen.</string>
-    <string name="about_licenses_desc">Benutzte quelloffene Bibliotheken.</string>
+    <string name="about_licenses_desc">AGPL-3.0-Lizenz, Episteme-Urheber und quelloffene Komponenten.</string>
     <string name="banner_importing_multiple">Importiere %1$d Bücher… Sie werden in Kürze in Ihrer Bibliothek erscheinen.</string>
     <string name="dialog_external_link_title">Externer Link</string>
     <string name="dialog_external_link_desc">Sie haben auf einen externen Link geklickt:\n\n%1$s\n\nWas möchten Sie tun?</string>
@@ -2115,6 +2115,14 @@
     <string name="server_error_certificate">Dem Zertifikat des Servers wird nicht vertraut. Installiere zuerst seine Zertifizierungsstelle auf diesem Gerät.</string>
     <string name="server_error_not_opds">Der Server antwortet, aber nicht mit einem Bücherkatalog. Prüfe die Adresse.</string>
     <string name="server_error_not_found">Unter dieser Adresse wurde kein Bücherkatalog gefunden. Prüfe die Adresse oder wähle \"OPDS-Katalog\" und gib die genaue OPDS-Adresse ein.</string>
+    <string name="licenses_show_full_text">Voller AGPL-3.0-Text</string>
+    <string name="licenses_show_notice">Hinweise</string>
+    <string name="eink_mode_title">E-Ink-Modus</string>
+    <string name="eink_mode_desc">Schwarz-weiße Oberfläche, keine Animationen, keine Texturen, schärfere Seiten. Für E-Ink-Displays.</string>
+    <string name="eink_refresh_title">Geisterbilder löschen</string>
+    <string name="eink_refresh_off">Aus</string>
+    <string name="eink_refresh_every_pages">Alle %1$d Seiten</string>
+    <string name="eink_refresh_now">Bildschirm jetzt auffrischen</string>
     <string name="app_background_title">Hintergrund</string>
     <string name="app_background_gradient">Verlauf</string>
     <string name="app_background_black">Einfarbig</string>

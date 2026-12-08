@@ -87,6 +87,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.os.LocaleListCompat
 import androidx.navigation.NavHostController
 import com.aryan.reader.data.RecentFileItem
+import com.aryan.reader.shared.EInkMode
 import com.aryan.reader.shared.formatMicrosUsd
 import com.aryan.reader.shared.ui.AppIcon
 import com.aryan.reader.shared.ui.SharedMobileAppDestination
@@ -733,7 +734,11 @@ fun AppThemeBottomSheet(
         onCustomThemeAdded = onCustomThemeAdded,
         onCustomThemeDeleted = onCustomThemeDeleted,
         onDismiss = onDismiss,
-        extraControls = { AppBackgroundStyleControls(appearanceMode = uiState.appThemeMode) },
+        extraControls = {
+            EInkModeControls()
+            // Backgrounds are forced flat in E-Ink mode, so the picker would do nothing there.
+            if (!EInkMode.enabled) AppBackgroundStyleControls(appearanceMode = uiState.appThemeMode)
+        },
     )
 }
 

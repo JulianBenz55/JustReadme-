@@ -129,6 +129,7 @@ open class MainActivity : AppCompatActivity() {
 
         LibraryColumnsStore.load(this)
         AppBackgroundStore.load(this)
+        EInkStore.load(this)
         ShelfOrderStore.load(this)
         SeriesViewPrefs.load(this)
         BookReviewStore.load(this)
@@ -233,6 +234,8 @@ open class MainActivity : AppCompatActivity() {
                                 DebugFpsGlobalOverlay(enabled = true)
                             }
                         }
+                        // E-Ink ghost clearing flash; draws nothing unless E-Ink mode is on.
+                        EInkRefreshOverlay()
                     }
                 }
             }

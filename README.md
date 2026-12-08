@@ -9,30 +9,13 @@
 
   <p><b>Based on <a href="https://github.com/Aryan-Raj3112/episteme">Episteme</a> by Aryan Raj.</b> Vellum is a personal fork; all credit for the original reader goes to the Episteme project.</p>
 
-  <a href="https://epistemereader.com"><img alt="Download from epistemereader.com" src="https://img.shields.io/badge/Download-epistemereader.com-2f6f5e?style=for-the-badge" height="44" align="absmiddle"/></a>&nbsp;&nbsp;<a href="https://f-droid.org/packages/com.aryan.reader.oss/"><img alt="Get it on F-Droid" src="https://f-droid.org/badge/get-it-on.png" height="66" align="absmiddle"/></a>&nbsp;<a href="https://play.google.com/store/apps/details?id=com.aryan.reader"><img alt="Get it on Google Play" src="https://upload.wikimedia.org/wikipedia/commons/7/78/Google_Play_Store_badge_EN.svg" height="44" align="absmiddle"/></a>&nbsp;&nbsp;<a href="https://apps.apple.com/us/app/episteme-pdf-ebook-reader/id6803775133"><img alt="Download on the App Store" src="https://upload.wikimedia.org/wikipedia/commons/3/3c/Download_on_the_App_Store_Badge.svg" height="44" align="absmiddle"/></a>&nbsp;&nbsp;&nbsp;<a href="https://apps.obtainium.imranr.dev/redirect.html?r=obtainium://add/https://github.com/Aryan-Raj3112/episteme"><img alt="Get it on Obtainium" src="https://raw.githubusercontent.com/ImranR98/Obtainium/main/assets/graphics/badge_obtainium.png" height="64" align="absmiddle"/></a>
-
 </div>
 
 <br/>
 
-<table>
-  <tr>
-    <td width="50%" align="center">
-      <img src="docs/EPISTEME.png" alt="Vellum Reader on mobile"/>
-      <br/>
-      <sub>Mobile</sub>
-    </td>
-    <td width="50%" align="center">
-      <img src="docs/EPISTEME_desktop.png" alt="Vellum Reader on desktop"/>
-      <br/>
-      <sub>Desktop</sub>
-    </td>
-  </tr>
-</table>
-
 ## Overview
 
-> **Based on Episteme.** Vellum is built on top of [Episteme](https://github.com/Aryan-Raj3112/episteme) ([epistemereader.com](https://epistemereader.com)) by Aryan Raj and is licensed under the same AGPL-3.0. Download links, translations, issues and support below point to the original Episteme project.
+> **Based on Episteme.** Vellum is built on top of [Episteme](https://github.com/Aryan-Raj3112/episteme) ([epistemereader.com](https://epistemereader.com)) by Aryan Raj and is licensed under the same AGPL-3.0. Translations and support links point to the original Episteme project.
 
 Vellum Reader (based on Episteme) is a customizable reader for documents, e-books, comics, and text-heavy files. The app is designed around local-first reading, deep typography controls, flexible layouts, and a consistent Kotlin Multiplatform core across mobile and desktop.
 
@@ -49,17 +32,9 @@ Available across supported editions unless noted in the edition table:
 * **Library tools:** Local folder sync, library organization, bookmarks, progress tracking, and file management.
 * **Accessibility:** System text-to-speech, app language selection, and reader settings that adapt to different reading preferences.
 
-## Editions
+## Distribution
 
-| Edition | Platform | Network access | Distribution | Notes |
-|---|---|---|---|---|
-| **Play Store** | Android | Online-capable | [Google Play](https://play.google.com/store/apps/details?id=com.aryan.reader) | Full Android release with proprietary extras such as ML Kit OCR, cloud sync, AI tools, cloud TTS, and PDF bubble zoom. |
-| **OSS** | Android | Online-capable | [epistemereader.com](https://epistemereader.com), [GitHub](https://github.com/Aryan-Raj3112/episteme/releases), [F-Droid](https://f-droid.org/packages/com.aryan.reader.oss/), [Obtainium](https://apps.obtainium.imranr.dev/redirect.html?r=obtainium://add/https://github.com/Aryan-Raj3112/episteme) | Fully open-source Android build with OPDS, downloadable fonts, and BYOK access to AI and cloud features. |
-| **OSS Offline** | Android | Offline-only | [epistemereader.com](https://epistemereader.com), [GitHub](https://github.com/Aryan-Raj3112/episteme/releases), [Obtainium](https://apps.obtainium.imranr.dev/redirect.html?r=obtainium://add/https://github.com/Aryan-Raj3112/episteme) | Open-source Android build with network permissions removed. |
-| **Standard** | Desktop (Linux, Windows) | Online-capable | [epistemereader.com](https://epistemereader.com), [GitHub](https://github.com/Aryan-Raj3112/episteme/releases) | Full-featured desktop release with the shared KMP reader core and online-capable services. |
-| **Offline** | Desktop (Linux, Windows) | Offline-only | [epistemereader.com](https://epistemereader.com), [GitHub](https://github.com/Aryan-Raj3112/episteme/releases) | Desktop build focused on local reading with online services disabled. |
-
-Future desktop platforms can use the same Standard and Offline model as support expands.
+This fork is built from source (GitHub Actions workflow in `.github/workflows`). The Play Store, F-Droid, App Store and epistemereader.com builds belong to the original Episteme project, not to this fork.
 
 ## Translations
 
@@ -67,14 +42,13 @@ Vellum Reader translations are managed through our [self-hosted Weblate instance
 
 <a href="https://translate.epistemereader.com/engage/episteme/"><img src="https://translate.epistemereader.com/widget/episteme/matrix-auto.svg" alt="Translation status"></a>
 
-Translation contributors are required to accept the Vellum Contributor License Agreement before submitting changes.
 
 ## Building from Source
 
 1. Clone the repository:
    ```bash
-   git clone https://github.com/Aryan-Raj3112/episteme.git
-   cd episteme
+   git clone <URL-dieses-Repositorys>
+   cd <Ordner>
    ```
 
 2. Build Android:
@@ -139,9 +113,15 @@ Help make Vellum Reader better:
 * Report bugs or request features via [GitHub Issues](https://github.com/Aryan-Raj3112/episteme/issues/new/choose)
 * Help translate [Vellum Reader](https://translate.epistemereader.com/engage/episteme/)
 * Share feedback in [Discussions](https://github.com/Aryan-Raj3112/episteme/discussions)
-* Leave a review on the [Google Play Store](https://play.google.com/store/apps/details?id=com.aryan.reader)
 * Tell a friend
 
 ## License
 
 Licensed under the GNU Affero General Public License v3.0 only (AGPL-3.0-only). See the [LICENSE](../LICENSE) file.
+
+## License and source code
+
+This project is a modified fork of [Episteme](https://github.com/Aryan-Raj3112/episteme) and is
+licensed under the **GNU AGPL v3 or later** (see [LICENSE](LICENSE)). Attribution, modification
+notice and third-party components are listed in [NOTICE.md](NOTICE.md). The app shows the source
+address and commit of each build under Info. Not an official Episteme product.

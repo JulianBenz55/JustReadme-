@@ -155,6 +155,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.platform.LocalContext
 import androidx.media3.common.util.UnstableApi
 import com.aryan.reader.ReaderEnd
+import com.aryan.reader.shared.toEInkTheme
 import com.aryan.reader.shared.AiDefinitionResult
 import com.aryan.reader.BuildConfig
 import com.aryan.reader.copyPlainTextToClipboard
@@ -268,6 +269,7 @@ import com.aryan.reader.shared.reader.mobileEpubCharacterDisplayProgress
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.sample
 import kotlinx.coroutines.flow.filter
@@ -1243,13 +1245,19 @@ fun EpubReaderHost(
     var customThemes by remember { mutableStateOf(loadCustomThemes(context)) }
     var globalTextureTransparency by remember { mutableFloatStateOf(loadGlobalTextureTransparency(context)) }
 
-    val activeTheme = remember(currentThemeId, customThemes) {
-        BuiltInThemes.find { it.id == currentThemeId }
+    val systemIsDark = isSystemInDarkTheme()
+    val eInkEnabled = com.aryan.reader.shared.EInkMode.enabled
+    val activeTheme = remember(currentThemeId, customThemes, eInkEnabled, systemIsDark) {
+        val chosen = BuiltInThemes.find { it.id == currentThemeId }
             ?: customThemes.find { it.id == currentThemeId }
             ?: BuiltInThemes[0]
+        // E-Ink: always a plain black-on-white (or white-on-black) page, never textures.
+        if (eInkEnabled) {
+            chosen.toEInkTheme(preferDark = systemIsDark)
+        } else {
+            chosen
+        }
     }
-
-    val systemIsDark = isSystemInDarkTheme()
     val isDarkTheme = if (activeTheme.id == "system") systemIsDark else activeTheme.isDark
 
     val effectiveBg = remember(activeTheme, systemIsDark) {
@@ -2863,6 +2871,12 @@ fun EpubReaderHost(
                     )
                 }
             }
+    }
+    // E-Ink: count settled page turns so the ghost-clearing flash can fire every N pages.
+    LaunchedEffect(paginatedPagerState) {
+        snapshotFlow { paginatedPagerState.settledPage }
+            .drop(1)
+            .collect { com.aryan.reader.shared.EInkMode.onPageTurn() }
     }
     // Reflowable EPUBs use the same measured paginator pages for tracking in every
     // render mode. In vertical mode we resolve the actual visible text locator back to

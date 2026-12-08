@@ -22,6 +22,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
@@ -60,18 +62,32 @@ fun ThemedBookCover(
     // Stable request identity: without remember, every recomposition builds a
     // new ImageRequest and Coil restarts the load (flicker + decode churn).
     // Coil sizes the decode to the laid-out AsyncImage automatically.
-    val coverRequest = remember(coverPath) {
+    val eInk = com.aryan.reader.shared.EInkMode.enabled
+    val coverRequest = remember(coverPath, eInk) {
         coverPath?.let { path ->
             ImageRequest.Builder(context)
                 .data(File(path))
                 .memoryCacheKey(path)
-                .crossfade(true)
+                // A fade-in only smears on E-Ink panels.
+                .crossfade(!eInk)
                 .allowHardware(true)
                 .build()
         }
     }
 
-    Box(modifier = modifier) {
+    Box(
+        modifier = modifier.then(
+            if (eInk) {
+                // Covers in high-contrast grayscale (also the generated fallback art).
+                Modifier.graphicsLayer {
+                    colorFilter = EInkPageColorFilter
+                    compositingStrategy = CompositingStrategy.Offscreen
+                }
+            } else {
+                Modifier
+            }
+        )
+    ) {
         // Generated art is only a fallback: composing it under an opaque
         // cover wastes a full gradient + text draw on every card.
         if (coverRequest != null && failedPath != coverPath) {

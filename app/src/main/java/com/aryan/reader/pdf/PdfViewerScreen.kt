@@ -24,6 +24,7 @@
 
 package com.aryan.reader.pdf
 
+import com.aryan.reader.shared.toEInkTheme
 import com.aryan.reader.shared.readerTabKind
 import com.aryan.reader.shared.ReaderTabKind
 import android.Manifest
@@ -128,6 +129,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -393,6 +395,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -484,10 +487,17 @@ fun PdfViewerScreen(
     var showInsufficientCreditsDialog by remember { mutableStateOf(false) }
     var poppedUpPanelBitmap by remember { mutableStateOf<Bitmap?>(null) }
 
-    val activeTheme = remember(currentThemeId, customThemes) {
-        PdfBuiltInThemes.find { it.id == currentThemeId }
+    val eInkEnabled = com.aryan.reader.shared.EInkMode.enabled
+    val activeTheme = remember(currentThemeId, customThemes, eInkEnabled) {
+        val chosen = PdfBuiltInThemes.find { it.id == currentThemeId }
             ?: customThemes.find { it.id == currentThemeId }
             ?: PdfBuiltInThemes[0]
+        // E-Ink: grayscale pages with boosted contrast instead of coloured paper or textures.
+        if (eInkEnabled) {
+            chosen.toEInkTheme(preferDark = false)
+        } else {
+            chosen
+        }
     }
     val isPdfDarkMode = activeTheme.isDark || activeTheme.id == "reverse"
     var pageAspectRatios by remember { mutableStateOf<List<Float>>(emptyList()) }
@@ -2306,6 +2316,13 @@ private fun PdfViewerScreenContent(
 
     LaunchedEffect(pagerState.currentPage) {
         Timber.d("Pager state changed: pagerState.currentPage is now ${pagerState.currentPage}")
+    }
+
+    // E-Ink: count settled page turns so the ghost-clearing flash can fire every N pages.
+    LaunchedEffect(pagerState) {
+        snapshotFlow { pagerState.settledPage }
+            .drop(1)
+            .collect { com.aryan.reader.shared.EInkMode.onPageTurn() }
     }
 
     LaunchedEffect(displayMode) {

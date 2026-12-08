@@ -75,6 +75,19 @@ android {
         }
         buildConfigField("boolean", "IS_PRO", "false")
         buildConfigField("boolean", "IS_OFFLINE", "true")
+
+        // AGPL-3.0 (sections 6 and 13): the app tells its users where the exact source code of
+        // this build lives. On GitHub Actions the repository and commit come from the environment
+        // of the build; local builds fall back to the upstream project this fork is based on.
+        val sourceRepository = System.getenv("GITHUB_REPOSITORY")?.takeIf { it.isNotBlank() }
+        val sourceCodeUrl = if (sourceRepository != null) {
+            "https://github.com/$sourceRepository"
+        } else {
+            "https://github.com/Aryan-Raj3112/episteme"
+        }
+        val sourceCodeCommit = System.getenv("GITHUB_SHA")?.takeIf { it.isNotBlank() } ?: ""
+        buildConfigField("String", "SOURCE_CODE_URL", "\"$sourceCodeUrl\"")
+        buildConfigField("String", "SOURCE_CODE_COMMIT", "\"$sourceCodeCommit\"")
     }
 
     flavorDimensions += "version"
@@ -315,14 +328,16 @@ dependencies {
     testImplementation("org.slf4j:slf4j-nop:2.0.17")
 }
 
+// JustReadMe: the upstream Episteme license-header template is intentionally NOT enforced here.
+// Files written for this fork carry "Copyright (C) 2026 Mulka" and Episteme files keep their
+// original notice; running spotlessApply with the upstream template would overwrite both.
+// See NOTICE.md for the attribution rules of this repository.
 spotless {
     kotlin {
         target("src/main/java/**/*.kt", "src/main/kotlin/**/*.kt")
-        licenseHeaderFile(rootProject.file("spotless/copyright.kt"))
     }
     cpp {
         target("src/main/cpp/mobi_jni_bridge.c", "src/main/cpp/Woff2Converter.cpp")
-        licenseHeaderFile(rootProject.file("spotless/copyright.kt"))
     }
 }
 

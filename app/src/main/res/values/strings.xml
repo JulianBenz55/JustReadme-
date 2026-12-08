@@ -1099,10 +1099,10 @@
     <!-- "GitHub" is a brand name — do not translate. -->
     <string name="about_github" translatable="false">GitHub</string>
     <!-- "GitHub" is a brand name — do not translate. -->
-    <string name="about_github_desc">Based on Episteme by Aryan Raj. Browse the original source code, star, fork, and report issues.</string>
+    <string name="about_github_desc">Source code of this version (AGPL-3.0). Based on Episteme by Aryan Raj.</string>
     <string name="about_privacy_desc">How we handle your data.</string>
     <string name="about_terms_desc">Usage terms and conditions.</string>
-    <string name="about_licenses_desc">Open source libraries used.</string>
+    <string name="about_licenses_desc">AGPL-3.0 licence, Episteme credits and open source components.</string>
     <!-- Import progress banner. %1$d = number of books being imported. Example: "Importing 3 books... They will appear in your Library shortly." -->
     <string name="banner_importing_multiple">Importing %1$d books… They will appear in your Library shortly.</string>
     <!-- Shared library mutation banner. %1$s = shelf name. Example: "Created shelf \"Favorites\"." -->
@@ -2895,6 +2895,15 @@
     <string name="server_error_certificate">The server\'s certificate is not trusted. Install its certificate authority on this device first.</string>
     <string name="server_error_not_opds">The server answered, but not with a book catalog. Check the address.</string>
     <string name="server_error_not_found">No book catalog found at this address. Check the address or choose \"OPDS catalog\" and enter the exact OPDS address.</string>
+    <string name="licenses_show_full_text">Full AGPL-3.0 text</string>
+    <string name="licenses_show_notice">Notice</string>
+    <string name="eink_mode_title">E-Ink mode</string>
+    <string name="eink_mode_desc">Black and white interface, no animations, no textures, sharper pages. Made for E-Ink screens.</string>
+    <string name="eink_refresh_title">Clear ghosting</string>
+    <string name="eink_refresh_off">Off</string>
+    <!-- Segmented choice for the ghost-clearing screen flash. %1$d = number of page turns between flashes. Example: "Every 10 pages". -->
+    <string name="eink_refresh_every_pages">Every %1$d pages</string>
+    <string name="eink_refresh_now">Refresh screen now</string>
     <string name="app_background_title">Background</string>
     <string name="app_background_gradient">Gradient</string>
     <string name="app_background_black">Solid</string>

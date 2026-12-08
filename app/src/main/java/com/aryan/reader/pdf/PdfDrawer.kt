@@ -187,12 +187,15 @@ internal fun pdfPagesTileColorFilter(
             val dr = (bgR - fgR) / 255f
             val dg = (bgG - fgG) / 255f
             val db = (bgB - fgB) / 255f
+            // Same E-Ink contrast stretch as PdfPageComposable so thumbnails match the pages.
+            val k = if (theme.id.startsWith("eink_")) 1.35f else 1f
+            val shift = 0.5f * (1f - k)
             ColorFilter.colorMatrix(
                 ColorMatrix(
                     floatArrayOf(
-                        dr * 0.2126f, dr * 0.7152f, dr * 0.0722f, 0f, fgR,
-                        dg * 0.2126f, dg * 0.7152f, dg * 0.0722f, 0f, fgG,
-                        db * 0.2126f, db * 0.7152f, db * 0.0722f, 0f, fgB,
+                        dr * 0.2126f * k, dr * 0.7152f * k, dr * 0.0722f * k, 0f, fgR + dr * 255f * shift,
+                        dg * 0.2126f * k, dg * 0.7152f * k, dg * 0.0722f * k, 0f, fgG + dg * 255f * shift,
+                        db * 0.2126f * k, db * 0.7152f * k, db * 0.0722f * k, 0f, fgB + db * 255f * shift,
                         0f, 0f, 0f, 1f, 0f,
                     )
                 )

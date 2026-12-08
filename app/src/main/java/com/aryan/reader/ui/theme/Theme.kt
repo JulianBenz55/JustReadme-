@@ -23,17 +23,21 @@ import android.content.res.Resources
 import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.LocalRippleConfiguration
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
 import com.materialkolor.PaletteStyle
 import androidx.compose.ui.platform.LocalContext
+import com.aryan.reader.shared.EInkMode
 import com.aryan.reader.shared.ui.withAppFontFamily
 import com.materialkolor.dynamicColorScheme
 import timber.log.Timber
@@ -114,6 +118,89 @@ private val darkScheme = darkColorScheme(
     surfaceContainerHighest = surfaceContainerHighestDark,
 )
 
+/**
+ * E-Ink palettes: pure black/white plus a few real gray steps. E-Ink panels show about 16 grays,
+ * so containers differ by clearly separated steps and every outline is solid and dark.
+ */
+private val eInkLightScheme = lightColorScheme(
+    primary = Color(0xFF000000),
+    onPrimary = Color(0xFFFFFFFF),
+    primaryContainer = Color(0xFFD0D0D0),
+    onPrimaryContainer = Color(0xFF000000),
+    secondary = Color(0xFF000000),
+    onSecondary = Color(0xFFFFFFFF),
+    secondaryContainer = Color(0xFFD0D0D0),
+    onSecondaryContainer = Color(0xFF000000),
+    tertiary = Color(0xFF000000),
+    onTertiary = Color(0xFFFFFFFF),
+    tertiaryContainer = Color(0xFFE0E0E0),
+    onTertiaryContainer = Color(0xFF000000),
+    error = Color(0xFF000000),
+    onError = Color(0xFFFFFFFF),
+    errorContainer = Color(0xFFD0D0D0),
+    onErrorContainer = Color(0xFF000000),
+    background = Color(0xFFFFFFFF),
+    onBackground = Color(0xFF000000),
+    surface = Color(0xFFFFFFFF),
+    onSurface = Color(0xFF000000),
+    surfaceVariant = Color(0xFFE0E0E0),
+    onSurfaceVariant = Color(0xFF111111),
+    outline = Color(0xFF000000),
+    outlineVariant = Color(0xFF555555),
+    scrim = Color(0xFF000000),
+    inverseSurface = Color(0xFF000000),
+    inverseOnSurface = Color(0xFFFFFFFF),
+    inversePrimary = Color(0xFFFFFFFF),
+    surfaceTint = Color(0xFF000000),
+    surfaceDim = Color(0xFFFFFFFF),
+    surfaceBright = Color(0xFFFFFFFF),
+    surfaceContainerLowest = Color(0xFFFFFFFF),
+    surfaceContainerLow = Color(0xFFF0F0F0),
+    surfaceContainer = Color(0xFFE6E6E6),
+    surfaceContainerHigh = Color(0xFFDADADA),
+    surfaceContainerHighest = Color(0xFFD0D0D0),
+)
+
+private val eInkDarkScheme = darkColorScheme(
+    primary = Color(0xFFFFFFFF),
+    onPrimary = Color(0xFF000000),
+    primaryContainer = Color(0xFF3A3A3A),
+    onPrimaryContainer = Color(0xFFFFFFFF),
+    secondary = Color(0xFFFFFFFF),
+    onSecondary = Color(0xFF000000),
+    secondaryContainer = Color(0xFF3A3A3A),
+    onSecondaryContainer = Color(0xFFFFFFFF),
+    tertiary = Color(0xFFFFFFFF),
+    onTertiary = Color(0xFF000000),
+    tertiaryContainer = Color(0xFF2A2A2A),
+    onTertiaryContainer = Color(0xFFFFFFFF),
+    error = Color(0xFFFFFFFF),
+    onError = Color(0xFF000000),
+    errorContainer = Color(0xFF3A3A3A),
+    onErrorContainer = Color(0xFFFFFFFF),
+    background = Color(0xFF000000),
+    onBackground = Color(0xFFFFFFFF),
+    surface = Color(0xFF000000),
+    onSurface = Color(0xFFFFFFFF),
+    surfaceVariant = Color(0xFF2A2A2A),
+    onSurfaceVariant = Color(0xFFEEEEEE),
+    outline = Color(0xFFFFFFFF),
+    outlineVariant = Color(0xFFAAAAAA),
+    scrim = Color(0xFF000000),
+    inverseSurface = Color(0xFFFFFFFF),
+    inverseOnSurface = Color(0xFF000000),
+    inversePrimary = Color(0xFF000000),
+    surfaceTint = Color(0xFFFFFFFF),
+    surfaceDim = Color(0xFF000000),
+    surfaceBright = Color(0xFF000000),
+    surfaceContainerLowest = Color(0xFF000000),
+    surfaceContainerLow = Color(0xFF111111),
+    surfaceContainer = Color(0xFF1C1C1C),
+    surfaceContainerHigh = Color(0xFF282828),
+    surfaceContainerHighest = Color(0xFF343434),
+)
+
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AppTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
@@ -122,15 +209,18 @@ fun AppTheme(
     contrastLevel: Double = 0.0,
     textDimFactor: Float = 1.0f,
     appFontFamily: FontFamily? = null,
+    eInk: Boolean = EInkMode.enabled,
     content: @Composable () -> Unit
 ) {
     val supportsDynamicColor = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
     val context = LocalContext.current
 
     val baseColorScheme = remember(
-        darkTheme, dynamicColor, supportsDynamicColor, seedColor, contrastLevel
+        darkTheme, dynamicColor, supportsDynamicColor, seedColor, contrastLevel, eInk
     ) {
         when {
+            // E-Ink always wins over dynamic/seed colours: colour only turns into muddy gray.
+            eInk -> if (darkTheme) eInkDarkScheme else eInkLightScheme
             seedColor != null -> dynamicColorScheme(
                 seedColor = seedColor,
                 isDark = darkTheme,
@@ -155,8 +245,9 @@ fun AppTheme(
         }
     }
 
-    val finalColorScheme = remember(baseColorScheme, textDimFactor) {
-        if (textDimFactor >= 1.0f) {
+    val finalColorScheme = remember(baseColorScheme, textDimFactor, eInk) {
+        // Dimming lowers contrast, which is the one thing E-Ink cannot afford.
+        if (eInk || textDimFactor >= 1.0f) {
             baseColorScheme
         } else {
             baseColorScheme.copy(
@@ -190,8 +281,14 @@ fun AppTheme(
     MaterialTheme(
         colorScheme = finalColorScheme,
         typography = appFontFamily?.let { AppTypography.withAppFontFamily(it) } ?: AppTypography,
-        content = content
-    )
+    ) {
+        if (eInk) {
+            // No ripple: the expanding wave is an animation that leaves ghosting on E-Ink.
+            CompositionLocalProvider(LocalRippleConfiguration provides null, content = content)
+        } else {
+            content()
+        }
+    }
 }
 
 /**

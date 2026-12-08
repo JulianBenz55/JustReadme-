@@ -1,3 +1,20 @@
+/*
+ * JustReadMe - modifications to Episteme Reader.
+ * Copyright (C) 2026 Mulka
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as
+ * published by the Free Software Foundation, either version 3 of the
+ * License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Affero General Public License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
 package com.aryan.reader
 
 import android.content.Context
@@ -30,6 +47,7 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.aryan.reader.shared.EInkMode
 
 /** How the library screens paint their background. */
 enum class AppBackgroundStyle(val id: String) {
@@ -88,6 +106,8 @@ internal fun appBackgroundBrush(
     appearanceMode: AppThemeMode,
 ): Brush {
     val base = appBackgroundBaseColor(appearanceMode, scheme)
+    // E-Ink: gradients turn into dithered noise on the panel, so always paint one flat colour.
+    if (EInkMode.enabled) return SolidColor(if (scheme.isDarkScheme()) Color.Black else Color.White)
     return when (style) {
         AppBackgroundStyle.GRADIENT -> Brush.verticalGradient(
             colorStops = arrayOf(

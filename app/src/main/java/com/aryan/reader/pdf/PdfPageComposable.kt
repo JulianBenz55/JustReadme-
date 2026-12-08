@@ -536,10 +536,14 @@ internal fun PdfPageComposable(
                 val lumG = 0.7152f
                 val lumB = 0.0722f
 
+                // E-Ink themes stretch the mid-tones around 50 % so thin, anti-aliased strokes
+                // reach full black/white on the panel. Other themes keep the plain mapping.
+                val eInkContrast = if (activeTheme.id.startsWith("eink_")) 1.35f else 1f
+                val eInkShift = 0.5f * (1f - eInkContrast)
                 val colorMatrix = floatArrayOf(
-                    dr * lumR, dr * lumG, dr * lumB, 0f, fgR,
-                    dg * lumR, dg * lumG, dg * lumB, 0f, fgG,
-                    db * lumR, db * lumG, db * lumB, 0f, fgB,
+                    dr * lumR * eInkContrast, dr * lumG * eInkContrast, dr * lumB * eInkContrast, 0f, fgR + dr * 255f * eInkShift,
+                    dg * lumR * eInkContrast, dg * lumG * eInkContrast, dg * lumB * eInkContrast, 0f, fgG + dg * 255f * eInkShift,
+                    db * lumR * eInkContrast, db * lumG * eInkContrast, db * lumB * eInkContrast, 0f, fgB + db * 255f * eInkShift,
                     0f, 0f, 0f, 1f, 0f
                 )
                 ColorFilter.colorMatrix(ColorMatrix(colorMatrix))
