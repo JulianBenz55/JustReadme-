@@ -116,16 +116,27 @@ fun SharedOpdsScreen(
         SharedOpdsCoverPlaceholder(entry, coverModifier)
     },
     mobileLayout: Boolean = false,
+    /** Follow state of the open feed; null hides the heart (feed has no books, or host has no follow support). */
+    isFeedFollowed: Boolean? = null,
+    onToggleFeedFollow: () -> Unit = {},
+    /** "Followed series" page (mobile). [followedSummary] null hides the entry on the catalog list. */
+    followedSummary: String? = null,
+    followedContent: (@Composable (onBack: () -> Unit) -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
+    var showFollowed by remember { mutableStateOf(false) }
     var selectedEntry by remember { mutableStateOf<OpdsEntry?>(null) }
     var showCatalogDialog by remember { mutableStateOf(false) }
     var editingCatalog by remember { mutableStateOf<OpdsCatalog?>(null) }
     var catalogToDelete by remember { mutableStateOf<OpdsCatalog?>(null) }
 
     Box(modifier.fillMaxSize()) {
-        if (!state.isViewingCatalog) {
+        if (showFollowed && followedContent != null) {
+            followedContent { showFollowed = false }
+        } else if (!state.isViewingCatalog) {
             SharedOpdsCatalogList(
+                followedSummary = followedSummary,
+                onOpenFollowed = { showFollowed = true },
                 catalogs = state.catalogs,
                 downloadLocation = state.downloadLocation,
                 syncedFolders = syncedFolders,
@@ -155,7 +166,9 @@ fun SharedOpdsScreen(
                 onStreamBook = { entry -> onStreamBook(entry, state.currentCatalog) },
                 onEntrySelected = { selectedEntry = it },
                 coverContent = coverContent,
-                mobileLayout = mobileLayout
+                mobileLayout = mobileLayout,
+                isFollowed = isFeedFollowed,
+                onToggleFollow = onToggleFeedFollow,
             )
         }
 
@@ -297,6 +310,8 @@ fun SharedOpdsScreen(
 
 @Composable
 private fun SharedOpdsCatalogList(
+    followedSummary: String?,
+    onOpenFollowed: () -> Unit,
     catalogs: List<OpdsCatalog>,
     downloadLocation: SharedOpdsDownloadLocation?,
     syncedFolders: List<SyncedFolder>,
@@ -315,6 +330,9 @@ private fun SharedOpdsCatalogList(
                 contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 88.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
+                if (followedSummary != null) {
+                    item(key = "followed") { SharedOpdsFollowedCard(followedSummary, onOpenFollowed) }
+                }
                 item(key = "download_location") {
                     SharedOpdsDownloadLocationCard(
                         downloadLocation = downloadLocation,
@@ -404,7 +422,9 @@ private fun SharedOpdsFeedView(
     onStreamBook: (OpdsEntry) -> Unit,
     onEntrySelected: (OpdsEntry) -> Unit,
     coverContent: @Composable (OpdsEntry, Modifier) -> Unit,
-    mobileLayout: Boolean
+    mobileLayout: Boolean,
+    isFollowed: Boolean? = null,
+    onToggleFollow: () -> Unit = {},
 ) {
     var showSearch by remember { mutableStateOf(false) }
     var query by remember { mutableStateOf("") }
@@ -505,6 +525,7 @@ private fun SharedOpdsFeedView(
                                 }
                             }
                         }
+                        if (isFollowed != null) SharedOpdsFollowButton(isFollowed, onToggleFollow)
                         if (state.searchUrlTemplate != null) {
                             IconButton(onClick = { showSearch = true }) {
                                 Icon(Icons.Default.Search, contentDescription = readerString("action_search", "Search"))

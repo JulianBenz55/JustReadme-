@@ -138,6 +138,14 @@ internal fun TagTrackingSettingsScreen(
                 onCheckedChange = { onSettingsChanged(settings.copy(autoAssignFinished = it)) },
             )
         }
+        item(key = "auto_close_tab") {
+            SettingsSwitchRow(
+                title = stringResource(R.string.tracking_auto_close_tab),
+                summary = stringResource(R.string.tracking_auto_close_tab_summary),
+                checked = settings.autoCloseFinishedTab,
+                onCheckedChange = { onSettingsChanged(settings.copy(autoCloseFinishedTab = it)) },
+            )
+        }
         item(key = "dwell_header") { SettingsHint(stringResource(R.string.tracking_dwell_title)) }
         items(DWELL_CHOICES_MS.size, key = { "dwell_${DWELL_CHOICES_MS[it]}" }) { index ->
             val ms = DWELL_CHOICES_MS[index]

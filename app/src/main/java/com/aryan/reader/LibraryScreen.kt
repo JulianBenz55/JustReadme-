@@ -354,6 +354,16 @@ fun OpdsTab(
         opdsViewModel.openCatalogById(id)
         com.aryan.reader.server.ServerOpenRequests.consume()
     }
+    // Series the user follows: heart in the feed, "Followed series" page, open requests from the start page.
+    val following = com.aryan.reader.opds.rememberOpdsFollowing(uiState) { follow ->
+        opdsViewModel.openCatalogFeed(follow.catalogId, follow.feedUrl)
+    }
+    val followRequest by com.aryan.reader.opds.OpdsFollowOpenRequests.request.collectAsStateWithLifecycle()
+    androidx.compose.runtime.LaunchedEffect(followRequest) {
+        val request = followRequest ?: return@LaunchedEffect
+        opdsViewModel.openCatalogFeed(request.catalogId, request.feedUrl)
+        com.aryan.reader.opds.OpdsFollowOpenRequests.consume()
+    }
     val coverImageLoader = rememberOpdsCoverImageLoader(uiState.currentCatalog)
     val sharedLibraryBooks = remember(localLibraryFiles) {
         localLibraryFiles.map(RecentFileItem::toSharedBookItem)
@@ -373,8 +383,15 @@ fun OpdsTab(
         onLoadNextPage = opdsViewModel::loadNextPage,
         onAddCatalog = opdsViewModel::addCatalog,
         onUpdateCatalog = opdsViewModel::updateCatalog,
-        onRemoveCatalog = { opdsViewModel.removeCatalog(it.id) },
+        onRemoveCatalog = {
+            com.aryan.reader.opds.OpdsFollowStore.get(context).removeCatalog(it.id)
+            opdsViewModel.removeCatalog(it.id)
+        },
         onDeleteCatalogStreams = onDeleteCatalogStreams,
+        isFeedFollowed = following.isFeedFollowed,
+        onToggleFeedFollow = following.onToggleFeedFollow,
+        followedSummary = following.summary,
+        followedContent = following.content,
         onDownloadBook = { entry, acquisition ->
             opdsViewModel.downloadBook(
                 entry, acquisition, context,

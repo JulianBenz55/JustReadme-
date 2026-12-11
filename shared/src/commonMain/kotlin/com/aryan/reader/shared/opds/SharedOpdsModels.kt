@@ -191,7 +191,9 @@ data class SharedOpdsScreenState(
     val isViewingCatalog: Boolean = false,
     val searchUrlTemplate: String? = null,
     val downloadingState: Map<String, SharedOpdsDownloadState> = emptyMap(),
-    val downloadLocation: SharedOpdsDownloadLocation? = null
+    val downloadLocation: SharedOpdsDownloadLocation? = null,
+    /** URL of the feed on screen (first page), used to follow it. */
+    val currentFeedUrl: String? = null,
 )
 
 data class OpdsStreamReference(

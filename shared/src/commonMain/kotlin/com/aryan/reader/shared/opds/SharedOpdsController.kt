@@ -77,6 +77,13 @@ class SharedOpdsController(
         fetchUrl(catalog.url, isPagination = false, emit = emit)
     }
 
+    /** Opens one feed of [catalog] directly (a followed series); back leaves the catalog. */
+    suspend fun openCatalogFeed(catalog: OpdsCatalog, feedUrl: String, emit: (SharedOpdsScreenState) -> Unit) {
+        urlStack.clear()
+        state = state.copy(searchUrlTemplate = null, currentCatalog = catalog)
+        fetchUrl(feedUrl, isPagination = false, emit = emit)
+    }
+
     suspend fun openFeedUrl(url: String, emit: (SharedOpdsScreenState) -> Unit) {
         fetchUrl(url, isPagination = false, emit = emit)
     }
@@ -98,6 +105,7 @@ class SharedOpdsController(
             state = state.copy(
                 isViewingCatalog = false,
                 currentFeed = null,
+                currentFeedUrl = null,
                 searchUrlTemplate = null,
                 currentCatalog = null
             )
@@ -170,6 +178,7 @@ class SharedOpdsController(
                 state.copy(
                     isLoading = false,
                     currentFeed = newFeed,
+                    currentFeedUrl = url,
                     searchUrlTemplate = template
                 )
             }

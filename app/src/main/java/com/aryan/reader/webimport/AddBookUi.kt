@@ -23,13 +23,6 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Folder
-import androidx.compose.material.icons.filled.Translate
-import androidx.compose.material.icons.filled.FolderSpecial
-import androidx.compose.material.icons.filled.Book
-import androidx.compose.material.icons.filled.Sync
-import androidx.compose.material.icons.outlined.FileOpen
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -63,17 +56,15 @@ import kotlin.coroutines.cancellation.CancellationException
 
 internal enum class WebImportMode { BROWSER, NOVEL, FEED }
 
-/** The "+" menu of the library: every way to bring a book into the app. */
+/**
+ * Sheet version of the add menu. The start page uses [LibraryAddFabMenu]; this stays as the
+ * fallback for hosts without the FAB slot and shares its options, so icons cannot drift apart.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun AddBookSheet(
     onDismiss: () -> Unit,
-    onLocalFile: () -> Unit,
-    onDirectory: () -> Unit,
-    onBrowser: () -> Unit,
-    onNovel: () -> Unit,
-    onFeed: () -> Unit,
-    onOnlineLibrary: () -> Unit,
+    onOption: (AddBookOption) -> Unit,
 ) {
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(Modifier.navigationBarsPadding().padding(bottom = 16.dp)) {
@@ -82,12 +73,10 @@ internal fun AddBookSheet(
                 style = MaterialTheme.typography.titleLarge,
                 modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
             )
-            AddMenuRow(Icons.Outlined.FileOpen, R.string.add_from_file, R.string.add_from_file_hint, onLocalFile)
-            AddMenuRow(Icons.Default.Folder, R.string.add_from_directory, R.string.add_from_directory_hint, onDirectory)
-            AddMenuRow(Icons.Default.Translate, R.string.add_from_browser, R.string.add_from_browser_hint, onBrowser)
-            AddMenuRow(Icons.Default.Book, R.string.add_from_novel, R.string.add_from_novel_hint, onNovel)
-            AddMenuRow(Icons.Default.Sync, R.string.add_from_feed, R.string.add_from_feed_hint, onFeed)
-            AddMenuRow(Icons.Default.FolderSpecial, R.string.add_online_library, R.string.add_online_library_hint, onOnlineLibrary)
+            // Reversed: the FAB menu lists the most used action last, the sheet wants it first.
+            AddBookOption.entries.asReversed().forEach { option ->
+                AddMenuRow(option.icon, option.label, option.hint) { onOption(option) }
+            }
         }
     }
 }

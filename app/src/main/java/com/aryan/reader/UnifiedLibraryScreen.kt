@@ -393,6 +393,33 @@ fun UnifiedLibraryScreen(
         }
     }
 
+    // Chapters the background check saved into the app's inbox (no synced folder set): import them now.
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        val files = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            com.aryan.reader.opds.OpdsFollowInbox.takePending(context)
+        }
+        if (files.isNotEmpty()) viewModel.onFilesSelected(files.map { android.net.Uri.fromFile(it) })
+    }
+
+    /** Runs the action picked in the "+" FAB menu (the menu has already closed itself). */
+    fun handleAddBookOption(option: com.aryan.reader.webimport.AddBookOption) {
+        when (option) {
+            com.aryan.reader.webimport.AddBookOption.LOCAL_FILE -> launchDocumentPicker {
+                filePicker.launch(if (uiState.useStrictFileFilter) MainViewModel.SUPPORTED_MIME_TYPES else arrayOf("*/*"))
+            }
+            com.aryan.reader.webimport.AddBookOption.DIRECTORY -> launchDocumentPicker { folderPicker.launch(null) }
+            com.aryan.reader.webimport.AddBookOption.BROWSER -> showWebSources = true
+            com.aryan.reader.webimport.AddBookOption.NOVEL ->
+                webImportMode = com.aryan.reader.webimport.WebImportMode.NOVEL
+            com.aryan.reader.webimport.AddBookOption.FEED ->
+                webImportMode = com.aryan.reader.webimport.WebImportMode.FEED
+            com.aryan.reader.webimport.AddBookOption.ONLINE_LIBRARY -> {
+                selectedShelfId = null
+                viewModel.setUnifiedLibrarySection(UnifiedLibrarySection.CATALOGS.persistedValue)
+            }
+        }
+    }
+
     fun exportAnnotations(item: RecentFileItem, format: AnnotationExportFormat) {
         viewModel.prepareAnnotationExport(item, format) { prepared ->
             pendingAnnotationExportText = prepared.contents
@@ -644,6 +671,15 @@ fun UnifiedLibraryScreen(
             addAudiobookDescription = stringResource(R.string.listen_add),
             newShelfLabel = stringResource(R.string.fab_new_shelf),
             onImport = { showAddBookMenu = true },
+            homeFloatingActionButton = {
+                com.aryan.reader.webimport.LibraryAddFabMenu(
+                    expanded = showAddBookMenu,
+                    onExpandedChange = { showAddBookMenu = it },
+                    onOption = ::handleAddBookOption,
+                )
+            },
+            fabMenuExpanded = showAddBookMenu,
+            onFabMenuDismiss = { showAddBookMenu = false },
             onAddAudiobook = { showAudiobookAddSheet = true },
             onNewShelf = viewModel::showCreateShelfDialog,
             canPullToSync = canPullToSync,
@@ -780,8 +816,14 @@ fun UnifiedLibraryScreen(
             },
             sectionContent = { displayedSection, padding ->
             when (displayedSection) {
-                UnifiedLibrarySection.HOME -> UnifiedLibraryHome(
-                    modifier = Modifier.padding(padding),
+                UnifiedLibrarySection.HOME -> androidx.compose.foundation.layout.Column(Modifier.padding(padding)) {
+                    // Chapters of followed catalog series that appeared since the user last looked.
+                    com.aryan.reader.opds.OpdsHomeUpdatesStrip(onOpenSeries = { follow ->
+                        com.aryan.reader.opds.OpdsFollowOpenRequests.open(follow)
+                        viewModel.setUnifiedLibrarySection(UnifiedLibrarySection.CATALOGS.persistedValue)
+                    })
+                    UnifiedLibraryHome(
+                    modifier = Modifier.weight(1f),
                     books = visibleBooks,
                     continueReading = continueReading,
                     filter = filter,
@@ -817,6 +859,7 @@ fun UnifiedLibraryScreen(
                         }
                     },
                 )
+                }
                 UnifiedLibrarySection.AUDIOBOOKS -> AudiobooksLibrarySection(
                     modifier = Modifier.padding(padding),
                     audiobooks = importedAudiobooks,
@@ -1088,36 +1131,6 @@ fun UnifiedLibraryScreen(
     }
     if (showBackupDialog) {
         BackupDialog(onDismiss = { showBackupDialog = false })
-    }
-    if (showAddBookMenu) {
-        com.aryan.reader.webimport.AddBookSheet(
-            onDismiss = { showAddBookMenu = false },
-            onLocalFile = {
-                showAddBookMenu = false
-                launchDocumentPicker { filePicker.launch(if (uiState.useStrictFileFilter) MainViewModel.SUPPORTED_MIME_TYPES else arrayOf("*/*")) }
-            },
-            onDirectory = {
-                showAddBookMenu = false
-                launchDocumentPicker { folderPicker.launch(null) }
-            },
-            onBrowser = {
-                showAddBookMenu = false
-                showWebSources = true
-            },
-            onNovel = {
-                showAddBookMenu = false
-                webImportMode = com.aryan.reader.webimport.WebImportMode.NOVEL
-            },
-            onFeed = {
-                showAddBookMenu = false
-                webImportMode = com.aryan.reader.webimport.WebImportMode.FEED
-            },
-            onOnlineLibrary = {
-                showAddBookMenu = false
-                selectedShelfId = null
-                viewModel.setUnifiedLibrarySection(UnifiedLibrarySection.CATALOGS.persistedValue)
-            },
-        )
     }
     if (showWebSources) {
         com.aryan.reader.webimport.WebSourcesDialog(

@@ -2274,4 +2274,32 @@
     <string name="reader_end_last_in_library">Das war der letzte Band in deiner Bibliothek.</string>
     <string name="reader_end_stay">Hier bleiben</string>
     <string name="reader_end_leave">Zur Bibliothek</string>
+
+    <!-- FAB-Menü auf der Startseite -->
+    <string name="fab_menu_toggle">Menü zum Hinzufügen von Büchern</string>
+    <string name="fab_menu_expanded">Geöffnet</string>
+    <string name="fab_menu_collapsed">Geschlossen</string>
+    <string name="fab_menu_close">Menü schließen</string>
+    <string name="tracking_auto_close_tab">Fertig gelesene Tabs automatisch schließen</string>
+    <string name="tracking_auto_close_tab_summary">Ist eine Datei bis zum Ende gelesen, schließt sich ihr Tab, sobald du das Buch verlässt. Die letzte Seite bleibt offen, solange du darauf bist.</string>
+
+    <!-- Gefolgte Katalog-Serien -->
+    <string name="opds_follow">Serie folgen</string>
+    <string name="opds_unfollow">Nicht mehr folgen</string>
+    <string name="opds_followed_title">Gefolgte Serien</string>
+    <string name="opds_followed_summary">%1$d Serien · %2$d neu</string>
+    <string name="opds_followed_summary_none">%1$d Serien · alles aktuell</string>
+    <string name="opds_followed_check_now">Nach neuen Kapiteln suchen</string>
+    <string name="opds_followed_empty">Du folgst noch keiner Serie. Öffne eine Serie in einem Katalog und tippe auf das Herz.</string>
+    <string name="opds_followed_error">Letzte Prüfung fehlgeschlagen</string>
+    <string name="opds_followed_setting_up">Wird eingerichtet …</string>
+    <string name="opds_followed_up_to_date">Alles aktuell</string>
+    <string name="opds_followed_new_count">%d neu</string>
+    <string name="opds_followed_downloaded">Heruntergeladen</string>
+    <string name="opds_followed_mark_seen">Als gesehen markieren</string>
+    <string name="opds_followed_mark_all_seen">Alle als gesehen markieren</string>
+    <string name="opds_followed_more">+%d weitere</string>
+    <string name="opds_followed_show_on_home">Neue Kapitel auf der Startseite zeigen</string>
+    <string name="opds_followed_auto_download">Neue Kapitel automatisch herunterladen</string>
+    <string name="opds_home_new_chapters">Neue Kapitel</string>
 </resources>

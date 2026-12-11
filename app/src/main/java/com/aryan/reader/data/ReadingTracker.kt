@@ -41,6 +41,8 @@ data class TagTrackingSettings(
     val rereadMode: RereadMode = RereadMode.KEEP_FINISHED,
     val autoAssignReading: Boolean = true,
     val autoAssignFinished: Boolean = true,
+    /** Close a book's reader tab once the file is read to the end (when the user leaves the book). */
+    val autoCloseFinishedTab: Boolean = true,
     /** Minimum time a page must be visible before it counts as read. */
     val minPageDwellMs: Long = ReadPageGate.DEFAULT_MIN_DWELL_MS
 )
@@ -58,6 +60,7 @@ class TagTrackingSettingsStore(context: Context) {
             rereadMode = mode,
             autoAssignReading = prefs.getBoolean(KEY_AUTO_READING, true),
             autoAssignFinished = prefs.getBoolean(KEY_AUTO_FINISHED, true),
+            autoCloseFinishedTab = prefs.getBoolean(KEY_AUTO_CLOSE_TAB, true),
             minPageDwellMs = prefs.getLong(KEY_MIN_DWELL, ReadPageGate.DEFAULT_MIN_DWELL_MS).coerceIn(500L, 60_000L)
         )
     }
@@ -68,6 +71,7 @@ class TagTrackingSettingsStore(context: Context) {
             .putString(KEY_REREAD_MODE, settings.rereadMode.name)
             .putBoolean(KEY_AUTO_READING, settings.autoAssignReading)
             .putBoolean(KEY_AUTO_FINISHED, settings.autoAssignFinished)
+            .putBoolean(KEY_AUTO_CLOSE_TAB, settings.autoCloseFinishedTab)
             .putLong(KEY_MIN_DWELL, settings.minPageDwellMs)
             .apply()
     }
@@ -85,6 +89,7 @@ class TagTrackingSettingsStore(context: Context) {
         const val KEY_REREAD_MODE = "reread_mode"
         const val KEY_AUTO_READING = "auto_assign_reading"
         const val KEY_AUTO_FINISHED = "auto_assign_finished"
+        const val KEY_AUTO_CLOSE_TAB = "auto_close_finished_tab"
         const val KEY_MIN_DWELL = "min_page_dwell_ms"
     }
 }
@@ -144,7 +149,9 @@ class ReadingTracker(
         if (progress.isNaN() || progress <= 0f) return
         val p = progress.coerceIn(0f, 100f)
         try {
-            database.withTransaction { process(bookId, p, now) }
+            val justFinished = database.withTransaction { process(bookId, p, now) }
+            // Announced only after the transaction committed, so listeners never see a half-saved pass.
+            if (justFinished) BookFinishedEvents.emit(bookId)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -153,8 +160,9 @@ class ReadingTracker(
         }
     }
 
-    private suspend fun process(bookId: String, p: Float, now: Long) {
-        if (recentFileDao.getFileByBookId(bookId) == null) return
+    /** @return true when this update completed a reading pass (the file was read to the end). */
+    private suspend fun process(bookId: String, p: Float, now: Long): Boolean {
+        if (recentFileDao.getFileByBookId(bookId) == null) return false
         val settings = settingsStore.read()
 
         val latest = trackingDao.getLatestSession(bookId)
@@ -162,7 +170,7 @@ class ReadingTracker(
             !ReadingTrackingRules.startsNewPass(latestPassFinished = true, progress = p)
         ) {
             // Still lingering at the end of a finished pass: nothing to track.
-            return
+            return false
         }
         val openSession = latest?.takeIf { it.finishedAt == null }
         val finishedBefore = trackingDao.countFinishedSessions(bookId)
@@ -212,9 +220,11 @@ class ReadingTracker(
             updated = updated.copy(readingAwardedAt = now)
         }
 
+        var justFinished = false
         if (updated.finishedAt == null) {
             if (ReadingTrackingRules.isFinishConfirmed(previousMax, p, previousEndReachedAt, now)) {
                 updated = updated.copy(finishedAt = now)
+                justFinished = true
                 if (finishedTag != null) {
                     addTag(bookId, finishedTag.id, REASON_FINISHED, p, updated.id, now)
                     if (readingTag != null) {
@@ -230,6 +240,7 @@ class ReadingTracker(
         }
 
         trackingDao.updateSession(updated)
+        return justFinished
     }
 
     private suspend fun addTag(bookId: String, tagId: String, reason: String, progress: Float, sessionId: Long, now: Long) {

@@ -63,6 +63,10 @@ class MyApplication : Application(), ImageLoaderFactory, Configuration.Provider 
         // retains an Activity.  MainViewModel supplies the signed-in Pro and
         // sync-enabled eligibility once Firebase entitlement is known.
         CloudFolderHeadListenerCoordinator.install(this)
+        // Followed catalog series: keep the background check scheduled (unique work, cheap to repeat).
+        if (com.aryan.reader.opds.OpdsFollowStore.get(this).follows.value.isNotEmpty()) {
+            com.aryan.reader.opds.OpdsFollowWorker.schedule(this)
+        }
         if (BuildConfig.DEBUG) {
             Timber.plant(Timber.DebugTree())
             WebView.setWebContentsDebuggingEnabled(true)

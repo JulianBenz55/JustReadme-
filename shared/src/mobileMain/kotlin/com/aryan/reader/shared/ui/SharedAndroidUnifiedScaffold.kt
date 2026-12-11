@@ -23,6 +23,8 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
@@ -38,6 +40,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.ui.graphics.Color
@@ -68,6 +71,14 @@ fun SharedAndroidUnifiedScaffold(
     onRefresh: () -> Unit = {},
     /** Floats over the content, bottom centre; replaces the FAB while a selection is active. */
     selectionToolbar: (@Composable () -> Unit)? = null,
+    /**
+     * Replaces the plain "+" FAB of the start page (e.g. with an expanding FAB menu). When the
+     * host's menu is open it reports that through [fabMenuExpanded] so the scaffold can dim the
+     * content behind it; a tap on the scrim calls [onFabMenuDismiss].
+     */
+    homeFloatingActionButton: (@Composable () -> Unit)? = null,
+    fabMenuExpanded: Boolean = false,
+    onFabMenuDismiss: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     Scaffold(
@@ -83,8 +94,12 @@ fun SharedAndroidUnifiedScaffold(
         floatingActionButton = if (showFloatingActionButton && selectionToolbar == null) {
             {
                 when (section) {
-                    MobileUnifiedLibrarySection.HOME -> FloatingActionButton(onClick = onImport, modifier = Modifier.testTag("UnifiedLibraryImport")) {
-                        Icon(Icons.Default.Add, importDescription)
+                    MobileUnifiedLibrarySection.HOME -> if (homeFloatingActionButton != null) {
+                        homeFloatingActionButton()
+                    } else {
+                        FloatingActionButton(onClick = onImport, modifier = Modifier.testTag("UnifiedLibraryImport")) {
+                            Icon(Icons.Default.Add, importDescription)
+                        }
                     }
                     MobileUnifiedLibrarySection.AUDIOBOOKS -> FloatingActionButton(onClick = onAddAudiobook, modifier = Modifier.testTag("UnifiedLibraryAddAudiobook")) {
                         Icon(Icons.Default.Add, addAudiobookDescription)
@@ -125,6 +140,18 @@ fun SharedAndroidUnifiedScaffold(
             } else {
                 sectionContent(displayedSection, padding)
             }
+        }
+        if (fabMenuExpanded && section == MobileUnifiedLibrarySection.HOME) {
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.32f))
+                    .clickable(
+                        interactionSource = null,
+                        indication = null,
+                        onClick = onFabMenuDismiss,
+                    ),
+            )
         }
         selectionToolbar?.let { toolbar ->
             Box(

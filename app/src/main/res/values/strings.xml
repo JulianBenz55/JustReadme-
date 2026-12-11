@@ -3055,4 +3055,32 @@
     <string name="reader_end_last_in_library">That was the last volume in your library.</string>
     <string name="reader_end_stay">Stay here</string>
     <string name="reader_end_leave">Back to library</string>
+
+    <!-- FAB menu on the start page -->
+    <string name="fab_menu_toggle">Add book menu</string>
+    <string name="fab_menu_expanded">Expanded</string>
+    <string name="fab_menu_collapsed">Collapsed</string>
+    <string name="fab_menu_close">Close menu</string>
+    <string name="tracking_auto_close_tab">Close finished tabs automatically</string>
+    <string name="tracking_auto_close_tab_summary">When a file is read to the end, its tab closes as soon as you leave the book. The last page stays open while you are still on it.</string>
+
+    <!-- Followed catalog series -->
+    <string name="opds_follow">Follow series</string>
+    <string name="opds_unfollow">Stop following</string>
+    <string name="opds_followed_title">Followed series</string>
+    <string name="opds_followed_summary">%1$d series · %2$d new</string>
+    <string name="opds_followed_summary_none">%1$d series · up to date</string>
+    <string name="opds_followed_check_now">Check for new chapters</string>
+    <string name="opds_followed_empty">You are not following any series yet. Open a series in a catalog and tap the heart.</string>
+    <string name="opds_followed_error">Could not check the last time</string>
+    <string name="opds_followed_setting_up">Setting up…</string>
+    <string name="opds_followed_up_to_date">Up to date</string>
+    <string name="opds_followed_new_count">%d new</string>
+    <string name="opds_followed_downloaded">Downloaded</string>
+    <string name="opds_followed_mark_seen">Mark as seen</string>
+    <string name="opds_followed_mark_all_seen">Mark all as seen</string>
+    <string name="opds_followed_more">+%d more</string>
+    <string name="opds_followed_show_on_home">Show new chapters on the start page</string>
+    <string name="opds_followed_auto_download">Download new chapters automatically</string>
+    <string name="opds_home_new_chapters">New chapters</string>
 </resources>

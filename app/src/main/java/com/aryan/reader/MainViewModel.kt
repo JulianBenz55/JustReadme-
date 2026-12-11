@@ -76,7 +76,9 @@ import com.aryan.reader.data.RecentFileItem
 import com.aryan.reader.data.TAG_TYPE_CUSTOM
 import com.aryan.reader.data.TAG_TYPE_SYSTEM
 import com.aryan.reader.data.TagTrackingSettings
+import com.aryan.reader.data.FinishedTabAutoCloser
 import com.aryan.reader.data.TagTrackingSettingsStore
+import com.aryan.reader.data.autoCloseFinishedTabs
 import com.aryan.reader.data.RecentFilesRepository
 import com.aryan.reader.data.RemoteConfigRepository
 import com.aryan.reader.data.ShelfMetadata
@@ -1911,6 +1913,18 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
 
     init {
         Timber.d("ViewModel instance created.")
+
+        // A file read to the end closes its reader tab once the user leaves the book.
+        viewModelScope.autoCloseFinishedTabs(
+            closer = FinishedTabAutoCloser(
+                isEnabled = { tagTrackingSettingsStore.read().autoCloseFinishedTab },
+                isTabOpen = { id ->
+                    ReaderTabKind.entries.any { kind -> id in _internalState.value.tabState.group(kind).openBookIds }
+                },
+                closeTab = ::closeTabFromLibrary,
+            ),
+            selectedBookId = _internalState.map { it.selectedBookId }.distinctUntilChanged(),
+        )
 
         // Library readiness drives the splash gate and defers heavy startup
         // work. Timeout guarantees the gate passes even on a slow DB.

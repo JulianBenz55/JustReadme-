@@ -2,17 +2,9 @@ package com.aryan.reader.opds
 
 import android.app.Application
 import android.content.Context
-import android.content.Intent
 import android.net.Uri
-import androidx.documentfile.provider.DocumentFile
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import androidx.work.Data
-import androidx.work.ExistingWorkPolicy
-import androidx.work.BackoffPolicy
-import androidx.work.OneTimeWorkRequestBuilder
-import com.aryan.reader.FolderSyncWorker
-import com.aryan.reader.SafeWorkManager
 import com.aryan.reader.R
 import com.aryan.reader.shared.opds.SharedOpdsController
 import com.aryan.reader.shared.opds.SharedOpdsDownloadLocation
@@ -145,63 +137,10 @@ class OpdsViewModel(application: Application) : AndroidViewModel(application) {
         location: SharedOpdsDownloadLocation,
         source: File,
         acquisition: OpdsAcquisition
-    ): String? {
-        val folderUriString = location.folderUriString ?: return null
-        return runCatching {
-            val folderUri = Uri.parse(folderUriString)
-            runCatching {
-                context.contentResolver.takePersistableUriPermission(
-                    folderUri,
-                    Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
-                )
-            }.getOrThrow()
-            val tree = DocumentFile.fromTreeUri(context, folderUri) ?: return null
-            if (!tree.isDirectory) return null
-            val uniqueName = uniqueFolderFileName(tree, source.name)
-            val mimeType = acquisition.mimeType.takeIf { it.isNotBlank() } ?: "application/octet-stream"
-            val created = tree.createFile(mimeType, uniqueName) ?: return null
-            context.contentResolver.openOutputStream(created.uri)?.use { output ->
-                source.inputStream().use { input -> input.copyTo(output) }
-            } ?: return null
-            source.delete()
-            location.folderName?.takeIf { it.isNotBlank() } ?: tree.name.orEmpty()
-        }.getOrNull()
-    }
+    ): String? = OpdsDownloadFiles.saveToSyncedFolder(context, location, source, acquisition)
 
-    private fun uniqueFolderFileName(tree: DocumentFile, preferredName: String): String {
-        var candidate = preferredName
-        var suffix = 1
-        val stem = preferredName.substringBeforeLast('.', preferredName)
-        val extension = preferredName.substringAfterLast('.', missingDelimiterValue = "").takeIf { it.isNotBlank() }
-        while (tree.findFile(candidate) != null) {
-            candidate = if (extension == null) "${stem}_$suffix" else "${stem}_$suffix.$extension"
-            suffix++
-        }
-        return candidate
-    }
-
-    private fun triggerFolderScan(context: Context, folderUriString: String?) {
-        if (folderUriString.isNullOrBlank()) return
-        val data = Data.Builder()
-            .putBoolean(FolderSyncWorker.KEY_METADATA_ONLY, false)
-            .putString(FolderSyncWorker.KEY_TARGET_FOLDER_URI, folderUriString)
-            .build()
-        val request = OneTimeWorkRequestBuilder<FolderSyncWorker>()
-            .setInputData(data)
-            // Retry timing only; local indexing is offline-capable so no constraints.
-            .setBackoffCriteria(
-                BackoffPolicy.EXPONENTIAL,
-                30L,
-                java.util.concurrent.TimeUnit.SECONDS
-            )
-            .build()
-        SafeWorkManager.enqueueUniqueWork(
-            context,
-            FolderSyncWorker.WORK_NAME_ONETIME,
-            ExistingWorkPolicy.REPLACE,
-            request
-        )
-    }
+    private fun triggerFolderScan(context: Context, folderUriString: String?) =
+        OpdsDownloadFiles.triggerFolderScan(context, folderUriString)
 
     fun setDownloadLocation(location: SharedOpdsDownloadLocation) {
         emitState(controller.setDownloadLocation(location))
@@ -238,6 +177,13 @@ class OpdsViewModel(application: Application) : AndroidViewModel(application) {
     fun openCatalogById(id: String) {
         emitState(controller.reloadCatalogs())
         repository.loadCatalogs().firstOrNull { it.id == id }?.let { openCatalog(it) }
+    }
+
+    /** Opens a followed series: its feed in its catalog (with that catalog's login). */
+    fun openCatalogFeed(catalogId: String, feedUrl: String) {
+        emitState(controller.reloadCatalogs())
+        val catalog = repository.loadCatalogs().firstOrNull { it.id == catalogId } ?: return
+        viewModelScope.launch { controller.openCatalogFeed(catalog, feedUrl, ::emitState) }
     }
 
     fun openFeedUrl(url: String) {
