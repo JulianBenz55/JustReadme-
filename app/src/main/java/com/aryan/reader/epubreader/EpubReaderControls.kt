@@ -1632,7 +1632,7 @@ fun AutoScrollControls(
                                         )
                                         val steps = ((safeMax - minSpeed) / 0.1f).roundToInt() - 1
 
-                                        Slider(
+                                        ThumbTrackSlider(
                                             value = speed,
                                             onValueChange = { onSpeedChange((it * 10f).roundToInt() / 10f) },
                                             valueRange = minSpeed..safeMax,
@@ -2331,7 +2331,7 @@ fun TtsOverlayControls(
                                     ) {
                                         Icon(Icons.Default.Remove, contentDescription = null, modifier = Modifier.size(18.dp))
                                     }
-                                    Slider(
+                                    ThumbTrackSlider(
                                         value = rate,
                                         onValueChange = { rate = it },
                                         onValueChangeFinished = saveAndApply,
@@ -2400,7 +2400,7 @@ fun TtsOverlayControls(
                                     ) {
                                         Icon(Icons.Default.Remove, contentDescription = null, modifier = Modifier.size(18.dp))
                                     }
-                                    Slider(
+                                    ThumbTrackSlider(
                                         value = pitch,
                                         onValueChange = { pitch = it },
                                         onValueChangeFinished = saveAndApply,
