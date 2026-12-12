@@ -1645,9 +1645,7 @@ fun AutoScrollControls(
                                                         .background(MaterialTheme.colorScheme.primary, CircleShape)
                                                 )
                                             },
-                                            track = { sliderState ->
-                                                val fraction = (sliderState.value - sliderState.valueRange.start) /
-                                                        (sliderState.valueRange.endInclusive - sliderState.valueRange.start)
+                                            track = { fraction ->
                                                 Box(
                                                     modifier = Modifier
                                                         .fillMaxWidth()
@@ -2344,11 +2342,7 @@ fun TtsOverlayControls(
                                                     .background(MaterialTheme.colorScheme.primary, CircleShape)
                                             )
                                         },
-                                        track = { sliderState ->
-                                            val range = sliderState.valueRange.endInclusive - sliderState.valueRange.start
-                                            val fraction = if (range == 0f) 0f else {
-                                                ((sliderState.value - sliderState.valueRange.start) / range).coerceIn(0f, 1f)
-                                            }
+                                        track = { fraction ->
                                             Box(
                                                 modifier = Modifier
                                                     .fillMaxWidth()
@@ -2413,11 +2407,7 @@ fun TtsOverlayControls(
                                                     .background(MaterialTheme.colorScheme.primary, CircleShape)
                                             )
                                         },
-                                        track = { sliderState ->
-                                            val range = sliderState.valueRange.endInclusive - sliderState.valueRange.start
-                                            val fraction = if (range == 0f) 0f else {
-                                                ((sliderState.value - sliderState.valueRange.start) / range).coerceIn(0f, 1f)
-                                            }
+                                        track = { fraction ->
                                             Box(
                                                 modifier = Modifier
                                                     .fillMaxWidth()

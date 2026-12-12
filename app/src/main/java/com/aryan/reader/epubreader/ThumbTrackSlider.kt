@@ -17,50 +17,93 @@
  */
 package com.aryan.reader.epubreader
 
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderColors
-import androidx.compose.material3.SliderDefaults
-import androidx.compose.material3.SliderState
-import androidx.compose.material3.rememberSliderState
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha as drawAlpha
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.offset
+import kotlin.math.roundToInt
 
 /**
- * A slider with a custom thumb and track that is driven by a plain [value], like the slider
- * overload Material 3 dropped in 1.5.0. It keeps a [SliderState] in sync with [value]; the caller
- * still owns the value and updates it from [onValueChange].
+ * A slider with a custom thumb and track, driven by a plain [value]. Material 3 1.5.0 dropped
+ * the slider overload with custom thumb/track for plain values, so this is a small
+ * foundation-only replacement. [track] receives the current fraction (0..1).
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun ThumbTrackSlider(
     value: Float,
     onValueChange: (Float) -> Unit,
     valueRange: ClosedFloatingPointRange<Float>,
-    thumb: @Composable (SliderState) -> Unit,
-    track: @Composable (SliderState) -> Unit,
+    thumb: @Composable () -> Unit,
+    track: @Composable (Float) -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     steps: Int = 0,
     onValueChangeFinished: (() -> Unit)? = null,
-    colors: SliderColors = SliderDefaults.colors(),
-    interactionSource: MutableInteractionSource = remember { MutableInteractionSource() },
 ) {
-    val state = rememberSliderState(value = value, steps = steps, valueRange = valueRange)
-    // The caller owns the value: mirror it into the state after each composition.
-    SideEffect { if (state.value != value) state.value = value }
-    Slider(
-        state = state,
-        onValueChange = onValueChange,
-        modifier = modifier,
-        enabled = enabled,
-        onValueChangeFinished = onValueChangeFinished,
-        colors = colors,
-        interactionSource = interactionSource,
-        thumb = thumb,
-        track = track,
-    )
+    val span = valueRange.endInclusive - valueRange.start
+    val fraction = if (span <= 0f) 0f else ((value - valueRange.start) / span).coerceIn(0f, 1f)
+    var widthPx by remember { mutableIntStateOf(0) }
+    var thumbPx by remember { mutableIntStateOf(0) }
+    val currentOnChange by rememberUpdatedState(onValueChange)
+    val currentOnFinished by rememberUpdatedState(onValueChangeFinished)
+
+    fun valueAt(x: Float): Float {
+        val usable = (widthPx - thumbPx).coerceAtLeast(1)
+        var f = ((x - thumbPx / 2f) / usable).coerceIn(0f, 1f)
+        if (steps > 0) f = (f * (steps + 1)).roundToInt() / (steps + 1f)
+        return valueRange.start + f * span
+    }
+
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .heightIn(min = 20.dp)
+            .onSizeChanged { widthPx = it.width }
+            .pointerInput(enabled, valueRange, steps) {
+                if (!enabled) return@pointerInput
+                detectTapGestures { offset ->
+                    currentOnChange(valueAt(offset.x))
+                    currentOnFinished?.invoke()
+                }
+            }
+            .pointerInput(enabled, valueRange, steps) {
+                if (!enabled) return@pointerInput
+                detectHorizontalDragGestures(
+                    onDragStart = { offset -> currentOnChange(valueAt(offset.x)) },
+                    onDragEnd = { currentOnFinished?.invoke() },
+                    onDragCancel = { currentOnFinished?.invoke() },
+                    onHorizontalDrag = { change, _ ->
+                        change.consume()
+                        currentOnChange(valueAt(change.position.x))
+                    },
+                )
+            },
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(Modifier.fillMaxWidth().drawAlpha(if (enabled) 1f else 0.38f)) {
+            Box(Modifier.align(Alignment.Center).fillMaxWidth()) { track(fraction) }
+        }
+        Box(
+            modifier = Modifier
+                .align(Alignment.CenterStart)
+                .onSizeChanged { thumbPx = it.width }
+                .offset { IntOffset((fraction * (widthPx - thumbPx).coerceAtLeast(0)).roundToInt(), 0) }
+                .drawAlpha(if (enabled) 1f else 0.38f),
+        ) { thumb() }
+    }
 }
