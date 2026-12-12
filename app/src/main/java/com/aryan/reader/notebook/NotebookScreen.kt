@@ -126,19 +126,22 @@ fun NotebookScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val haptics = LocalHapticFeedback.current
-    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val eInk = EInkMode.enabled
     val snackbar = remember { SnackbarHostState() }
 
     // ---- data -----------------------------------------------------------------------------------
-    val books = uiState.rawLibraryFiles
+    // Full highlight data: uiState.rawLibraryFiles is a light list without it.
+    val data by viewModel.notebookData.collectAsStateWithLifecycle(initialValue = null)
+    val books = data?.books.orEmpty()
     val booksById = remember(books) { books.associateBy { it.bookId } }
-    val withHighlights = remember(books) { books.filter { !it.isDeleted && !it.highlightsJson.isNullOrBlank() } }
-    // Parsing is keyed on the stored JSON, not on the list: reading progress re-emits the list all the time.
-    val signature = remember(withHighlights) { withHighlights.map { it.bookId to it.highlightsJson } }
+    // Parsing is keyed on what is stored, not on the list: reading progress re-emits the list all the time.
+    val signature = remember(data) {
+        books.mapNotNull { book -> book.highlightsJson?.let { book.bookId to it } } to data?.pdfHighlights
+    }
     var entries by remember { mutableStateOf<List<NotebookEntry>?>(null) }
     LaunchedEffect(signature) {
-        entries = withContext(Dispatchers.Default) { buildNotebookEntries(withHighlights) }
+        val current = data ?: return@LaunchedEffect
+        entries = withContext(Dispatchers.Default) { buildNotebookEntries(current.books, current.pdfHighlights) }
     }
     // Highlights that were just deleted stay hidden until the database has caught up (or the undo ran).
     var hiddenKeys by remember { mutableStateOf(emptySet<String>()) }
@@ -185,6 +188,7 @@ fun NotebookScreen(
             cfi = entry.cfi,
             blockIndex = entry.blockIndex,
             charOffset = entry.charOffset,
+            pdfPage = entry.chapterIndex.takeIf { entry.isPdf },
         )
     }
 
@@ -192,6 +196,23 @@ fun NotebookScreen(
     val undoLabel = stringResource(R.string.notebook_undo)
     fun delete(entry: NotebookEntry) {
         val book = booksById[entry.bookId] ?: return
+        if (entry.isPdf) {
+            hiddenKeys = hiddenKeys + entry.key
+            scope.launch {
+                val removedPdf = viewModel.deletePdfHighlight(entry.bookId, entry.highlightId) ?: return@launch
+                snackbar.currentSnackbarData?.dismiss()
+                val result = snackbar.showSnackbar(
+                    message = deletedMessage,
+                    actionLabel = undoLabel,
+                    duration = SnackbarDuration.Long,
+                )
+                if (result == SnackbarResult.ActionPerformed) {
+                    viewModel.restorePdfHighlight(entry.bookId, removedPdf)
+                    hiddenKeys = hiddenKeys - entry.key
+                }
+            }
+            return
+        }
         val currentJson = writtenJson[book.bookId] ?: book.highlightsJson ?: return
         val all = EpubAnnotationSerializer.parseHighlightsJson(currentJson)
         val removed: UserHighlight = all.firstOrNull { it.id == entry.highlightId } ?: return
@@ -199,7 +220,7 @@ fun NotebookScreen(
         val newJson = EpubAnnotationSerializer.highlightsToJson(remaining)
         writtenJson[book.bookId] = newJson
         hiddenKeys = hiddenKeys + entry.key
-        viewModel.saveHighlights(book.bookId, newJson)
+        viewModel.saveNotebookHighlights(book.bookId, newJson)
         scope.launch {
             snackbar.currentSnackbarData?.dismiss()
             val result = snackbar.showSnackbar(
@@ -214,7 +235,7 @@ fun NotebookScreen(
                     EpubAnnotationSerializer.parseHighlightsJson(base) + removed,
                 )
                 writtenJson[book.bookId] = restored
-                viewModel.saveHighlights(book.bookId, restored)
+                viewModel.saveNotebookHighlights(book.bookId, restored)
                 hiddenKeys = hiddenKeys - entry.key
             }
         }

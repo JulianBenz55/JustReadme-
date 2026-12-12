@@ -13,8 +13,8 @@ import com.aryan.reader.shared.legacyEpubHighlightColorOrNull
  * Everything in this file is plain Kotlin without Android or Compose types, so the filtering,
  * ordering and Markdown export can be unit-tested on the JVM.
  *
- * Scope: EPUB-style highlights (stored as JSON on the library row). PDF highlights live in per-file
- * sidecars and are not part of the notebook yet. Highlights carry no creation time, so there is no
+ * Sources: EPUB-style highlights (JSON on the library row) and PDF highlights (one sidecar file per
+ * book, see PdfHighlightRepository). Highlights carry no creation time, so there is no
  * time filter; the list orders by book (title or last opened) and by position inside the book.
  */
 
@@ -40,6 +40,8 @@ data class NotebookEntry(
     val bookLastOpened: Long,
     /** Position inside the book, only used to order entries of the same book. */
     val sortKey: Long,
+    /** PDF highlight: [chapterIndex] is then the 0-based page. */
+    val isPdf: Boolean = false,
 ) {
     /** Stable list key. */
     val key: String get() = "$bookId:$highlightId"
@@ -63,16 +65,37 @@ data class NotebookFilter(
 
 private const val RGB_MASK = 0x00FFFFFF
 
+/** One stored PDF highlight, reduced to what the notebook shows. */
+data class PdfNotebookHighlight(
+    val id: String,
+    val pageIndex: Int,
+    val start: Int,
+    val text: String,
+    val note: String?,
+    val argb: Int,
+)
+
+/** Everything the notebook is built from. [books] carry their highlight JSON. */
+data class NotebookData(
+    val books: List<RecentFileItem>,
+    val pdfHighlights: Map<String, List<PdfNotebookHighlight>> = emptyMap(),
+)
+
 /** Entries of all [books], unsorted. Transient playback bands and empty highlights are skipped. */
-fun buildNotebookEntries(books: List<RecentFileItem>): List<NotebookEntry> {
+fun buildNotebookEntries(
+    books: List<RecentFileItem>,
+    pdfHighlights: Map<String, List<PdfNotebookHighlight>> = emptyMap(),
+): List<NotebookEntry> {
     val result = ArrayList<NotebookEntry>()
     for (book in books) {
         if (book.isDeleted || book.type == FileType.AUDIOBOOK) continue
+        val title = book.title?.takeIf { it.isNotBlank() } ?: book.displayName
+        pdfHighlights[book.bookId].orEmpty().forEach { highlight ->
+            toPdfEntry(book, title, highlight)?.let(result::add)
+        }
         val json = book.highlightsJson
         if (json.isNullOrBlank()) continue
         val highlights = EpubAnnotationSerializer.parseHighlightsJson(json)
-        if (highlights.isEmpty()) continue
-        val title = book.title?.takeIf { it.isNotBlank() } ?: book.displayName
         highlights.forEach { highlight ->
             toEntry(book, title, highlight)?.let(result::add)
         }
@@ -110,6 +133,36 @@ private fun toEntry(book: RecentFileItem, title: String, highlight: UserHighligh
             (block ?: 0).toLong().coerceIn(0L, 99_999L) * 10_000L +
             (offset ?: 0).toLong().coerceIn(0L, 9_999L),
     )
+}
+
+private fun toPdfEntry(book: RecentFileItem, title: String, highlight: PdfNotebookHighlight): NotebookEntry? {
+    val text = highlight.text.trim()
+    val note = highlight.note?.trim()?.takeIf { it.isNotEmpty() }
+    if (text.isEmpty() && note == null) return null
+    return NotebookEntry(
+        bookId = book.bookId,
+        bookTitle = title,
+        author = book.author?.takeIf { it.isNotBlank() },
+        highlightId = highlight.id,
+        text = text,
+        note = note,
+        rgb = highlight.argb and RGB_MASK,
+        namedColorId = legacyEpubHighlightColorOrNull(highlight.argb)?.id,
+        chapterIndex = highlight.pageIndex,
+        pageInChapter = null,
+        cfi = null,
+        blockIndex = null,
+        charOffset = highlight.start,
+        bookLastOpened = book.timestamp,
+        sortKey = highlight.pageIndex.toLong() * 1_000_000_000L + highlight.start.coerceAtLeast(0),
+        isPdf = true,
+    )
+}
+
+/** Highlights and books with highlights. */
+fun notebookCounts(data: NotebookData): Pair<Int, Int> {
+    val entries = buildNotebookEntries(data.books, data.pdfHighlights)
+    return entries.size to entries.distinctBy { it.bookId }.size
 }
 
 /** Applies [filter] and orders the result. */
@@ -193,7 +246,7 @@ fun renderNotebookMarkdown(entries: List<NotebookEntry>, labels: NotebookMarkdow
                 appendLine(">")
             }
             val location = buildList {
-                add(labels.chapter(entry.chapterIndex + 1))
+                add(if (entry.isPdf) labels.page(entry.chapterIndex + 1) else labels.chapter(entry.chapterIndex + 1))
                 entry.pageInChapter?.let { add(labels.page(it)) }
                 labels.colorName(entry)?.let(::add)
             }.joinToString(" · ")

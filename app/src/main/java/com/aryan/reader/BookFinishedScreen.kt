@@ -77,7 +77,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.aryan.reader.data.RecentFileItem
 import com.aryan.reader.notebook.StarOutline
-import com.aryan.reader.notebook.notebookCounts
 import com.aryan.reader.shared.EInkMode
 import com.aryan.reader.shared.ui.luneGlassEdge
 import com.aryan.reader.shared.ui.luneGlassFill
@@ -131,6 +130,7 @@ internal fun BookFinishedScreen(
     current: RecentFileItem?,
     next: RecentFileItem?,
     library: List<RecentFileItem>,
+    highlights: Int,
     onContinue: (RecentFileItem) -> Unit,
     onLeave: () -> Unit,
     onStay: () -> Unit,
@@ -151,7 +151,7 @@ internal fun BookFinishedScreen(
     ) {
         val book = shownCurrent
         if (book != null) {
-            FinishedContent(book, shownNext, library, onContinue, onLeave, onStay)
+            FinishedContent(book, shownNext, library, highlights, onContinue, onLeave, onStay)
         }
     }
 }
@@ -161,6 +161,7 @@ private fun FinishedContent(
     book: RecentFileItem,
     next: RecentFileItem?,
     library: List<RecentFileItem>,
+    highlights: Int,
     onContinue: (RecentFileItem) -> Unit,
     onLeave: () -> Unit,
     onStay: () -> Unit,
@@ -174,7 +175,6 @@ private fun FinishedContent(
     // ---- facts ----------------------------------------------------------------------------------
     val seconds = remember(book.bookId) { ReadingStatsStore.secondsRead(book.bookId) }
     val pages = remember(book.bookId) { ReadingStatsStore.pageTotals(book.bookId).second }
-    val highlights = remember(book.bookId, book.highlightsJson) { notebookCounts(listOf(book)).first }
     val series = remember(book, library) { seriesPositionOf(book, library) }
 
     // ---- rating and note (stored right away, like on the book page) -----------------------------

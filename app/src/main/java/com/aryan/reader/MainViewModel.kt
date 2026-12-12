@@ -189,6 +189,10 @@ import com.aryan.reader.shared.isDerivedReflowBookId
 import com.aryan.reader.shared.readerTabKind
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
+import com.aryan.reader.notebook.NotebookData
+import com.aryan.reader.notebook.PdfNotebookHighlight
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Job
@@ -7631,6 +7635,53 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
+    /** Highlights of every book (EPUB rows and PDF sidecar files); re-read on each library change. */
+    val notebookData: Flow<NotebookData> by lazy {
+        combine(bookStore.getRecentFilesFlow(), bookStore.getHighlightsByBookFlow()) { files, stored ->
+            val books = files
+                .filter { !it.isDeleted && it.type != FileType.AUDIOBOOK }
+                .map { it.copy(highlightsJson = stored[it.bookId]) }
+            val pdf = books
+                .filter { it.type == FileType.PDF }
+                .associate { book ->
+                    book.bookId to pdfHighlightRepository.loadHighlights(book.bookId).map { highlight ->
+                        PdfNotebookHighlight(
+                            id = highlight.id,
+                            pageIndex = highlight.pageIndex,
+                            start = highlight.range.first,
+                            text = highlight.text,
+                            note = (listOfNotNull(highlight.note) + highlight.comments.map { it.contents })
+                                .filter { it.isNotBlank() }
+                                .distinct()
+                                .joinToString("\n")
+                                .ifBlank { null },
+                            argb = highlight.colorArgb ?: highlight.color.color.toArgb(),
+                        )
+                    }
+                }
+            NotebookData(books, pdf)
+        }.flowOn(Dispatchers.IO)
+    }
+
+    /**
+     * Writes to exactly [bookId]. [saveHighlights] prefers the book that is still selected in the
+     * reader, which from the notebook could be a different one.
+     */
+    fun saveNotebookHighlights(bookId: String, highlightsJson: String) {
+        viewModelScope.launch { bookStore.updateHighlights(bookId, highlightsJson) }
+    }
+
+    suspend fun deletePdfHighlight(bookId: String, highlightId: String): PdfUserHighlight? {
+        val all = pdfHighlightRepository.loadHighlights(bookId)
+        val removed = all.firstOrNull { it.id == highlightId } ?: return null
+        pdfHighlightRepository.saveHighlights(bookId, all - removed)
+        return removed
+    }
+
+    suspend fun restorePdfHighlight(bookId: String, highlight: PdfUserHighlight) {
+        pdfHighlightRepository.saveHighlights(bookId, pdfHighlightRepository.loadHighlights(bookId) + highlight)
+    }
+
     fun saveHighlights(bookId: String, highlightsJson: String) {
         viewModelScope.launch {
             val currentBookUri = _internalState.value.selectedPdfUri ?: _internalState.value.selectedEpubUri
@@ -8900,7 +8951,14 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
      * Opens [bookId] at a stored highlight (notebook). The chapter, block position and CFI of the highlight
      * are handed to the reader as its start position, exactly like a TTS notification target.
      */
-    fun openBookAtHighlight(bookId: String, chapterIndex: Int, cfi: String?, blockIndex: Int?, charOffset: Int?) {
+    fun openBookAtHighlight(
+        bookId: String,
+        chapterIndex: Int,
+        cfi: String?,
+        blockIndex: Int?,
+        charOffset: Int?,
+        pdfPage: Int? = null,
+    ) {
         viewModelScope.launch {
             val item = bookStore.getFileByBookId(bookId)
             val uri = item?.getUri()
@@ -8915,11 +8973,17 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
                 bookId = item.bookId,
                 type = item.type,
                 originalDisplayName = item.displayName,
-                initialLocatorOverride = Locator(
-                    chapterIndex = chapterIndex,
-                    blockIndex = blockIndex ?: 0,
-                    charOffset = charOffset ?: 0,
-                ),
+                initialPageOverride = pdfPage,
+                isInitialPageExplicit = pdfPage != null,
+                initialLocatorOverride = if (pdfPage != null) {
+                    null
+                } else {
+                    Locator(
+                        chapterIndex = chapterIndex,
+                        blockIndex = blockIndex ?: 0,
+                        charOffset = charOffset ?: 0,
+                    )
+                },
                 initialCfiOverride = cfi?.takeIf { it.isNotBlank() },
             )
         }

@@ -171,6 +171,9 @@ class RecentFilesRepository(
         }
     }
 
+    override fun getHighlightsByBookFlow(): Flow<Map<String, String>> =
+        recentFileDao.observeHighlights().map { rows -> rows.associate { it.bookId to it.highlights } }
+
     override suspend fun getFileByBookId(bookId: String): RecentFileItem? = withContext(Dispatchers.IO) {
         return@withContext recentFileDao.getFileByBookId(bookId)?.toRecentFileItem()
     }

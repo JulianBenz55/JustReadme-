@@ -1,5 +1,7 @@
 package com.aryan.reader
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.flow.map
 import android.os.SystemClock
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
@@ -229,7 +231,15 @@ internal fun ReaderEndHost(
     }
 
     if (ReaderEndPreferences.style == ReaderEndStyle.CELEBRATION) {
+        val highlightCount by remember(current?.bookId) {
+            viewModel.notebookData.map { data ->
+                com.aryan.reader.notebook.notebookCounts(
+                    data.copy(books = data.books.filter { it.bookId == current?.bookId }),
+                ).first
+            }
+        }.collectAsStateWithLifecycle(initialValue = 0)
         BookFinishedScreen(
+            highlights = highlightCount,
             visible = ReaderEnd.overlayVisible,
             current = current,
             next = next,

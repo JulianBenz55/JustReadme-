@@ -1,5 +1,6 @@
 package com.aryan.reader
 
+import kotlinx.coroutines.flow.map
 import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.net.Uri
@@ -933,7 +934,11 @@ fun UnifiedLibraryScreen(
                             onBack = { shelfIdAddingBooks = null }
                         )
                     } else {
+                        val notebookCounts by remember {
+                            viewModel.notebookData.map { com.aryan.reader.notebook.notebookCounts(it) }
+                        }.collectAsStateWithLifecycle(initialValue = 0 to 0)
                         UnifiedShelvesSection(
+                            notebookCounts = notebookCounts,
                             modifier = Modifier.padding(padding),
                             shelves = allShelves,
                             smartListRoots = virtualShelves.roots,
@@ -1431,8 +1436,16 @@ fun UnifiedLibraryScreen(
         if (liveBook == null) {
             overviewBookId = null
         } else {
+            val highlightCount by remember(bookId) {
+                viewModel.notebookData.map { data ->
+                    com.aryan.reader.notebook.notebookCounts(
+                        data.copy(books = data.books.filter { it.bookId == bookId }),
+                    ).first
+                }
+            }.collectAsStateWithLifecycle(initialValue = 0)
             BookOverviewScreen(
                 book = liveBook,
+                highlightCount = highlightCount,
                 shelfNames = uiState.shelves
                     .filter { it.type == ShelfType.MANUAL && it.books.any { shelfBook -> shelfBook.bookId == bookId } }
                     .map { it.name },

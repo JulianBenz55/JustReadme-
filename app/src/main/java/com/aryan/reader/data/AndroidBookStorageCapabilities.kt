@@ -8,6 +8,8 @@ import kotlinx.coroutines.flow.Flow
 /** Transaction-shaped Android persistence capabilities consumed by feature coordinators. */
 interface AndroidBookStore {
     fun getRecentFilesFlow(): Flow<List<RecentFileItem>>
+    /** bookId to stored highlight JSON, for every book that has one. */
+    fun getHighlightsByBookFlow(): Flow<Map<String, String>>
     suspend fun getFileByBookId(bookId: String): RecentFileItem?
     suspend fun getFileByUri(uriString: String): RecentFileItem?
     suspend fun getFilesBySourceFolder(sourceFolderUri: String): List<RecentFileItem>

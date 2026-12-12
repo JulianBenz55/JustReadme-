@@ -225,7 +225,11 @@ internal fun NotebookEntryContent(entry: NotebookEntry, onOpen: () -> Unit) {
 @Composable
 private fun LocationPill(entry: NotebookEntry, onOpen: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
-    val chapter = stringResource(R.string.notebook_chapter, entry.chapterIndex + 1)
+    val chapter = if (entry.isPdf) {
+        stringResource(R.string.notebook_page, entry.chapterIndex + 1)
+    } else {
+        stringResource(R.string.notebook_chapter, entry.chapterIndex + 1)
+    }
     val page = entry.pageInChapter?.let { stringResource(R.string.notebook_page, it) }
     val label = listOfNotNull(entry.bookTitle, entry.author, chapter, page).joinToString(" · ")
     Surface(
@@ -314,23 +318,6 @@ internal fun BookFilterRow(
             }
         }
     }
-}
-
-/** Highlights and books with highlights, counted cheaply from the stored JSON (no full parse). */
-fun notebookCounts(books: List<RecentFileItem>): Pair<Int, Int> {
-    var highlights = 0
-    var withHighlights = 0
-    books.distinctBy { it.bookId }.forEach { book ->
-        if (book.isDeleted) return@forEach
-        val json = book.highlightsJson
-        if (json.isNullOrBlank()) return@forEach
-        val count = runCatching { org.json.JSONArray(json).length() }.getOrDefault(0)
-        if (count > 0) {
-            highlights += count
-            withHighlights++
-        }
-    }
-    return highlights to withHighlights
 }
 
 /** The single entry in the shelves: opens the notebook. */

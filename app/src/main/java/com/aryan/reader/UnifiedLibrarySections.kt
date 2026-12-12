@@ -412,6 +412,7 @@ internal fun UnifiedShelvesSection(
     onManageSeries: ((String) -> Unit)? = null,
     /** Opens the notebook from the shelves home; null hides the entry. */
     onOpenNotebook: (() -> Unit)? = null,
+    notebookCounts: Pair<Int, Int> = 0 to 0,
 ) {
     val selectedShelf = shelves.find { it.id == selectedShelfId }
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -687,6 +688,7 @@ internal fun UnifiedShelvesSection(
                 onShelfSelected = onShelfSelected,
                 onBookClick = onBookClick,
                 onOpenNotebook = onOpenNotebook,
+                notebookCounts = notebookCounts,
             )
 
             ShelvesMode.SERIES -> lastSeries[0]?.let { seriesShelf ->

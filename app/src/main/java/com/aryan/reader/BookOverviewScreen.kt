@@ -183,6 +183,7 @@ private fun StaggerIn(index: Int, content: @Composable () -> Unit) {
 @Composable
 internal fun BookOverviewScreen(
     book: RecentFileItem,
+    highlightCount: Int,
     shelfNames: List<String>,
     usePdfFileNameAsDisplayName: Boolean,
     onClose: () -> Unit,
@@ -514,7 +515,7 @@ internal fun BookOverviewScreen(
                                         modifier = Modifier.padding(top = 8.dp),
                                     )
                                     val bookmarks = jsonArrayLength(book.bookmarksJson)
-                                    val highlights = jsonArrayLength(book.highlightsJson)
+                                    val highlights = highlightCount
                                     if (bookmarks > 0 || highlights > 0) {
                                         Text(
                                             stringResource(R.string.overview_counts, bookmarks, highlights),

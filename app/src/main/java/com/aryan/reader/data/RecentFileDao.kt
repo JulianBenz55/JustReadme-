@@ -26,8 +26,15 @@ import androidx.room.Transaction
 import androidx.room.Upsert
 import kotlinx.coroutines.flow.Flow
 
+/** Only the highlight column; the library list query leaves it out to stay small. */
+data class BookHighlightsRow(val bookId: String, val highlights: String)
+
 @Dao
 interface RecentFileDao {
+    @Transaction
+    @Query("SELECT bookId, highlights FROM recent_files WHERE isDeleted = 0 AND highlights IS NOT NULL AND highlights != ''")
+    fun observeHighlights(): Flow<List<BookHighlightsRow>>
+
     @Upsert
     suspend fun insertOrUpdateFile(file: RecentFileEntity)
 

@@ -83,9 +83,10 @@ internal fun ShelfHomeOverview(
     modifier: Modifier = Modifier,
     /** Opens the notebook (all highlights and notes). Null hides the entry. */
     onOpenNotebook: (() -> Unit)? = null,
+    /** Highlights to books with highlights. */
+    notebookCounts: Pair<Int, Int> = 0 to 0,
 ) {
     val byId = remember(shelves) { shelves.associateBy { it.id } }
-    val notebookCounts = remember(shelves) { com.aryan.reader.notebook.notebookCounts(shelves.flatMap { it.books }) }
     val authorsRoot = smartListRoots.firstOrNull { it.id == SMART_AUTHORS_ID }
     val seriesRoot = smartListRoots.firstOrNull { it.id == SMART_SERIES_ID }
     val authors = remember(authorsRoot, byId) { authorsRoot?.childShelfIds?.mapNotNull { byId[it] }.orEmpty() }
