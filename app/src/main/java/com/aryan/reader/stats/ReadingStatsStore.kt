@@ -68,6 +68,7 @@ object ReadingStatsStore {
             val p = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             prefs = p
             pagesPrefs = context.applicationContext.getSharedPreferences(PAGES_PREFS, Context.MODE_PRIVATE)
+            bookSecondsPrefs = context.applicationContext.getSharedPreferences(BOOK_SECONDS_PREFS, Context.MODE_PRIVATE)
             _state.value = load(p)
         }
     }
@@ -81,6 +82,8 @@ object ReadingStatsStore {
     private class BookPages(var total: Int, var ever: BitSet, var day: LocalDate?, var today: BitSet)
 
     private const val PAGES_PREFS = "reading_pages_v1"
+    private const val BOOK_SECONDS_PREFS = "reading_book_seconds_v1"
+    private var bookSecondsPrefs: android.content.SharedPreferences? = null
     private val bookPages = HashMap<String, BookPages>()
     private var pagesPrefs: android.content.SharedPreferences? = null
 
@@ -169,6 +172,24 @@ object ReadingStatsStore {
         if (hex.length % 2 != 0) return BitSet()
         val bytes = ByteArray(hex.length / 2) { hex.substring(it * 2, it * 2 + 2).toInt(16).toByte() }
         return BitSet.valueOf(bytes)
+    }
+
+    /** Active reading time of one book, summed over all days (shown on the end-of-book screen). */
+    fun addBookSeconds(bookKey: String, seconds: Long) {
+        if (seconds <= 0) return
+        synchronized(lock) {
+            val p = bookSecondsPrefs ?: return
+            p.edit().putLong(bookKey, p.getLong(bookKey, 0L) + seconds).apply()
+        }
+    }
+
+    /** Total active reading seconds recorded for [bookKey] (0 if the book was read before this was tracked). */
+    fun secondsRead(bookKey: String): Long = synchronized(lock) { bookSecondsPrefs?.getLong(bookKey, 0L) ?: 0L }
+
+    /** Pages of [bookKey] known to the ledger: how many were read and how many the book has. */
+    fun pageTotals(bookKey: String): Pair<Int, Int> = synchronized(lock) {
+        val book = loadBookPages(bookKey)
+        (book?.ever?.cardinality() ?: 0) to (book?.total ?: 0)
     }
 
     fun addSeconds(date: LocalDate, seconds: Long) {

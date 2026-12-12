@@ -6876,6 +6876,7 @@ private fun ReaderIosApp(
                                     // shared settings model (includeScreenCaptureProtection=false,
                                     // bookCacheMaintenanceAvailable=false), so unreachable — no error toast.
                                     SharedSettingsAction.SCREEN_CAPTURE_PROTECTION,
+                                    SharedSettingsAction.READER_END_SCREEN,
                                     SharedSettingsAction.CLEAR_BOOK_CACHE -> Unit
                                     SharedSettingsAction.CLEAR_CLOUD_LOCAL_DATA -> {
                                         showClearCloudLocalDataConfirmation = true

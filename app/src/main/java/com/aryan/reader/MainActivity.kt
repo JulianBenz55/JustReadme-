@@ -133,6 +133,7 @@ open class MainActivity : AppCompatActivity() {
         ShelfOrderStore.load(this)
         SeriesViewPrefs.load(this)
         BookReviewStore.load(this)
+        ReaderEndPreferences.load(this)
 
         setContent {
             // Window metrics, nav controller, and the link handler live in

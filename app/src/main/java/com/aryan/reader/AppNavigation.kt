@@ -595,6 +595,13 @@ fun AppNavigation(
             ReadingStatsScreen(onBackClick = { navController.popBackStackIfReady() })
         }
 
+        composable(route = SharedMobileAppDestination.NOTEBOOK.route) {
+            com.aryan.reader.notebook.NotebookScreen(
+                viewModel = viewModel,
+                onBackClick = { navController.popBackStackIfReady() },
+            )
+        }
+
         composable(route = SharedMobileAppDestination.AI_SETTINGS.route) {
             AiSettingsScreen(
                 onBackClick = { navController.popBackStackIfReady() }

@@ -81,15 +81,18 @@ internal fun ShelfHomeOverview(
     onShelfSelected: (Shelf) -> Unit,
     onBookClick: (RecentFileItem) -> Unit,
     modifier: Modifier = Modifier,
+    /** Opens the notebook (all highlights and notes). Null hides the entry. */
+    onOpenNotebook: (() -> Unit)? = null,
 ) {
     val byId = remember(shelves) { shelves.associateBy { it.id } }
+    val notebookCounts = remember(shelves) { com.aryan.reader.notebook.notebookCounts(shelves.flatMap { it.books }) }
     val authorsRoot = smartListRoots.firstOrNull { it.id == SMART_AUTHORS_ID }
     val seriesRoot = smartListRoots.firstOrNull { it.id == SMART_SERIES_ID }
     val authors = remember(authorsRoot, byId) { authorsRoot?.childShelfIds?.mapNotNull { byId[it] }.orEmpty() }
     val series = remember(seriesRoot, byId) { seriesRoot?.childShelfIds?.mapNotNull { byId[it] }.orEmpty() }
     val played = remember { EntranceTracker() }
 
-    if (authors.isEmpty() && series.isEmpty() && ownShelves.isEmpty() && deviceFolders.isEmpty()) {
+    if (authors.isEmpty() && series.isEmpty() && ownShelves.isEmpty() && deviceFolders.isEmpty() && notebookCounts.first == 0) {
         Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             Text(
                 text = stringResource(R.string.unified_library_no_shelves),
@@ -108,6 +111,15 @@ internal fun ShelfHomeOverview(
             .padding(bottom = 32.dp),
     ) {
         var section = 0
+        // One slim entry at the top of the shelves, not a section of its own.
+        if (onOpenNotebook != null) {
+            com.aryan.reader.notebook.NotebookShelfCard(
+                highlights = notebookCounts.first,
+                books = notebookCounts.second,
+                onClick = onOpenNotebook,
+                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp),
+            )
+        }
         if (authors.isNotEmpty()) {
             SectionHeader(
                 title = stringResource(R.string.sv_authors),

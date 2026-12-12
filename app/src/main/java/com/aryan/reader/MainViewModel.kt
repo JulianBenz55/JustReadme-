@@ -8896,6 +8896,35 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
+    /**
+     * Opens [bookId] at a stored highlight (notebook). The chapter, block position and CFI of the highlight
+     * are handed to the reader as its start position, exactly like a TTS notification target.
+     */
+    fun openBookAtHighlight(bookId: String, chapterIndex: Int, cfi: String?, blockIndex: Int?, charOffset: Int?) {
+        viewModelScope.launch {
+            val item = bookStore.getFileByBookId(bookId)
+            val uri = item?.getUri()
+            if (item == null || uri == null) {
+                _internalState.update {
+                    it.copy(errorMessage = appContext.getString(R.string.error_file_location_not_found))
+                }
+                return@launch
+            }
+            openBook(
+                uri = uri,
+                bookId = item.bookId,
+                type = item.type,
+                originalDisplayName = item.displayName,
+                initialLocatorOverride = Locator(
+                    chapterIndex = chapterIndex,
+                    blockIndex = blockIndex ?: 0,
+                    charOffset = charOffset ?: 0,
+                ),
+                initialCfiOverride = cfi?.takeIf { it.isNotBlank() },
+            )
+        }
+    }
+
     /** Leaves the finished book and opens [item] in the same reader screen. */
     fun openNextVolume(item: RecentFileItem) {
         onRecentFileClicked(item)

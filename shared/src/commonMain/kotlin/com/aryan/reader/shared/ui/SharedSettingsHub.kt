@@ -722,6 +722,7 @@ private fun SharedSettingsAction.iconForSettings(): ImageVector {
         SharedSettingsAction.HIDE_READER_AI -> Icons.Default.TextFields
         SharedSettingsAction.PDF_READER_DEFAULTS,
         SharedSettingsAction.READER_TOOLBAR,
+        SharedSettingsAction.READER_END_SCREEN,
         SharedSettingsAction.APP_THEME -> Icons.Default.Palette
         SharedSettingsAction.CUSTOM_FONTS -> Icons.Default.TextFields
         SharedSettingsAction.SIGN_IN,

@@ -938,6 +938,9 @@ fun UnifiedLibraryScreen(
                             shelves = allShelves,
                             smartListRoots = virtualShelves.roots,
                             onManageSeries = { name -> manageSeriesName = name },
+                            onOpenNotebook = {
+                                navController.navigateIfReady(com.aryan.reader.shared.ui.SharedMobileAppDestination.NOTEBOOK)
+                            },
                             selectedShelfId = selectedShelfId,
                             selectedBookIds = uiState.contextualActionItems.mapTo(mutableSetOf()) { it.bookId },
                             downloadingBookIds = uiState.downloadingBookIds,

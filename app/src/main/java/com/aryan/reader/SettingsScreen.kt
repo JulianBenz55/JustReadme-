@@ -160,6 +160,7 @@ private fun androidSettingsLiteralResource(context: Context, literal: String): I
     "PDF and comic defaults" -> R.string.settings_hub_literal_58
     "PDF theme, visual defaults, tools, auto-scroll, OCR, and annotation behavior where available" -> R.string.settings_hub_literal_59
     "Reader toolbar and tools" -> R.string.settings_hub_literal_60
+    "End-of-book screen" -> R.string.end_style_title
     "Choose visible tools, bottom-bar tools, and reader overflow tools" -> R.string.settings_hub_literal_61
     "Per-book overrides" -> R.string.settings_hub_literal_62
     "Local overrides are available from the active reader screen and still win for that book." -> R.string.settings_hub_literal_63
@@ -260,6 +261,7 @@ fun SettingsScreen(
     var showUpgradeDialog by remember { mutableStateOf(false) }
     var showCloudFolderSyncDialog by remember { mutableStateOf(false) }
     var showRecentLimitDialog by remember { mutableStateOf(false) }
+    var showReaderEndDialog by remember { mutableStateOf(false) }
     var showTtsSettingsSheet by remember { mutableStateOf(false) }
     var hideReaderAi by remember { mutableStateOf(loadHideReaderAiFeatures(context)) }
     // Home > More owned the FPS toggle before that screen was retired; the store is
@@ -330,12 +332,14 @@ fun SettingsScreen(
 
     // Model build allocates section/item lists; remember on its real inputs
     // so unrelated uiState emissions (progress, sync ticks) skip it.
-    val settingsModel = remember(uiState, hideReaderAi, fpsOverlayEnabled) {
+    val readerEndSummary = readerEndStyleSummary(ReaderEndPreferences.style)
+    val settingsModel = remember(uiState, hideReaderAi, fpsOverlayEnabled, readerEndSummary) {
         sharedSettingsHubModel(
             androidSettingsHubInput(
                 uiState = uiState,
                 hideReaderAi = hideReaderAi,
                 fpsOverlayEnabled = fpsOverlayEnabled,
+                readerEndScreenSummary = readerEndSummary,
             )
         )
     }
@@ -484,6 +488,7 @@ fun SettingsScreen(
                     SharedSettingsAction.APP_THEME -> showAppThemePanel = true
                     SharedSettingsAction.LANGUAGE -> showLanguageDialog = true
                     SharedSettingsAction.RECENT_LIMIT -> showRecentLimitDialog = true
+                    SharedSettingsAction.READER_END_SCREEN -> showReaderEndDialog = true
                     SharedSettingsAction.EXTERNAL_FILE_BEHAVIOR -> showBehaviorDialog = true
                     SharedSettingsAction.SCREEN_CAPTURE_PROTECTION -> {
                         val next = !uiState.isScreenCaptureProtectionEnabled
@@ -557,6 +562,14 @@ fun SettingsScreen(
             },
             onConflictResolution = viewModel::resolveCloudFolderConflict,
             onDismiss = { showCloudFolderSyncDialog = false },
+        )
+    }
+
+    if (showReaderEndDialog) {
+        ReaderEndStyleDialog(
+            current = ReaderEndPreferences.style,
+            onSelect = { ReaderEndPreferences.save(context, it) },
+            onDismiss = { showReaderEndDialog = false },
         )
     }
 

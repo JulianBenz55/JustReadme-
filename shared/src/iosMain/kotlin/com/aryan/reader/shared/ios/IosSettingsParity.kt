@@ -50,6 +50,7 @@ internal fun SharedSettingsAction.iosDisposition(): IosSettingsActionDisposition
     SharedSettingsAction.ABOUT -> IosSettingsActionDisposition.IMPLEMENTED_ON_IOS
 
     SharedSettingsAction.SCREEN_CAPTURE_PROTECTION,
+    SharedSettingsAction.READER_END_SCREEN,
     SharedSettingsAction.CLEAR_BOOK_CACHE -> IosSettingsActionDisposition.INTENTIONAL_PLATFORM_DIFFERENCE
 
     // App Review 3.1.1: donations may not link out to an external payment mechanism.

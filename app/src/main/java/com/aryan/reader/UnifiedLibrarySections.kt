@@ -410,6 +410,8 @@ internal fun UnifiedShelvesSection(
     smartListRoots: List<Shelf> = emptyList(),
     /** Opens the details of a series (volume count, tags of the whole series); null hides the menu. */
     onManageSeries: ((String) -> Unit)? = null,
+    /** Opens the notebook from the shelves home; null hides the entry. */
+    onOpenNotebook: (() -> Unit)? = null,
 ) {
     val selectedShelf = shelves.find { it.id == selectedShelfId }
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -684,6 +686,7 @@ internal fun UnifiedShelvesSection(
                 deviceFolders = remember(visibleShelves) { visibleShelves.filter { it.type == ShelfType.FOLDER } },
                 onShelfSelected = onShelfSelected,
                 onBookClick = onBookClick,
+                onOpenNotebook = onOpenNotebook,
             )
 
             ShelvesMode.SERIES -> lastSeries[0]?.let { seriesShelf ->

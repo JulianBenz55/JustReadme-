@@ -106,7 +106,8 @@ object ReaderEnd {
     }
 
     fun pushPastEnd() {
-        if (atEnd) overlayVisible = true
+        // "None" in the settings: the last page simply stays the last page.
+        if (atEnd && ReaderEndPreferences.style != ReaderEndStyle.NONE) overlayVisible = true
     }
 
     fun dismiss() {
@@ -211,27 +212,44 @@ internal fun ReaderEndHost(
         if (ReaderEnd.overlayVisible && bookId != null) viewModel.markBookFinished(bookId)
     }
 
-    ReaderEndOverlay(
-        visible = ReaderEnd.overlayVisible,
-        current = current,
-        next = next,
-        onContinue = { target ->
-            // Store 100 % synchronously before the reader is torn down / the next volume opens.
-            bookId?.let(viewModel::markBookFinished)
-            ReaderEnd.dismiss()
-            viewModel.openNextVolume(target)
-        },
-        onLeave = {
-            bookId?.let(viewModel::markBookFinished)
-            ReaderEnd.dismiss()
-            viewModel.clearSelectedFile()
-        },
-        onStay = {
-            bookId?.let(viewModel::unmarkBookFinished)
-            ReaderEnd.dismiss()
-        },
-        modifier = modifier,
-    )
+    val onContinue: (RecentFileItem) -> Unit = { target ->
+        // Store 100 % synchronously before the reader is torn down / the next volume opens.
+        bookId?.let(viewModel::markBookFinished)
+        ReaderEnd.dismiss()
+        viewModel.openNextVolume(target)
+    }
+    val onLeave: () -> Unit = {
+        bookId?.let(viewModel::markBookFinished)
+        ReaderEnd.dismiss()
+        viewModel.clearSelectedFile()
+    }
+    val onStay: () -> Unit = {
+        bookId?.let(viewModel::unmarkBookFinished)
+        ReaderEnd.dismiss()
+    }
+
+    if (ReaderEndPreferences.style == ReaderEndStyle.CELEBRATION) {
+        BookFinishedScreen(
+            visible = ReaderEnd.overlayVisible,
+            current = current,
+            next = next,
+            library = uiState.rawLibraryFiles,
+            onContinue = onContinue,
+            onLeave = onLeave,
+            onStay = onStay,
+            modifier = modifier,
+        )
+    } else {
+        ReaderEndOverlay(
+            visible = ReaderEnd.overlayVisible,
+            current = current,
+            next = next,
+            onContinue = onContinue,
+            onLeave = onLeave,
+            onStay = onStay,
+            modifier = modifier,
+        )
+    }
 }
 
 @Composable

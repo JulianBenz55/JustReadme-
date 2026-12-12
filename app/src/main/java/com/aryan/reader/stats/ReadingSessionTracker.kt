@@ -84,6 +84,9 @@ object ReadingSessionTracker {
     private var remainderMs = 0L
     private var lastEpubViewportMs = 0L
 
+    /** The book the reader reported last; the active reading seconds of each tick are credited to it. */
+    private var activeBookKey: String? = null
+
     private val pageTracker = PageReadTracker(
         ledger = ReadingStatsStore.pageLedger,
         clock = System::currentTimeMillis,
@@ -156,6 +159,7 @@ object ReadingSessionTracker {
             dwellCheckJob?.cancel()
             tickJob?.cancel()
             tickJob = null
+            activeBookKey = null
         }
     }
 
@@ -164,6 +168,7 @@ object ReadingSessionTracker {
         synchronized(lock) {
             if (tickJob == null) return
             touchLocked()
+            activeBookKey = key
             pageTracker.onViewport(key, totalPages, firstPage, lastPage)
             bookTracker.onViewport(key, totalPages, firstPage, lastPage)
             scheduleDwellCheckLocked()
@@ -182,6 +187,7 @@ object ReadingSessionTracker {
         synchronized(lock) {
             if (tickJob == null) return
             touchLocked()
+            activeBookKey = key
             lastEpubViewportMs = System.currentTimeMillis()
             pageTracker.onViewport(key, totalPages, firstPage, lastPage)
             // Real pages of the reader. When the layout changes (font size), the stored read pages
@@ -200,6 +206,7 @@ object ReadingSessionTracker {
         synchronized(lock) {
             if (tickJob == null) return
             touchLocked()
+            activeBookKey = key
             lastEpubViewportMs = System.currentTimeMillis()
             val pages = PageReadTracker.virtualPageCount(totalChars)
             val range = PageReadTracker.virtualRange(startFraction, endFraction, pages)
@@ -218,6 +225,7 @@ object ReadingSessionTracker {
         synchronized(lock) {
             if (tickJob == null) return
             touchLocked()
+            activeBookKey = key
             if (System.currentTimeMillis() - lastEpubViewportMs < VIEWPORT_PRIORITY_MS) return
             val pages = PageReadTracker.virtualPageCount(totalChars)
             val fraction = progressPercent.coerceIn(0f, 100f) / 100.0
@@ -234,6 +242,7 @@ object ReadingSessionTracker {
         synchronized(lock) {
             if (tickJob == null) return
             touchLocked()
+            activeBookKey = null
             val screen = (scrollY.coerceAtLeast(0) / viewportHeight).coerceIn(0, WEB_PAGE_SPACE - 1)
             pageTracker.onViewport(key, WEB_PAGE_SPACE, screen, screen)
             scheduleDwellCheckLocked()
@@ -260,6 +269,7 @@ object ReadingSessionTracker {
         if (secs > 0) {
             remainderMs -= secs * 1000
             ReadingStatsStore.addSeconds(LocalDate.now(), secs)
+            activeBookKey?.let { ReadingStatsStore.addBookSeconds(it, secs) }
             evaluateGoalLocked()
         }
     }

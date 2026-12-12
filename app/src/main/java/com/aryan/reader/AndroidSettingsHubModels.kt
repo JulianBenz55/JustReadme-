@@ -12,6 +12,7 @@ fun androidSettingsHubInput(
     isDebugBuild: Boolean = BuildConfig.DEBUG,
     hideReaderAi: Boolean = false,
     fpsOverlayEnabled: Boolean = false,
+    readerEndScreenSummary: String = "",
 ): SharedSettingsHubInput {
     val supportsSync = !isOssBuild && !isOfflineBuild
     // AI keys and models ship on every online build (iOS parity): OSS
@@ -51,6 +52,8 @@ fun androidSettingsHubInput(
         includeStrictFileFilter = true,
         includePdfFileNameDisplayName = true,
         includeHideReaderAi = !isOfflineBuild,
+        includeReaderEndScreen = true,
+        readerEndScreenSummary = readerEndScreenSummary.ifBlank { "Choose what appears at the end of a book" },
         includeCloudLocalDataClear = supportsSync,
         supportProjectAvailable = false,
         isTabsEnabled = uiState.isTabsEnabled,

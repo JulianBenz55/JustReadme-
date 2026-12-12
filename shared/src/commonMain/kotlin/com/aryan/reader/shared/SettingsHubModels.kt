@@ -141,6 +141,7 @@ enum class SharedSettingsAction {
     TEXT_READER_DEFAULTS,
     PDF_READER_DEFAULTS,
     READER_TOOLBAR,
+    READER_END_SCREEN,
     TTS_REPLACEMENTS,
     LOCAL_OVERRIDE_NOTE,
     APP_THEME,
@@ -534,6 +535,7 @@ data class SharedSettingsHubModel(
             baseItem(SharedSettingsAction.READER_TOOLBAR)?.let { item ->
                 add(item.destinationRow(SharedSettingsDestination.READER_TOOLBAR_DEFAULTS))
             }
+            baseItem(SharedSettingsAction.READER_END_SCREEN)?.let(::add)
         }
     }
 
@@ -695,6 +697,9 @@ data class SharedSettingsHubInput(
     val includePdfFileNameDisplayName: Boolean = false,
     val includeReaderTabs: Boolean = true,
     val includeHideReaderAi: Boolean = true,
+    /** Android-only: choose what appears when the last page is passed. */
+    val includeReaderEndScreen: Boolean = false,
+    val readerEndScreenSummary: String = "Choose what appears at the end of a book",
     val includeCloudLocalDataClear: Boolean = false,
     /**
      * Shows the permanent "Delete account" entry. iOS-only for now: other
@@ -748,6 +753,16 @@ fun sharedSettingsHubModel(input: SharedSettingsHubInput): SharedSettingsHubMode
                             title = "Reader toolbar and tools",
                             summary = "Choose visible tools, bottom-bar tools, and reader overflow tools",
                             kind = SharedSettingsItemKind.CONTROL
+                        )
+                    )
+                }
+                if (input.includeReaderEndScreen) {
+                    add(
+                        SharedSettingsItemModel(
+                            action = SharedSettingsAction.READER_END_SCREEN,
+                            title = "End-of-book screen",
+                            summary = input.readerEndScreenSummary,
+                            kind = SharedSettingsItemKind.NAVIGATION
                         )
                     )
                 }
