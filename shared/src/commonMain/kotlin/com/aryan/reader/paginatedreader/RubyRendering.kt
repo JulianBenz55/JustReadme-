@@ -73,7 +73,7 @@ fun rememberHorizontalRubyDraws(
                 var right = Float.NEGATIVE_INFINITY
                 var top = Float.POSITIVE_INFINITY
                 for (offset in fragmentStart until fragmentEnd) {
-                    val box = layout.getBoundingBox(offset)
+                    val box = layout.justifiedBoundingBox(offset)
                     left = minOf(left, box.left, box.right)
                     right = maxOf(right, box.left, box.right)
                     top = minOf(top, box.top, box.bottom)

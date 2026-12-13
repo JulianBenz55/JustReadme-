@@ -517,7 +517,7 @@ internal fun selectionWindowBounds(
         if (safeStart >= safeEnd) return@forEach
 
         try {
-            val localBounds = textLayout.getPathForRange(safeStart, safeEnd).getBounds()
+            val localBounds = textLayout.justifiedPathForRange(safeStart, safeEnd).getBounds()
             val topLeftWin = coords.localToWindow(localBounds.topLeft)
             val bottomRightWin = coords.localToWindow(localBounds.bottomRight)
             minLeft = minOf(minLeft, topLeftWin.x, bottomRightWin.x)
@@ -587,7 +587,7 @@ internal fun selectionHandleRootPosition(
         val safeOffset = selOffset.coerceIn(0, textLayout.layoutInput.text.length)
         val safeOffsetForLine = safeOffset.coerceIn(0, maxIdx)
         val line = textLayout.getLineForOffset(safeOffsetForLine)
-        val x = textLayout.getHorizontalPosition(safeOffset, usePrimaryDirection = true)
+        val x = textLayout.justifiedHorizontalPosition(safeOffset)
         val y = textLayout.getLineBottom(line)
         val windowPos = coords.localToWindow(Offset(x, y))
         root.windowToLocal(windowPos)
@@ -618,7 +618,7 @@ internal fun updatedSelectionForHandleDrag(
     val coords = targetBlockInfo.coords
     val block = targetBlockInfo.block
     val localPos = coords.windowToLocal(windowPos)
-    val offset = textLayout.getOffsetForPosition(localPos)
+    val offset = textLayout.justifiedOffsetForPosition(localPos)
         .coerceIn(0, textLayout.layoutInput.text.length)
 
     val isStartHandle = activeDragHandle == SelectionHandle.START
@@ -748,12 +748,12 @@ internal fun updatedSelectionForHandleDrag(
         val sMaxIdx = maxOf(0, sLayout.first.layoutInput.text.length - 1)
         val eMaxIdx = maxOf(0, eLayout.first.layoutInput.text.length - 1)
         try {
-            val sRectLocal = sLayout.first.getBoundingBox(newStartOffset.coerceIn(0, sMaxIdx))
+            val sRectLocal = sLayout.first.justifiedBoundingBox(newStartOffset.coerceIn(0, sMaxIdx))
             val sRectWin = Rect(
                 sLayout.second.localToWindow(sRectLocal.topLeft),
                 sLayout.second.localToWindow(sRectLocal.bottomRight)
             )
-            val eRectLocal = eLayout.first.getBoundingBox((newEndOffset - 1).coerceIn(0, eMaxIdx))
+            val eRectLocal = eLayout.first.justifiedBoundingBox((newEndOffset - 1).coerceIn(0, eMaxIdx))
             val eRectWin = Rect(
                 eLayout.second.localToWindow(eRectLocal.topLeft),
                 eLayout.second.localToWindow(eRectLocal.bottomRight)
@@ -1332,7 +1332,7 @@ internal fun TextLayoutResult.readerTextRangeContainsPosition(
     var left = Float.POSITIVE_INFINITY
     var right = Float.NEGATIVE_INFINITY
     for (offset in segmentStart until segmentEnd) {
-        val box = getBoundingBox(offset)
+        val box = justifiedBoundingBox(offset)
         left = minOf(left, box.left, box.right)
         right = maxOf(right, box.left, box.right)
     }

@@ -59,3 +59,9 @@ MainViewModel nicht weiter vergrößern; DB ist Quelle der Wahrheit; keine beste
 - Offen: Anzeige gelesener Seiten im Buch-Detail, `coversWholeWork`-UI, Backup/Sync der neuen Tabellen, Kompilieren/Testen.
 - KORREKTUR: EPUB im Seitenmodus zählt die echten Reader-Seiten (Paginator). Ändert sich die Seitenzahl (Schriftgröße), rechnet `PageRemap` die gelesenen Seiten um. Nur im Scroll-Modus (keine echten Seiten) gelten weiter virtuelle Seiten (1800 Zeichen), ebenfalls per Umrechnung.
 - Scroll-Modus (nativ und WebView): die Kapitel-Seitenanzeige (z.B. 8/33) wird als echte Buchseite (Kapitelstart + Seite im Kapitel) an den Tracker gemeldet, identisch zum Seitenmodus. Fallback auf virtuelle Seiten nur ohne Paginator.
+
+## Blocksatz: Markierung/Auswahl (nicht kompiliert, nicht getestet)
+- Ursache: Android zeichnet Blocksatz mit gestreckten Leerzeichen, meldet aber Geometrie (`getBoundingBox`, `getPathForRange`, `getOffsetForPosition`, `getHorizontalPosition`) für die ungestreckte Zeile. Treffer/Markierungen/gespeicherter Text lagen dadurch um die Streckung daneben.
+- Neu: `shared/.../paginatedreader/JustifiedTextGeometry.kt` (`justified*`-Varianten, messen die Streckung selbst aus dem Layout; ohne Blocksatz identisch zum Original).
+- Umgestellt: `NativeVerticalReaderScreen.kt` (TextWithEmphasis, Linienstile), `PaginatedReaderSelection.kt`, `PaginatedReaderContent.kt`, `RubyRendering.kt`.
+- Alte Markierungen mit falschem Bereich werden dadurch nicht repariert; neu setzen.

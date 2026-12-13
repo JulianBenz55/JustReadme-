@@ -495,7 +495,7 @@ internal fun PaginatedReaderContent(
             }
 
             try {
-                val path = layoutInfo.first.getPathForRange(0, endIndex)
+                val path = layoutInfo.first.justifiedPathForRange(0, endIndex)
                 val localRect = path.getBounds()
                 val windowTopLeft =
                     layoutInfo.second.localToWindow(localRect.topLeft)
@@ -2175,8 +2175,8 @@ internal fun PaginatedReaderContent(
 
                                 if (safeStart < safeEnd) {
                                     try {
-                                        val startBox = textLayout.getBoundingBox(safeStart.coerceIn(0, maxIdx))
-                                        val endBox = textLayout.getBoundingBox((safeEnd - 1).coerceIn(0, maxIdx))
+                                        val startBox = textLayout.justifiedBoundingBox(safeStart.coerceIn(0, maxIdx))
+                                        val endBox = textLayout.justifiedBoundingBox((safeEnd - 1).coerceIn(0, maxIdx))
 
                                         val topWin =
                                             coords.localToWindow(Offset(0f, startBox.top)).y
@@ -2348,7 +2348,7 @@ internal fun PaginatedReaderContent(
 
                                 val (textLayout, coords, block) = targetTriple
                                 val localPos = coords.windowToLocal(windowPos)
-                                val offset = textLayout.getOffsetForPosition(localPos)
+                                val offset = textLayout.justifiedOffsetForPosition(localPos)
                                     .coerceIn(0, textLayout.layoutInput.text.length)
 
                                 val isStartHandle = activeDragHandle == SelectionHandle.START
@@ -2479,14 +2479,14 @@ internal fun PaginatedReaderContent(
                                         val sMaxIdx = maxOf(0, sLayout.first.layoutInput.text.length - 1)
                                         val eMaxIdx = maxOf(0, eLayout.first.layoutInput.text.length - 1)
 
-                                        val sRectLocal = sLayout.first.getBoundingBox(
+                                        val sRectLocal = sLayout.first.justifiedBoundingBox(
                                             newStartOffset.coerceIn(0, sMaxIdx)
                                         )
                                         val sRectWin = Rect(
                                             sLayout.second.localToWindow(sRectLocal.topLeft),
                                             sLayout.second.localToWindow(sRectLocal.bottomRight)
                                         )
-                                        val eRectLocal = eLayout.first.getBoundingBox(
+                                        val eRectLocal = eLayout.first.justifiedBoundingBox(
                                             (newEndOffset - 1).coerceIn(0, eMaxIdx)
                                         )
                                         val eRectWin = Rect(
@@ -2577,7 +2577,7 @@ internal fun PaginatedReaderContent(
                                             val safeOffsetForLine = safeOffset.coerceIn(0, maxIdx)
 
                                             val line = textLayout.getLineForOffset(safeOffsetForLine)
-                                            val x = textLayout.getHorizontalPosition(safeOffset, usePrimaryDirection = true)
+                                            val x = textLayout.justifiedHorizontalPosition(safeOffset)
                                             val y = textLayout.getLineBottom(line)
 
                                             try {

@@ -2388,7 +2388,7 @@ internal fun DrawScope.drawPaginatedHighlightLineStyle(
         val lineStart = maxOf(start, layout.getLineStart(line))
         val lineEnd = minOf(endExclusive, layout.getLineEnd(line, visibleEnd = true))
         if (lineEnd <= lineStart) continue
-        val bounds = layout.getPathForRange(lineStart, lineEnd).getBounds()
+        val bounds = layout.justifiedPathForRange(lineStart, lineEnd).getBounds()
         if (bounds.width <= 0f || bounds.height <= 0f) continue
         val y = when (style) {
             HighlightStyle.STRIKETHROUGH -> bounds.top + bounds.height * 0.52f
@@ -2535,7 +2535,7 @@ internal fun TextWithEmphasis(
             for (group in plan.groups) {
                 for (range in group.ranges) {
                     try {
-                        val path = layout.getPathForRange(range.first, range.last + 1)
+                        val path = layout.justifiedPathForRange(range.first, range.last + 1)
                         paths.add(HighlightDrawInfo(path, group.color, group.style, range))
                     } catch (e: Exception) {
                         Timber.tag("DecorationsDiag").e(e, "Highlight path out of bounds")
@@ -2555,7 +2555,7 @@ internal fun TextWithEmphasis(
                 try {
                     paths.add(
                         HighlightDrawInfo(
-                            path = layout.getPathForRange(range.first, range.last + 1),
+                            path = layout.justifiedPathForRange(range.first, range.last + 1),
                             color = Color.Black.copy(alpha = 0.1f),
                             style = HighlightStyle.BACKGROUND,
                             range = range
@@ -2599,7 +2599,7 @@ internal fun TextWithEmphasis(
                         for (offset in annotation.start until annotation.end) {
                             if (offset >= text.text.length || text.text[offset].isWhitespace()) continue
                             try {
-                                val boundingBox = layout.getBoundingBox(offset)
+                                val boundingBox = layout.justifiedBoundingBox(offset)
                                 val center = Offset(
                                     boundingBox.center.x,
                                     if (emphasis.position == "under") boundingBox.bottom + markSize * 0.1f
@@ -2689,7 +2689,7 @@ internal fun TextWithEmphasis(
                                     var maxX = Float.NEGATIVE_INFINITY
                                     for (i in actualStart until actualEnd) {
                                         try {
-                                            val box = layout.getBoundingBox(i)
+                                            val box = layout.justifiedBoundingBox(i)
                                             minX = minOf(minX, box.left, box.right)
                                             maxX = maxOf(maxX, box.left, box.right)
                                         } catch (e: Exception) {
@@ -2779,7 +2779,7 @@ internal fun TextWithEmphasis(
 
                     if (sOffset < eOffset) {
                         try {
-                            val path = layoutResult.getPathForRange(sOffset, eOffset)
+                            val path = layoutResult.justifiedPathForRange(sOffset, eOffset)
                             drawPath(path, Color(0xFF1976D2).copy(alpha = 0.3f))
                         } catch (e: Exception) {
                             Timber.tag("DecorationsDiag").e(e, "Highlight path out of bounds")
@@ -2856,10 +2856,10 @@ internal fun TextWithEmphasis(
      */
     fun getHighlightAt(offset: Offset, layout: TextLayoutResult): Pair<UserHighlight, Rect>? {
         // Optimization: Quick bounds check
-        val charOffset = layout.getOffsetForPosition(offset)
+        val charOffset = layout.justifiedOffsetForPosition(offset)
         val lineIndex = layout.getLineForOffset(charOffset)
         val lineLeft = layout.getLineLeft(lineIndex)
-        val lineRight = layout.getLineRight(lineIndex)
+        val lineRight = layout.justifiedLineRight(lineIndex)
         if (offset.x < minOf(lineLeft, lineRight) - 50 || offset.x > maxOf(
                 lineLeft, lineRight
             ) + 50
@@ -2884,7 +2884,7 @@ internal fun TextWithEmphasis(
                 // other one unreachable, so this is how that stays visible.
                 "overlapping=${hits.size}"
         )
-        return hit.highlight to layout.getPathForRange(hit.range.first, hit.range.last + 1).getBounds()
+        return hit.highlight to layout.justifiedPathForRange(hit.range.first, hit.range.last + 1).getBounds()
     }
 
     fun logCutoffIfNeeded(
@@ -2948,7 +2948,7 @@ internal fun TextWithEmphasis(
             detectTapGestures(
                 onLongPress = { offset ->
                     latestTextLayoutResult.value?.let { layout ->
-                        val charOffset = layout.getOffsetForPosition(offset)
+                        val charOffset = layout.justifiedOffsetForPosition(offset)
                         val wordBoundary = layout.getWordBoundary(charOffset)
 
                         var start = wordBoundary.start
@@ -2962,8 +2962,8 @@ internal fun TextWithEmphasis(
                             layoutCoordinates?.let { coords ->
                                 if (coords.isAttached) {
                                     val maxIdx = maxOf(0, textStr.length - 1)
-                                    val startBox = layout.getBoundingBox(start.coerceIn(0, maxIdx))
-                                    val endBox = layout.getBoundingBox((end - 1).coerceIn(0, maxIdx))
+                                    val startBox = layout.justifiedBoundingBox(start.coerceIn(0, maxIdx))
+                                    val endBox = layout.justifiedBoundingBox((end - 1).coerceIn(0, maxIdx))
 
                                     val topLeftWin = coords.localToWindow(startBox.topLeft)
                                     val bottomRightWin = coords.localToWindow(endBox.bottomRight)
@@ -3021,7 +3021,7 @@ internal fun TextWithEmphasis(
                             return@detectTapGestures
                         }
 
-                        val charOffset = layout.getOffsetForPosition(offset)
+                        val charOffset = layout.justifiedOffsetForPosition(offset)
                         val url = displayText.readerUrlAnnotationAtPosition(layout, offset)
                         if (url != null) {
                             Timber.tag(TAG_PAGINATED_LINK_DIAG).d(

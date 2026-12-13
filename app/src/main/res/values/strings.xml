@@ -3176,4 +3176,45 @@
     <string name="end_read_volume">Read volume %1$s</string>
     <string name="end_later">Later</string>
     <string name="end_back_to_book">Back to the book</string>
+
+    <!-- Quick switch + reader menu redesign -->
+    <string name="qs_title">Quick switch</string>
+    <string name="qs_description">Double-tap a zone of the invisible 3×3 grid over the page to trigger an action instantly.</string>
+    <string name="qs_enabled">Quick switch active</string>
+    <string name="qs_zone_format">Zone: %1$s</string>
+    <string name="qs_pos_top_left">Top left</string>
+    <string name="qs_pos_top_center">Top center</string>
+    <string name="qs_pos_top_right">Top right</string>
+    <string name="qs_pos_mid_left">Middle left</string>
+    <string name="qs_pos_center">Center</string>
+    <string name="qs_pos_mid_right">Middle right</string>
+    <string name="qs_pos_bottom_left">Bottom left</string>
+    <string name="qs_pos_bottom_center">Bottom center</string>
+    <string name="qs_pos_bottom_right">Bottom right</string>
+    <string name="qs_action_none">Nothing</string>
+    <string name="qs_action_theme">Color scheme</string>
+    <string name="qs_action_brightness">Brightness</string>
+    <string name="qs_action_keep_screen_on">Keep screen on</string>
+    <string name="qs_action_toggle_bars">Toolbars</string>
+    <string name="qs_scheme_a">Scheme A</string>
+    <string name="qs_scheme_b">Scheme B</string>
+    <string name="qs_brightness_a">Brightness A</string>
+    <string name="qs_brightness_b">Brightness B</string>
+    <string name="qs_brightness_system">System</string>
+    <string name="qs_reset_zone">Reset zone</string>
+    <string name="qs_hint_tap_to_turn">Tap to turn pages is on: the side zones also turn the page on the first tap.</string>
+    <string name="qs_hud_brightness">Brightness %1$d%%</string>
+    <string name="qs_hud_brightness_system">System brightness</string>
+    <string name="qs_hud_keep_on">Screen stays on</string>
+    <string name="qs_hud_keep_off">Screen may turn off</string>
+    <string name="rmenu_group_tools">Tools</string>
+    <string name="rmenu_group_reading">Reading &amp; controls</string>
+    <string name="rmenu_group_display">Display &amp; language</string>
+    <string name="rmenu_group_book">Book</string>
+    <string name="rmenu_quick_switch">Quick switch (3×3)</string>
+    <string name="rmenu_on">On</string>
+    <string name="rmenu_off">Off</string>
+    <string name="rmenu_mode_scroll">Scroll</string>
+    <string name="rmenu_mode_pages">Pages</string>
+    <string name="rmenu_mode_pages_rtl">Pages (RTL)</string>
 </resources>

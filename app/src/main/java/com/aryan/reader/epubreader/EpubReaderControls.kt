@@ -78,6 +78,13 @@ import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.material.icons.filled.Book
+import androidx.compose.material.icons.filled.Bookmark
+import androidx.compose.material.icons.filled.BookmarkBorder
+import androidx.compose.material.icons.filled.TouchApp
+import androidx.compose.material.icons.filled.LightMode
+import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -276,6 +283,8 @@ fun EpubReaderTopBar(
     bottomTools: Set<String>,
     onCustomizeTools: () -> Unit,
     modifier: Modifier = Modifier,
+    quickSwitchEnabled: Boolean = false,
+    onOpenQuickSwitch: () -> Unit = {},
     onToggleReflow: (() -> Unit)? = null,
     onDeleteReflow: (() -> Unit)? = null,
     onExportAnnotations: (() -> Unit)? = null,
@@ -461,8 +470,9 @@ fun EpubReaderTopBar(
                             Icon(Icons.Default.MoreVert, contentDescription = stringResource(R.string.content_desc_more_options))
                         }
 
-                        com.aryan.reader.shared.ui.SharedReaderOverflowMenu(
-                            state = overflowMenuState,
+                        ReaderOverflowPopup(
+                            expanded = showMoreMenu,
+                            onDismiss = overflowMenuState::dismiss,
                         ) {
                             val hiddenToolbarTools = toolOrder.filter { it in epubToolbarTools && hiddenTools.contains(it.name) }
                             val showTtsVoiceSettings = !hiddenTools.contains(ReaderTool.TTS_SETTINGS.name)
@@ -490,35 +500,31 @@ fun EpubReaderTopBar(
                                     add(insertAt, EpubOverflowMenuSection.TTS_SETTINGS)
                                 }
                             }
-                            com.aryan.reader.shared.ui.SharedReaderOverflowSectionList(
-                                sections = overflowSections,
-                            ) { section ->
+                            val readingModeChip = when {
+                                currentRenderMode == RenderMode.VERTICAL_SCROLL -> stringResource(R.string.rmenu_mode_scroll)
+                                isRightToLeftPagination -> stringResource(R.string.rmenu_mode_pages_rtl)
+                                else -> stringResource(R.string.rmenu_mode_pages)
+                            }
+                            val renderSection: @Composable (EpubOverflowMenuSection) -> Unit = { section ->
                                 when (section) {
                                     EpubOverflowMenuSection.CUSTOMIZE_TOOLBAR -> {
-                                        DropdownMenuItem(
-                                            text = { Text(stringResource(R.string.title_customize_toolbar)) },
+                                        ReaderMenuNavRow(
+                                            icon = { ReaderMenuIcon(Icons.Default.Settings) },
+                                            title = stringResource(R.string.title_customize_toolbar),
                                             onClick = {
                                                 showMoreMenu = false
                                                 onCustomizeTools()
                                             },
-                                            leadingIcon = {
-                                                Icon(Icons.Default.Settings, contentDescription = null, modifier = Modifier.size(20.dp))
-                                            }
                                         )
                                     }
                                     EpubOverflowMenuSection.HIDDEN_TOOLS -> {
-                                        DropdownMenuItem(
-                                            text = { Text(stringResource(R.string.toolbar_hidden_tools_menu)) },
-                                            onClick = { showHiddenToolsExpanded = !showHiddenToolsExpanded },
-                                            trailingIcon = {
-                                                Icon(
-                                                    Icons.Default.ArrowDropDown,
-                                                    contentDescription = null,
-                                                    modifier = Modifier.rotate(if (showHiddenToolsExpanded) 180f else 0f)
-                                                )
-                                            }
+                                        ReaderMenuExpandRow(
+                                            icon = { ReaderMenuIcon(Icons.Default.VisibilityOff) },
+                                            title = stringResource(R.string.toolbar_hidden_tools_menu),
+                                            expanded = showHiddenToolsExpanded,
+                                            onToggle = { showHiddenToolsExpanded = !showHiddenToolsExpanded },
                                         )
-                                        if (showHiddenToolsExpanded) {
+                                        ReaderMenuSubList(visible = showHiddenToolsExpanded) {
                                             hiddenToolbarTools.forEach { tool ->
                                                 HiddenEpubToolMenuItem(
                                                     tool = tool,
@@ -542,345 +548,300 @@ fun EpubReaderTopBar(
                                         }
                                     }
                                     EpubOverflowMenuSection.FILE_INFO -> {
-                                        DropdownMenuItem(
-                                            text = { Text(stringResource(R.string.file_information)) },
+                                        ReaderMenuNavRow(
+                                            icon = { ReaderMenuIcon(Icons.Default.Info) },
+                                            title = stringResource(R.string.file_information),
                                             onClick = {
                                                 showMoreMenu = false
                                                 onOpenFileInfo()
                                             },
-                                            leadingIcon = {
-                                                Icon(
-                                                    imageVector = Icons.Default.Info,
-                                                    contentDescription = null,
-                                                    modifier = Modifier.size(20.dp)
-                                                )
-                                            }
                                         )
                                     }
                                     EpubOverflowMenuSection.VIEW_ORIGINAL_PDF -> {
-                                        DropdownMenuItem(
-                                            text = { Text(stringResource(R.string.menu_view_original_pdf)) },
+                                        ReaderMenuRow(
+                                            icon = { ReaderMenuIcon(painterResource(id = R.drawable.picture_as_pdf)) },
+                                            title = stringResource(R.string.menu_view_original_pdf),
                                             onClick = {
                                                 showMoreMenu = false
                                                 onToggleReflow?.invoke()
                                             },
-                                            leadingIcon = {
-                                                Icon(
-                                                    painter = painterResource(id = R.drawable.picture_as_pdf),
-                                                    contentDescription = null,
-                                                    modifier = Modifier.size(20.dp)
-                                                )
-                                            }
                                         )
                                     }
                                     EpubOverflowMenuSection.DELETE_TEXT_VIEW -> {
-                                        DropdownMenuItem(
-                                            text = { Text(stringResource(R.string.menu_delete_text_view)) },
+                                        ReaderMenuRow(
+                                            icon = {
+                                                ReaderMenuIcon(
+                                                    Icons.Default.Delete,
+                                                    tint = MaterialTheme.colorScheme.error
+                                                )
+                                            },
+                                            title = stringResource(R.string.menu_delete_text_view),
                                             onClick = {
                                                 showMoreMenu = false
                                                 onDeleteReflow?.invoke()
                                             },
-                                            leadingIcon = {
-                                                Icon(
-                                                    imageVector = Icons.Default.Delete,
-                                                    contentDescription = null,
-                                                    tint = MaterialTheme.colorScheme.error
-                                                )
-                                            },
-                                            colors = androidx.compose.material3.MenuDefaults.itemColors(
-                                                textColor = MaterialTheme.colorScheme.error
-                                            )
                                         )
                                     }
                                     EpubOverflowMenuSection.READING_MODE -> {
-                                        DropdownMenuItem(
-                                            text = { Text(stringResource(R.string.menu_change_reading_mode)) },
-                                            onClick = { showReadingModeExpanded = !showReadingModeExpanded },
-                                            trailingIcon = {
-                                                Icon(
-                                                    Icons.Default.ArrowDropDown,
-                                                    contentDescription = null,
-                                                    modifier = Modifier.rotate(if (showReadingModeExpanded) 180f else 0f)
-                                                )
-                                            }
+                                        ReaderMenuExpandRow(
+                                            icon = { ReaderMenuIcon(Icons.Default.Book) },
+                                            title = stringResource(R.string.menu_change_reading_mode),
+                                            chip = readingModeChip,
+                                            expanded = showReadingModeExpanded,
+                                            onToggle = { showReadingModeExpanded = !showReadingModeExpanded },
                                         )
-                                        if (showReadingModeExpanded) {
-                                            DropdownMenuItem(
-                                                text = { Text(stringResource(R.string.menu_reading_mode_vertical_webview)) },
+                                        ReaderMenuSubList(visible = showReadingModeExpanded) {
+                                            ReaderMenuChoiceRow(
+                                                title = stringResource(R.string.menu_reading_mode_vertical_webview),
                                                 enabled = !isTtsActive,
+                                                selected = currentRenderMode == RenderMode.VERTICAL_SCROLL && !useNativeVerticalRenderer,
                                                 onClick = {
                                                     onUseNativeVerticalRendererChange(false)
                                                     showMoreMenu = false
                                                     onChangeRenderMode(RenderMode.VERTICAL_SCROLL)
                                                 },
-                                                trailingIcon = {
-                                                    if (currentRenderMode == RenderMode.VERTICAL_SCROLL && !useNativeVerticalRenderer) Icon(
-                                                        Icons.Default.Check,
-                                                        contentDescription = stringResource(R.string.content_desc_selected)
-                                                    )
-                                                })
-                                            DropdownMenuItem(
-                                                text = { Text(stringResource(R.string.menu_reading_mode_vertical_native)) },
+                                            )
+                                            ReaderMenuChoiceRow(
+                                                title = stringResource(R.string.menu_reading_mode_vertical_native),
                                                 enabled = !isTtsActive,
+                                                selected = currentRenderMode == RenderMode.VERTICAL_SCROLL && useNativeVerticalRenderer,
                                                 onClick = {
                                                     onUseNativeVerticalRendererChange(true)
                                                     showMoreMenu = false
                                                     onChangeRenderMode(RenderMode.VERTICAL_SCROLL)
                                                 },
-                                                trailingIcon = {
-                                                    if (currentRenderMode == RenderMode.VERTICAL_SCROLL && useNativeVerticalRenderer) Icon(
-                                                        Icons.Default.Check,
-                                                        contentDescription = stringResource(R.string.content_desc_selected)
-                                                    )
-                                                })
-                                            DropdownMenuItem(
-                                                text = { Text(stringResource(R.string.menu_reading_mode_paginated)) },
+                                            )
+                                            ReaderMenuChoiceRow(
+                                                title = stringResource(R.string.menu_reading_mode_paginated),
                                                 enabled = !isTtsActive,
+                                                selected = currentRenderMode == RenderMode.PAGINATED && !isRightToLeftPagination,
                                                 onClick = {
                                                     onSetRightToLeftPagination(false)
                                                     showMoreMenu = false
                                                     onChangeRenderMode(RenderMode.PAGINATED)
                                                 },
-                                                trailingIcon = {
-                                                    if (currentRenderMode == RenderMode.PAGINATED && !isRightToLeftPagination) {
-                                                        Icon(
-                                                            Icons.Default.Check,
-                                                            contentDescription = stringResource(R.string.content_desc_selected)
-                                                        )
-                                                    }
-                                                })
-                                            DropdownMenuItem(
-                                                text = { Text(stringResource(R.string.menu_right_to_left_pagination)) },
+                                            )
+                                            ReaderMenuChoiceRow(
+                                                title = stringResource(R.string.menu_right_to_left_pagination),
                                                 enabled = !isTtsActive,
+                                                selected = currentRenderMode == RenderMode.PAGINATED && isRightToLeftPagination,
                                                 onClick = {
                                                     onSetRightToLeftPagination(true)
                                                     showMoreMenu = false
                                                     onChangeRenderMode(RenderMode.PAGINATED)
                                                 },
-                                                trailingIcon = {
-                                                    if (currentRenderMode == RenderMode.PAGINATED && isRightToLeftPagination) {
-                                                        Icon(
-                                                            Icons.Default.Check,
-                                                            contentDescription = stringResource(R.string.content_desc_selected)
-                                                        )
-                                                    }
-                                                })
+                                            )
                                         }
                                     }
                                     EpubOverflowMenuSection.BOOKMARK -> {
-                                        DropdownMenuItem(text = {
-                                            Text(
-                                                if (isBookmarked) stringResource(R.string.menu_remove_bookmark) else stringResource(
-                                                    R.string.menu_bookmark_this_page
+                                        ReaderMenuRow(
+                                            icon = {
+                                                ReaderMenuIcon(
+                                                    if (isBookmarked) Icons.Default.Bookmark else Icons.Default.BookmarkBorder
                                                 )
-                                            )
-                                        }, onClick = {
-                                            showMoreMenu = false
-                                            onToggleBookmark()
-                                        })
+                                            },
+                                            title = if (isBookmarked) {
+                                                stringResource(R.string.menu_remove_bookmark)
+                                            } else {
+                                                stringResource(R.string.menu_bookmark_this_page)
+                                            },
+                                            onClick = {
+                                                showMoreMenu = false
+                                                onToggleBookmark()
+                                            },
+                                            trailing = {
+                                                Icon(
+                                                    imageVector = if (isBookmarked) Icons.Default.Check else Icons.Default.Add,
+                                                    contentDescription = null,
+                                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                )
+                                            },
+                                        )
                                     }
                                     EpubOverflowMenuSection.TAP_TO_TURN -> {
-                                        DropdownMenuItem(
-                                            text = { Text(stringResource(R.string.menu_tap_to_turn_pages)) },
+                                        ReaderMenuToggleRow(
+                                            icon = { ReaderMenuIcon(Icons.Default.TouchApp) },
+                                            title = stringResource(R.string.menu_tap_to_turn_pages),
+                                            checked = tapToNavigateEnabled,
                                             enabled = currentRenderMode == RenderMode.PAGINATED,
-                                            onClick = {
-                                                onToggleTapToNavigate(!tapToNavigateEnabled)
-                                                showMoreMenu = false
-                                            },
-                                            trailingIcon = {
-                                                if (tapToNavigateEnabled) Icon(
-                                                    Icons.Default.Check,
-                                                    contentDescription = stringResource(R.string.content_desc_enabled)
-                                                )
-                                            })
+                                            onCheckedChange = { onToggleTapToNavigate(it) },
+                                        )
                                     }
                                     EpubOverflowMenuSection.VOLUME_SCROLL -> {
-                                        DropdownMenuItem(
-                                            text = {
-                                                Text(
-                                                    if (currentRenderMode == RenderMode.VERTICAL_SCROLL) stringResource(
-                                                        R.string.menu_volume_button_scrolling
-                                                    )
-                                                    else stringResource(R.string.menu_volume_button_page_turn)
-                                                )
+                                        ReaderMenuToggleRow(
+                                            icon = { ReaderMenuIcon(painterResource(id = R.drawable.volume_up)) },
+                                            title = if (currentRenderMode == RenderMode.VERTICAL_SCROLL) {
+                                                stringResource(R.string.menu_volume_button_scrolling)
+                                            } else {
+                                                stringResource(R.string.menu_volume_button_page_turn)
                                             },
-                                            enabled = true,
-                                            onClick = {
-                                                onToggleVolumeScroll(!volumeScrollEnabled)
-                                                showMoreMenu = false
-                                            },
-                                            trailingIcon = {
-                                                if (volumeScrollEnabled) Icon(
-                                                    Icons.Default.Check,
-                                                    contentDescription = stringResource(R.string.content_desc_enabled)
-                                                )
-                                            })
+                                            checked = volumeScrollEnabled,
+                                            onCheckedChange = { onToggleVolumeScroll(it) },
+                                        )
                                     }
                                     EpubOverflowMenuSection.PAGE_TURN_ANIM -> {
-                                        DropdownMenuItem(
-                                            text = { Text(stringResource(R.string.menu_realistic_page_turns)) },
+                                        ReaderMenuToggleRow(
+                                            icon = { ReaderMenuIcon(Icons.Default.SwapHoriz) },
+                                            title = stringResource(R.string.menu_realistic_page_turns),
+                                            checked = isPageTurnAnimationEnabled,
                                             enabled = currentRenderMode == RenderMode.PAGINATED,
-                                            onClick = {
-                                                onTogglePageTurnAnimation(!isPageTurnAnimationEnabled)
-                                                showMoreMenu = false
-                                            },
-                                            trailingIcon = {
-                                                if (isPageTurnAnimationEnabled) Icon(
-                                                    Icons.Default.Check,
-                                                    contentDescription = stringResource(R.string.content_desc_enabled)
-                                                )
-                                            })
+                                            onCheckedChange = { onTogglePageTurnAnimation(it) },
+                                        )
                                     }
                                     EpubOverflowMenuSection.KEEP_SCREEN_ON -> {
-                                        DropdownMenuItem(
-                                            text = { Text(stringResource(R.string.menu_keep_screen_on)) },
-                                            onClick = {
-                                                onToggleKeepScreenOn(!isKeepScreenOn)
-                                                showMoreMenu = false
-                                            },
-                                            trailingIcon = {
-                                                if (isKeepScreenOn) Icon(
-                                                    Icons.Default.Check,
-                                                    contentDescription = stringResource(R.string.content_desc_enabled)
-                                                )
-                                            })
+                                        ReaderMenuToggleRow(
+                                            icon = { ReaderMenuIcon(Icons.Default.LightMode) },
+                                            title = stringResource(R.string.menu_keep_screen_on),
+                                            checked = isKeepScreenOn,
+                                            onCheckedChange = { onToggleKeepScreenOn(it) },
+                                        )
                                     }
                                     EpubOverflowMenuSection.VISUAL_OPTIONS -> {
-                                        DropdownMenuItem(
-                                            text = { Text(stringResource(R.string.menu_visual_options)) },
+                                        ReaderMenuNavRow(
+                                            icon = { ReaderMenuIcon(Icons.Default.Visibility) },
+                                            title = stringResource(R.string.menu_visual_options),
                                             onClick = {
                                                 showMoreMenu = false
                                                 onOpenVisualOptions()
                                             },
-                                            leadingIcon = {
-                                                Icon(
-                                                    Icons.Default.Visibility,
-                                                    contentDescription = null,
-                                                    modifier = Modifier.size(20.dp)
-                                                )
-                                            })
+                                        )
                                     }
                                     EpubOverflowMenuSection.AUTO_SCROLL -> {
-                                        DropdownMenuItem(
-                                            text = { Text(stringResource(R.string.menu_auto_scroll)) },
+                                        ReaderMenuRow(
+                                            icon = { ReaderMenuIcon(Icons.Default.KeyboardArrowDown) },
+                                            title = stringResource(R.string.menu_auto_scroll),
                                             enabled = !isTtsActive && currentRenderMode == RenderMode.VERTICAL_SCROLL,
                                             onClick = {
                                                 showMoreMenu = false
                                                 onStartAutoScroll()
-                                            })
+                                            },
+                                        )
                                     }
                                     EpubOverflowMenuSection.BOOK_REPLACEMENTS -> {
-                                        DropdownMenuItem(
-                                            text = { Text(stringResource(R.string.menu_book_word_replacements)) },
+                                        ReaderMenuRow(
+                                            icon = { ReaderMenuIcon(painterResource(id = R.drawable.text_fields)) },
+                                            title = stringResource(R.string.menu_book_word_replacements),
                                             onClick = {
                                                 showMoreMenu = false
                                                 onOpenBookReplacements()
                                             },
-                                            leadingIcon = {
-                                                Icon(
-                                                    painter = painterResource(id = R.drawable.text_fields),
-                                                    contentDescription = null,
-                                                    modifier = Modifier.size(20.dp)
-                                                )
-                                            }
                                         )
                                     }
                                     EpubOverflowMenuSection.TTS_SETTINGS -> {
-                                        DropdownMenuItem(
-                                            text = {
-                                                Text(
-                                                    stringResource(
-                                                        if (isTtsActive) R.string.menu_tts_stop else R.string.menu_tts_start
-                                                    )
-                                                )
-                                            },
-                                            onClick = {
-                                                showMoreMenu = false
-                                                onToggleTts()
-                                            },
-                                            leadingIcon = {
-                                                Icon(
+                                        ReaderMenuRow(
+                                            icon = {
+                                                ReaderMenuIcon(
                                                     painter = if (isTtsActive) {
                                                         painterResource(id = R.drawable.close)
                                                     } else {
                                                         painterResource(id = R.drawable.text_to_speech)
                                                     },
-                                                    contentDescription = null,
-                                                    modifier = Modifier.size(20.dp),
-                                                    tint = if (isTtsActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
-                                                )
-                                            }
-                                        )
-                                        if (showTtsVoiceSettings || showTtsReplacements) DropdownMenuItem(
-                                            text = { Text(stringResource(R.string.menu_tts_settings)) },
-                                            onClick = { showTtsSettingsExpanded = !showTtsSettingsExpanded },
-                                            leadingIcon = {
-                                                Icon(
-                                                    Icons.Default.GraphicEq,
-                                                    contentDescription = null,
-                                                    modifier = Modifier.size(20.dp)
+                                                    tint = if (isTtsActive) MaterialTheme.colorScheme.primary
+                                                    else MaterialTheme.colorScheme.onSecondaryContainer
                                                 )
                                             },
-                                            trailingIcon = {
-                                                Icon(
-                                                    Icons.Default.ArrowDropDown,
-                                                    contentDescription = null,
-                                                    modifier = Modifier.rotate(if (showTtsSettingsExpanded) 180f else 0f)
-                                                )
-                                            }
+                                            title = stringResource(
+                                                if (isTtsActive) R.string.menu_tts_stop else R.string.menu_tts_start
+                                            ),
+                                            onClick = {
+                                                showMoreMenu = false
+                                                onToggleTts()
+                                            },
                                         )
-                                        if (showTtsSettingsExpanded) {
+                                        if (showTtsVoiceSettings || showTtsReplacements) {
+                                            ReaderMenuExpandRow(
+                                                icon = { ReaderMenuIcon(Icons.Default.GraphicEq) },
+                                                title = stringResource(R.string.menu_tts_settings),
+                                                expanded = showTtsSettingsExpanded,
+                                                onToggle = { showTtsSettingsExpanded = !showTtsSettingsExpanded },
+                                            )
+                                        }
+                                        ReaderMenuSubList(visible = showTtsSettingsExpanded) {
                                             if (showTtsVoiceSettings) {
-                                                DropdownMenuItem(
-                                                    text = { Text(stringResource(R.string.menu_tts_voice_settings)) },
+                                                ReaderMenuChoiceRow(
+                                                    title = stringResource(R.string.menu_tts_voice_settings),
                                                     enabled = !isTtsActive,
+                                                    selected = false,
                                                     onClick = {
                                                         showMoreMenu = false
                                                         onOpenTtsSettings()
                                                     },
-                                                    leadingIcon = {
-                                                        Icon(
-                                                            Icons.Default.GraphicEq,
-                                                            contentDescription = null,
-                                                            modifier = Modifier.size(20.dp)
-                                                        )
-                                                    }
                                                 )
                                             }
                                             if (showTtsReplacements) {
-                                                DropdownMenuItem(
-                                                    text = { Text(stringResource(R.string.menu_tts_word_replacements)) },
+                                                ReaderMenuChoiceRow(
+                                                    title = stringResource(R.string.menu_tts_word_replacements),
+                                                    selected = false,
                                                     onClick = {
                                                         showMoreMenu = false
                                                         onOpenTtsReplacements()
                                                     },
-                                                    leadingIcon = {
-                                                        Icon(
-                                                            Icons.Default.GraphicEq,
-                                                            contentDescription = null,
-                                                            modifier = Modifier.size(20.dp)
-                                                        )
-                                                    }
                                                 )
                                             }
                                         }
                                     }
                                     EpubOverflowMenuSection.EXPORT_ANNOTATIONS -> {
-                                        DropdownMenuItem(
-                                            text = { Text(stringResource(R.string.action_export_annotations)) },
+                                        ReaderMenuRow(
+                                            icon = { ReaderMenuIcon(Icons.Default.Share) },
+                                            title = stringResource(R.string.action_export_annotations),
                                             onClick = {
                                                 showMoreMenu = false
                                                 onExportAnnotations?.invoke()
                                             },
-                                            leadingIcon = {
-                                                Icon(
-                                                    Icons.Default.Share,
-                                                    contentDescription = null,
-                                                    modifier = Modifier.size(20.dp)
-                                                )
-                                            }
                                         )
                                     }
+                                }
+                            }
+                            val toolsSections = overflowSections.filter {
+                                it == EpubOverflowMenuSection.CUSTOMIZE_TOOLBAR ||
+                                    it == EpubOverflowMenuSection.HIDDEN_TOOLS ||
+                                    it == EpubOverflowMenuSection.VIEW_ORIGINAL_PDF ||
+                                    it == EpubOverflowMenuSection.DELETE_TEXT_VIEW ||
+                                    it == EpubOverflowMenuSection.READING_MODE
+                            }
+                            val readingSections = overflowSections.filter {
+                                it == EpubOverflowMenuSection.BOOKMARK ||
+                                    it == EpubOverflowMenuSection.TAP_TO_TURN ||
+                                    it == EpubOverflowMenuSection.VOLUME_SCROLL ||
+                                    it == EpubOverflowMenuSection.PAGE_TURN_ANIM ||
+                                    it == EpubOverflowMenuSection.KEEP_SCREEN_ON
+                            }
+                            val displaySections = overflowSections.filter {
+                                it == EpubOverflowMenuSection.VISUAL_OPTIONS ||
+                                    it == EpubOverflowMenuSection.AUTO_SCROLL ||
+                                    it == EpubOverflowMenuSection.BOOK_REPLACEMENTS ||
+                                    it == EpubOverflowMenuSection.TTS_SETTINGS
+                            }
+                            val bookSections = overflowSections.filter {
+                                it == EpubOverflowMenuSection.EXPORT_ANNOTATIONS ||
+                                    it == EpubOverflowMenuSection.FILE_INFO
+                            }
+                            var groupIndex = 0
+                            if (toolsSections.isNotEmpty()) {
+                                ReaderMenuGroup(index = groupIndex++, label = stringResource(R.string.rmenu_group_tools)) {
+                                    toolsSections.forEach { renderSection(it) }
+                                }
+                            }
+                            ReaderMenuGroup(index = groupIndex++, label = stringResource(R.string.rmenu_group_reading)) {
+                                readingSections.forEach { renderSection(it) }
+                                ReaderMenuNavRow(
+                                    icon = { ReaderMenuIcon(Icons.Default.GridView) },
+                                    title = stringResource(R.string.rmenu_quick_switch),
+                                    chip = stringResource(if (quickSwitchEnabled) R.string.rmenu_on else R.string.rmenu_off),
+                                    onClick = {
+                                        showMoreMenu = false
+                                        onOpenQuickSwitch()
+                                    },
+                                )
+                            }
+                            if (displaySections.isNotEmpty()) {
+                                ReaderMenuGroup(index = groupIndex++, label = stringResource(R.string.rmenu_group_display)) {
+                                    displaySections.forEach { renderSection(it) }
+                                }
+                            }
+                            if (bookSections.isNotEmpty()) {
+                                ReaderMenuGroup(index = groupIndex++, label = stringResource(R.string.rmenu_group_book)) {
+                                    bookSections.forEach { renderSection(it) }
                                 }
                             }
                         }

@@ -2395,4 +2395,45 @@
     <string name="end_read_volume">Band %1$s lesen</string>
     <string name="end_later">Später</string>
     <string name="end_back_to_book">Zurück zum Buch</string>
+
+    <!-- Quick switch + reader menu redesign -->
+    <string name="qs_title">Schnellwechsel</string>
+    <string name="qs_description">Doppeltippe auf ein Feld des unsichtbaren 3×3-Rasters über dem Text, um sofort etwas umzuschalten.</string>
+    <string name="qs_enabled">Schnellwechsel aktiv</string>
+    <string name="qs_zone_format">Feld: %1$s</string>
+    <string name="qs_pos_top_left">Oben links</string>
+    <string name="qs_pos_top_center">Oben Mitte</string>
+    <string name="qs_pos_top_right">Oben rechts</string>
+    <string name="qs_pos_mid_left">Mitte links</string>
+    <string name="qs_pos_center">Mitte</string>
+    <string name="qs_pos_mid_right">Mitte rechts</string>
+    <string name="qs_pos_bottom_left">Unten links</string>
+    <string name="qs_pos_bottom_center">Unten Mitte</string>
+    <string name="qs_pos_bottom_right">Unten rechts</string>
+    <string name="qs_action_none">Nichts</string>
+    <string name="qs_action_theme">Farbschema</string>
+    <string name="qs_action_brightness">Helligkeit</string>
+    <string name="qs_action_keep_screen_on">Bildschirm an</string>
+    <string name="qs_action_toggle_bars">Leisten</string>
+    <string name="qs_scheme_a">Schema A</string>
+    <string name="qs_scheme_b">Schema B</string>
+    <string name="qs_brightness_a">Helligkeit A</string>
+    <string name="qs_brightness_b">Helligkeit B</string>
+    <string name="qs_brightness_system">System</string>
+    <string name="qs_reset_zone">Feld zurücksetzen</string>
+    <string name="qs_hint_tap_to_turn">„Tippen, um Seiten umzublättern“ ist an: Die Seitenfelder blättern beim ersten Tipp zusätzlich um.</string>
+    <string name="qs_hud_brightness">Helligkeit %1$d %%</string>
+    <string name="qs_hud_brightness_system">Systemhelligkeit</string>
+    <string name="qs_hud_keep_on">Bildschirm bleibt an</string>
+    <string name="qs_hud_keep_off">Bildschirm darf ausgehen</string>
+    <string name="rmenu_group_tools">Werkzeuge</string>
+    <string name="rmenu_group_reading">Lesen &amp; Steuerung</string>
+    <string name="rmenu_group_display">Anzeige &amp; Sprache</string>
+    <string name="rmenu_group_book">Buch</string>
+    <string name="rmenu_quick_switch">Schnellwechsel (3×3)</string>
+    <string name="rmenu_on">An</string>
+    <string name="rmenu_off">Aus</string>
+    <string name="rmenu_mode_scroll">Scrollen</string>
+    <string name="rmenu_mode_pages">Seiten</string>
+    <string name="rmenu_mode_pages_rtl">Seiten (RTL)</string>
 </resources>
