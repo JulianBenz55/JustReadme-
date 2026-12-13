@@ -83,8 +83,8 @@ import androidx.compose.material.icons.filled.Book
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.BookmarkBorder
 import androidx.compose.material.icons.filled.TouchApp
-import androidx.compose.material.icons.filled.LightMode
-import androidx.compose.material.icons.filled.GridView
+import androidx.compose.material.icons.filled.Smartphone
+import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -690,7 +690,7 @@ fun EpubReaderTopBar(
                                     }
                                     EpubOverflowMenuSection.KEEP_SCREEN_ON -> {
                                         ReaderMenuToggleRow(
-                                            icon = { ReaderMenuIcon(Icons.Default.LightMode) },
+                                            icon = { ReaderMenuIcon(Icons.Default.Smartphone) },
                                             title = stringResource(R.string.menu_keep_screen_on),
                                             checked = isKeepScreenOn,
                                             onCheckedChange = { onToggleKeepScreenOn(it) },
@@ -825,7 +825,7 @@ fun EpubReaderTopBar(
                             ReaderMenuGroup(index = groupIndex++, label = stringResource(R.string.rmenu_group_reading)) {
                                 readingSections.forEach { renderSection(it) }
                                 ReaderMenuNavRow(
-                                    icon = { ReaderMenuIcon(Icons.Default.GridView) },
+                                    icon = { ReaderMenuIcon(Icons.Default.Tune) },
                                     title = stringResource(R.string.rmenu_quick_switch),
                                     chip = stringResource(if (quickSwitchEnabled) R.string.rmenu_on else R.string.rmenu_off),
                                     onClick = {

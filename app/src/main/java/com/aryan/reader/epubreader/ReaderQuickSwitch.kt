@@ -42,9 +42,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.BrightnessMedium
-import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.Palette
+import androidx.compose.material.icons.filled.Smartphone
+import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
@@ -295,8 +295,8 @@ fun QuickSwitchHudHost(
 fun QuickSwitchAction.icon(): ImageVector? = when (this) {
     QuickSwitchAction.NONE -> null
     QuickSwitchAction.THEME -> Icons.Default.Palette
-    QuickSwitchAction.BRIGHTNESS -> Icons.Default.BrightnessMedium
-    QuickSwitchAction.KEEP_SCREEN_ON -> Icons.Default.LightMode
+    QuickSwitchAction.BRIGHTNESS -> Icons.Default.Tune
+    QuickSwitchAction.KEEP_SCREEN_ON -> Icons.Default.Smartphone
     QuickSwitchAction.TOGGLE_BARS -> Icons.Default.Visibility
 }
 
