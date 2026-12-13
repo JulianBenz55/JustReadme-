@@ -60,6 +60,7 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -5162,126 +5163,128 @@ fun EpubReaderHost(
                         onLastPage = { navigateReaderBoundary(first = false) }
                     )
             ) {
-                EpubReaderRenderSurfaces(
-                    addBookmarkRequestState = addBookmarkRequestState,
-                    bookReplacementPreferencesState = bookReplacementPreferencesState,
-                    bookmarksState = bookmarksState,
-                    cfiToLoadState = cfiToLoadState,
-                    chapterChunkElementCountsState = chapterChunkElementCountsState,
-                    chapterChunkElementStartIndicesState = chapterChunkElementStartIndicesState,
-                    chapterChunksState = chapterChunksState,
-                    chapterHeadState = chapterHeadState,
-                    currentChapterIndexState = currentChapterIndexState,
-                    currentClientHeightValueState = currentClientHeightValueState,
-                    currentHighlightPaletteState = currentHighlightPaletteState,
-                    currentRenderModeState = currentRenderModeState,
-                    currentScrollHeightValueState = currentScrollHeightValueState,
-                    currentScrollYPositionState = currentScrollYPositionState,
-                    fragmentToLoadState = fragmentToLoadState,
-                    imageToLoadState = imageToLoadState,
-                    initialScrollTargetForChapterState = initialScrollTargetForChapterState,
-                    isAutoScrollModeActiveState = isAutoScrollModeActiveState,
-                    isAutoScrollPlayingState = isAutoScrollPlayingState,
-                    isChapterParsingState = isChapterParsingState,
-                    isChapterReadyForBookmarkCheckState = isChapterReadyForBookmarkCheckState,
-                    isMusicianModeState = isMusicianModeState,
-                    isPagerInitializedState = isPagerInitializedState,
-                    isRecapLoadingState = isRecapLoadingState,
-                    isRequestingRecapCfiState = isRequestingRecapCfiState,
-                    isSavingAndExitingState = isSavingAndExitingState,
-                    isSummarizationLoadingState = isSummarizationLoadingState,
-                    isSwitchingToPaginatedState = isSwitchingToPaginatedState,
-                    isVerticalRestoreSettledState = isVerticalRestoreSettledState,
-                    lastHighlightClickTimeState = lastHighlightClickTimeState,
-                    lastKnownLocatorState = lastKnownLocatorState,
-                    lastScrollHideTimeState = lastScrollHideTimeState,
-                    loadUpToChunkIndexState = loadUpToChunkIndexState,
-                    loadedChunkCountState = loadedChunkCountState,
-                    nativeVerticalCurrentPageState = nativeVerticalCurrentPageState,
-                    nativeVerticalLocationState = nativeVerticalLocationState,
-                    nativeVerticalProgressState = nativeVerticalProgressState,
-                    nativeVerticalTotalPagesState = nativeVerticalTotalPagesState,
-                    paginatedExplicitNavigationAnchorState = paginatedExplicitNavigationAnchorState,
-                    paginatedExplicitNavigationEpochState = paginatedExplicitNavigationEpochState,
-                    paginatorState = paginatorState,
-                    pullToNextProgressState = pullToNextProgressState,
-                    pullToPrevProgressState = pullToPrevProgressState,
-                    recapResultState = recapResultState,
-                    searchHighlightTargetState = searchHighlightTargetState,
-                    showAiHubSheetState = showAiHubSheetState,
-                    showBarsState = showBarsState,
-                    showDictionaryUpsellDialogState = showDictionaryUpsellDialogState,
-                    summarizationResultState = summarizationResultState,
-                    topVisibleChunkIndexState = topVisibleChunkIndexState,
-                    ttsChapterIndexState = ttsChapterIndexState,
-                    ttsShouldStartOnChapterLoadState = ttsShouldStartOnChapterLoadState,
-                    userStoppedTtsState = userStoppedTtsState,
-                    webViewRefForTtsState = webViewRefForTtsState,
-                    activeTextureAlpha = activeTextureAlpha,
-                    activeTextureId = activeTextureId,
-                    bookId = bookId,
-                    bookReplacementSignature = bookReplacementSignature,
-                    chapters = chapters,
-                    containerFocusRequester = containerFocusRequester,
-                    context = context,
-                    currentPageInChapter = currentPageInChapter,
-                    dragThresholdPx = dragThresholdPx,
-                    effectiveBg = effectiveBg,
-                    effectiveText = effectiveText,
-                    epubFontFaceCss = epubFontFaceCss,
-                    focusManager = focusManager,
-                    format = format,
-                    pageInfoBarHeight = pageInfoBarHeight,
-                    prefs = prefs,
-                    readerCacheBookId = readerCacheBookId,
-                    scope = scope,
-                    summaryCacheManager = summaryCacheManager,
-                    totalBookLengthChars = totalBookLengthChars,
-                    verticalScrollRequests = verticalScrollRequests,
-                    window = window,
-                    motionPolicy = motionPolicy,
-                    navigation = navigation,
-                    searchState = searchState,
-                    locatorConverter = locatorConverter,
-                    paginatedPagerState = paginatedPagerState,
-                    userHighlights = userHighlights,
-                    epubBook = epubBook,
-                    viewModel = viewModel,
-                    isNativeVerticalMode = isNativeVerticalMode,
-                    isDarkTheme = isDarkTheme,
-                    isProUser = isProUser,
-                    credits = credits,
-                    walletMicros = walletMicros,
-                    walletMigrated = walletMigrated,
-                    coverImagePath = coverImagePath,
-                    onSavePosition = { locator, cfi, progress -> emitReadingPosition(locator, cfi, progress) },
-                    onRenderModeChange = onRenderModeChange,
-                    onNavigateBack = onNavigateBack,
-                    currentChapterInPaginatedMode = currentChapterInPaginatedMode,
-                    latestChapterIndex = latestChapterIndex,
-                    ttsState = ttsState,
-                    mediaOverlayFragment = mediaOverlayProjection?.fragment,
-                    ttsController = ttsController,
-                    ttsReplacementPreferences = ttsReplacementPreferences,
-                    totalPagesInCurrentChapter = totalPagesInCurrentChapter,
-                    clearPendingTtsRelocationStateFn = ::clearPendingTtsRelocationState,
-                    detachVerticalReaderFromTtsFn = ::detachVerticalReaderFromTts,
-                    logTtsChapterDiagFn = ::logTtsChapterDiag,
-                    isActiveReaderTtsForCurrentBookFn = ::isActiveReaderTtsForCurrentBook,
-                    currentEpubJumpLocatorFn = ::currentEpubJumpLocator,
-                    currentNativeVerticalLocatorFn = ::currentNativeVerticalLocator,
-                    requestNativeVerticalLocatorScrollFn = ::requestNativeVerticalLocatorScroll,
-                    triggerAutoScrollTempPauseFn = ::triggerAutoScrollTempPause,
-                    fragmentJumpLocatorFn = ::fragmentJumpLocator,
-                    paginatedJumpLocatorForPageFn = ::paginatedJumpLocatorForPage,
-                    recordEpubJumpFn = ::recordEpubJump,
-                    startTtsFromSelectionPaginatedFn = ::startTtsFromSelectionPaginated,
-                    onSearchLookupFn = { p0 -> onSearchLookup(p0) },
-                    onTranslateLookupFn = { p0 -> onTranslateLookup(p0) },
-                    onDictionaryLookupFn = { p0 -> onDictionaryLookup(p0) },
-                    onUpdateHighlightPaletteFn = { p0, p1 -> onUpdateHighlightPalette(p0, p1) },
-                    runRecapFn = { p0, p1 -> runRecap(p0, p1) }
-                )
+                ReaderChunk {
+                    EpubReaderRenderSurfaces(
+                        addBookmarkRequestState = addBookmarkRequestState,
+                        bookReplacementPreferencesState = bookReplacementPreferencesState,
+                        bookmarksState = bookmarksState,
+                        cfiToLoadState = cfiToLoadState,
+                        chapterChunkElementCountsState = chapterChunkElementCountsState,
+                        chapterChunkElementStartIndicesState = chapterChunkElementStartIndicesState,
+                        chapterChunksState = chapterChunksState,
+                        chapterHeadState = chapterHeadState,
+                        currentChapterIndexState = currentChapterIndexState,
+                        currentClientHeightValueState = currentClientHeightValueState,
+                        currentHighlightPaletteState = currentHighlightPaletteState,
+                        currentRenderModeState = currentRenderModeState,
+                        currentScrollHeightValueState = currentScrollHeightValueState,
+                        currentScrollYPositionState = currentScrollYPositionState,
+                        fragmentToLoadState = fragmentToLoadState,
+                        imageToLoadState = imageToLoadState,
+                        initialScrollTargetForChapterState = initialScrollTargetForChapterState,
+                        isAutoScrollModeActiveState = isAutoScrollModeActiveState,
+                        isAutoScrollPlayingState = isAutoScrollPlayingState,
+                        isChapterParsingState = isChapterParsingState,
+                        isChapterReadyForBookmarkCheckState = isChapterReadyForBookmarkCheckState,
+                        isMusicianModeState = isMusicianModeState,
+                        isPagerInitializedState = isPagerInitializedState,
+                        isRecapLoadingState = isRecapLoadingState,
+                        isRequestingRecapCfiState = isRequestingRecapCfiState,
+                        isSavingAndExitingState = isSavingAndExitingState,
+                        isSummarizationLoadingState = isSummarizationLoadingState,
+                        isSwitchingToPaginatedState = isSwitchingToPaginatedState,
+                        isVerticalRestoreSettledState = isVerticalRestoreSettledState,
+                        lastHighlightClickTimeState = lastHighlightClickTimeState,
+                        lastKnownLocatorState = lastKnownLocatorState,
+                        lastScrollHideTimeState = lastScrollHideTimeState,
+                        loadUpToChunkIndexState = loadUpToChunkIndexState,
+                        loadedChunkCountState = loadedChunkCountState,
+                        nativeVerticalCurrentPageState = nativeVerticalCurrentPageState,
+                        nativeVerticalLocationState = nativeVerticalLocationState,
+                        nativeVerticalProgressState = nativeVerticalProgressState,
+                        nativeVerticalTotalPagesState = nativeVerticalTotalPagesState,
+                        paginatedExplicitNavigationAnchorState = paginatedExplicitNavigationAnchorState,
+                        paginatedExplicitNavigationEpochState = paginatedExplicitNavigationEpochState,
+                        paginatorState = paginatorState,
+                        pullToNextProgressState = pullToNextProgressState,
+                        pullToPrevProgressState = pullToPrevProgressState,
+                        recapResultState = recapResultState,
+                        searchHighlightTargetState = searchHighlightTargetState,
+                        showAiHubSheetState = showAiHubSheetState,
+                        showBarsState = showBarsState,
+                        showDictionaryUpsellDialogState = showDictionaryUpsellDialogState,
+                        summarizationResultState = summarizationResultState,
+                        topVisibleChunkIndexState = topVisibleChunkIndexState,
+                        ttsChapterIndexState = ttsChapterIndexState,
+                        ttsShouldStartOnChapterLoadState = ttsShouldStartOnChapterLoadState,
+                        userStoppedTtsState = userStoppedTtsState,
+                        webViewRefForTtsState = webViewRefForTtsState,
+                        activeTextureAlpha = activeTextureAlpha,
+                        activeTextureId = activeTextureId,
+                        bookId = bookId,
+                        bookReplacementSignature = bookReplacementSignature,
+                        chapters = chapters,
+                        containerFocusRequester = containerFocusRequester,
+                        context = context,
+                        currentPageInChapter = currentPageInChapter,
+                        dragThresholdPx = dragThresholdPx,
+                        effectiveBg = effectiveBg,
+                        effectiveText = effectiveText,
+                        epubFontFaceCss = epubFontFaceCss,
+                        focusManager = focusManager,
+                        format = format,
+                        pageInfoBarHeight = pageInfoBarHeight,
+                        prefs = prefs,
+                        readerCacheBookId = readerCacheBookId,
+                        scope = scope,
+                        summaryCacheManager = summaryCacheManager,
+                        totalBookLengthChars = totalBookLengthChars,
+                        verticalScrollRequests = verticalScrollRequests,
+                        window = window,
+                        motionPolicy = motionPolicy,
+                        navigation = navigation,
+                        searchState = searchState,
+                        locatorConverter = locatorConverter,
+                        paginatedPagerState = paginatedPagerState,
+                        userHighlights = userHighlights,
+                        epubBook = epubBook,
+                        viewModel = viewModel,
+                        isNativeVerticalMode = isNativeVerticalMode,
+                        isDarkTheme = isDarkTheme,
+                        isProUser = isProUser,
+                        credits = credits,
+                        walletMicros = walletMicros,
+                        walletMigrated = walletMigrated,
+                        coverImagePath = coverImagePath,
+                        onSavePosition = { locator, cfi, progress -> emitReadingPosition(locator, cfi, progress) },
+                        onRenderModeChange = onRenderModeChange,
+                        onNavigateBack = onNavigateBack,
+                        currentChapterInPaginatedMode = currentChapterInPaginatedMode,
+                        latestChapterIndex = latestChapterIndex,
+                        ttsState = ttsState,
+                        mediaOverlayFragment = mediaOverlayProjection?.fragment,
+                        ttsController = ttsController,
+                        ttsReplacementPreferences = ttsReplacementPreferences,
+                        totalPagesInCurrentChapter = totalPagesInCurrentChapter,
+                        clearPendingTtsRelocationStateFn = ::clearPendingTtsRelocationState,
+                        detachVerticalReaderFromTtsFn = ::detachVerticalReaderFromTts,
+                        logTtsChapterDiagFn = ::logTtsChapterDiag,
+                        isActiveReaderTtsForCurrentBookFn = ::isActiveReaderTtsForCurrentBook,
+                        currentEpubJumpLocatorFn = ::currentEpubJumpLocator,
+                        currentNativeVerticalLocatorFn = ::currentNativeVerticalLocator,
+                        requestNativeVerticalLocatorScrollFn = ::requestNativeVerticalLocatorScroll,
+                        triggerAutoScrollTempPauseFn = ::triggerAutoScrollTempPause,
+                        fragmentJumpLocatorFn = ::fragmentJumpLocator,
+                        paginatedJumpLocatorForPageFn = ::paginatedJumpLocatorForPage,
+                        recordEpubJumpFn = ::recordEpubJump,
+                        startTtsFromSelectionPaginatedFn = ::startTtsFromSelectionPaginated,
+                        onSearchLookupFn = { p0 -> onSearchLookup(p0) },
+                        onTranslateLookupFn = { p0 -> onTranslateLookup(p0) },
+                        onDictionaryLookupFn = { p0 -> onDictionaryLookup(p0) },
+                        onUpdateHighlightPaletteFn = { p0, p1 -> onUpdateHighlightPalette(p0, p1) },
+                        runRecapFn = { p0, p1 -> runRecap(p0, p1) }
+                    )
+                }
 
                 val isBookmarked: Boolean
                 val onBookmarkClick: () -> Unit
@@ -5547,358 +5550,364 @@ fun EpubReaderHost(
                 val readerClockTime = rememberSharedReaderClockTime()
 
                 // Page Info Bar (Vertical)
-                AnimatedVisibility(
-                    visible = currentRenderMode == RenderMode.VERTICAL_SCROLL && isPageInfoVisible,
-                    enter = if (motionPolicy.reduceMotion) {
-                        androidx.compose.animation.EnterTransition.None
-                    } else {
-                        fadeIn(animationSpec = tween(200))
-                    },
-                    exit = if (motionPolicy.reduceMotion) {
-                        androidx.compose.animation.ExitTransition.None
-                    } else {
-                        fadeOut(animationSpec = tween(200))
-                    },
-                    modifier = Modifier
-                        .align(if (prefs.pageInfoPosition == PageInfoPosition.TOP) Alignment.TopCenter else Alignment.BottomCenter)
-                        .padding(top = pageInfoChromeTopPadding, bottom = pageInfoChromeBottomPadding)
-                ) {
-                    Box(
+                ReaderChunk {
+                    AnimatedVisibility(
+                        visible = currentRenderMode == RenderMode.VERTICAL_SCROLL && isPageInfoVisible,
+                        enter = if (motionPolicy.reduceMotion) {
+                            androidx.compose.animation.EnterTransition.None
+                        } else {
+                            fadeIn(animationSpec = tween(200))
+                        },
+                        exit = if (motionPolicy.reduceMotion) {
+                            androidx.compose.animation.ExitTransition.None
+                        } else {
+                            fadeOut(animationSpec = tween(200))
+                        },
                         modifier = Modifier
-                            .fillMaxWidth()
-                            .height(pageInfoBarHeight)
-                            .background(infoBarBgColor)
-                            .then(activeTextureModifier)
-                            // The clock and the percentage are pinned to the very
-                            // edges, so they are the only parts of the reader that can
-                            // sit under a cutout or a gesture-nav pill, and the only
-                            // ones the corner curve can slice. The toolbar beside this
-                            // bar already takes navigationBars horizontally
-                            // (EpubReaderControls); safeDrawing adds the cutout on top
-                            // of that and is what iOS's bar uses too.
-                            .windowInsetsPadding(
-                                WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)
-                            )
-                            // Plus the measured corner radius: safeDrawing covers
-                            // bars/cutouts/waterfall, never the rounded corners, which
-                            // on a bezel-less phone in portrait has no inset at all.
-                            // Per side: the corner radii and the system insets
-                            // both differ per edge, so a single symmetric value
-                            // would sit the labels off-centre.
-                            .padding(
-                                start = SharedReaderPageInfoBarSidePadding +
-                                    pageInfoCornerClearance.start,
-                                end = SharedReaderPageInfoBarSidePadding +
-                                    pageInfoCornerClearance.end
-                            ),
-                        contentAlignment = Alignment.Center
+                            .align(if (prefs.pageInfoPosition == PageInfoPosition.TOP) Alignment.TopCenter else Alignment.BottomCenter)
+                            .padding(top = pageInfoChromeTopPadding, bottom = pageInfoChromeBottomPadding)
                     ) {
-                        val chapterTitle =
-                            chapters.getOrNull(currentChapterIndex)?.title?.trim()
-                                ?: "Chapter"
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(pageInfoBarHeight)
+                                .background(infoBarBgColor)
+                                .then(activeTextureModifier)
+                                // The clock and the percentage are pinned to the very
+                                // edges, so they are the only parts of the reader that can
+                                // sit under a cutout or a gesture-nav pill, and the only
+                                // ones the corner curve can slice. The toolbar beside this
+                                // bar already takes navigationBars horizontally
+                                // (EpubReaderControls); safeDrawing adds the cutout on top
+                                // of that and is what iOS's bar uses too.
+                                .windowInsetsPadding(
+                                    WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)
+                                )
+                                // Plus the measured corner radius: safeDrawing covers
+                                // bars/cutouts/waterfall, never the rounded corners, which
+                                // on a bezel-less phone in portrait has no inset at all.
+                                // Per side: the corner radii and the system insets
+                                // both differ per edge, so a single symmetric value
+                                // would sit the labels off-centre.
+                                .padding(
+                                    start = SharedReaderPageInfoBarSidePadding +
+                                        pageInfoCornerClearance.start,
+                                    end = SharedReaderPageInfoBarSidePadding +
+                                        pageInfoCornerClearance.end
+                                ),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            val chapterTitle =
+                                chapters.getOrNull(currentChapterIndex)?.title?.trim()
+                                    ?: "Chapter"
 
-                        val displayPageInfo = when {
-                            isNativeVerticalMode && nativeVerticalDisplayPageInfo != null ->
-                                " (${nativeVerticalDisplayPageInfo.currentPage}/${nativeVerticalDisplayPageInfo.totalPages})"
-                            currentScrollHeightValue <= 0 || isChapterParsing -> ""
-                            else -> " ($currentPageInChapter/$totalPagesInCurrentChapter)"
-                        }
-
-                        val progressText =
-                            if (totalBookLengthChars > 0 && currentScrollHeightValue > 0 && (!isChapterParsing || isNativeVerticalMode)) {
-                                "%.1f%%".format(currentBookProgress)
-                            } else {
-                                null
+                            val displayPageInfo = when {
+                                isNativeVerticalMode && nativeVerticalDisplayPageInfo != null ->
+                                    " (${nativeVerticalDisplayPageInfo.currentPage}/${nativeVerticalDisplayPageInfo.totalPages})"
+                                currentScrollHeightValue <= 0 || isChapterParsing -> ""
+                                else -> " ($currentPageInChapter/$totalPagesInCurrentChapter)"
                             }
 
-                        SharedReaderPageInfoBarRow(
-                            clockText = readerClockTime,
-                            titleText = "$chapterTitle$displayPageInfo",
-                            progressText = progressText,
-                            color = effectiveText.copy(alpha = 0.8f),
-                            contentHeight = pageInfoBarContentHeight,
-                            modifier = Modifier.fillMaxSize()
-                        )
+                            val progressText =
+                                if (totalBookLengthChars > 0 && currentScrollHeightValue > 0 && (!isChapterParsing || isNativeVerticalMode)) {
+                                    "%.1f%%".format(currentBookProgress)
+                                } else {
+                                    null
+                                }
+
+                            SharedReaderPageInfoBarRow(
+                                clockText = readerClockTime,
+                                titleText = "$chapterTitle$displayPageInfo",
+                                progressText = progressText,
+                                color = effectiveText.copy(alpha = 0.8f),
+                                contentHeight = pageInfoBarContentHeight,
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        }
                     }
                 }
 
                 // Page Info Bar (Paginated)
-                AnimatedVisibility(
-                    visible = currentRenderMode == RenderMode.PAGINATED && paginator != null && isPageInfoVisible && paginatedPagerState.pageCount > 0,
-                    enter = if (motionPolicy.reduceMotion) {
-                        androidx.compose.animation.EnterTransition.None
-                    } else {
-                        fadeIn(animationSpec = tween(200))
-                    },
-                    exit = if (motionPolicy.reduceMotion) {
-                        androidx.compose.animation.ExitTransition.None
-                    } else {
-                        fadeOut(animationSpec = tween(200))
-                    },
-                    modifier = Modifier
-                        .align(if (prefs.pageInfoPosition == PageInfoPosition.TOP) Alignment.TopCenter else Alignment.BottomCenter)
-                        .padding(top = pageInfoChromeTopPadding, bottom = pageInfoChromeBottomPadding)
-                ) {
-                    Box(
+                ReaderChunk {
+                    AnimatedVisibility(
+                        visible = currentRenderMode == RenderMode.PAGINATED && paginator != null && isPageInfoVisible && paginatedPagerState.pageCount > 0,
+                        enter = if (motionPolicy.reduceMotion) {
+                            androidx.compose.animation.EnterTransition.None
+                        } else {
+                            fadeIn(animationSpec = tween(200))
+                        },
+                        exit = if (motionPolicy.reduceMotion) {
+                            androidx.compose.animation.ExitTransition.None
+                        } else {
+                            fadeOut(animationSpec = tween(200))
+                        },
                         modifier = Modifier
-                            .fillMaxWidth()
-                            .height(pageInfoBarHeight)
-                            .background(infoBarBgColor)
-                            .then(activeTextureModifier)
-                            // Same edge handling as the vertical bar above; see the
-                            // comment there.
-                            .windowInsetsPadding(
-                                WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)
-                            )
-                            // Per side: the corner radii and the system insets
-                            // both differ per edge, so a single symmetric value
-                            // would sit the labels off-centre.
-                            .padding(
-                                start = SharedReaderPageInfoBarSidePadding +
-                                    pageInfoCornerClearance.start,
-                                end = SharedReaderPageInfoBarSidePadding +
-                                    pageInfoCornerClearance.end
-                            ),
-                        contentAlignment = Alignment.Center
+                            .align(if (prefs.pageInfoPosition == PageInfoPosition.TOP) Alignment.TopCenter else Alignment.BottomCenter)
+                            .padding(top = pageInfoChromeTopPadding, bottom = pageInfoChromeBottomPadding)
                     ) {
-                        val bookPaginator = paginator as? BookPaginator
-                        val chapterIndex = currentChapterInPaginatedMode
-
-                        val textToShow = if (bookPaginator != null && chapterIndex != null) {
-                            val chapterTitle =
-                                chapters.getOrNull(chapterIndex)?.title?.trim()
-                                    ?: stringResource(R.string.chapter)
-                            val totalPagesInChapter = bookPaginator.chapterPageCounts[chapterIndex]
-                            val chapterStartPage = bookPaginator.chapterStartPageIndices[chapterIndex]
-
-                            if (totalPagesInChapter != null && chapterStartPage != null && totalPagesInChapter > 0) {
-                                val currentPageInChapter =
-                                    currentSpreadFirstBookPage() - chapterStartPage + 1
-                                val chapterPositionLabel = if (isTwoPageSpread) {
-                                    val inChapter = currentSpreadBookPages()
-                                        .map { it - chapterStartPage + 1 }
-                                        .filter { it in 1..totalPagesInChapter }
-                                    if (inChapter.size > 1 && inChapter.first() != inChapter.last()) {
-                                        "${inChapter.first()}-${inChapter.last()}"
-                                    } else {
-                                        "${inChapter.firstOrNull() ?: currentPageInChapter}"
-                                    }
-                                } else {
-                                    "$currentPageInChapter"
-                                }
-                                "$chapterTitle ($chapterPositionLabel/$totalPagesInChapter)"
-                            } else {
-                                chapterTitle
-                            }
-                        } else {
-                            stringResource(R.string.page_number_of_total, currentSpreadFirstBookPage() + 1, totalBookPageCount())
-                        }
-
-                        // Right-aligned Percentage
-                        val progressText = if (paginatedPagerState.pageCount > 0) {
-                            if (totalBookLengthChars > 0 && bookPaginator != null && chapterIndex != null) {
-                                val completedCharsInPreviousChapters = remember(chapters, chapterIndex) {
-                                    chapters.take(chapterIndex).sumOf { it.plainTextCharacterCount().toLong() }
-                                }
-                                val chapterStartPage = bookPaginator.chapterStartPageIndices[chapterIndex]
-                                val currentPageInChapter = if (chapterStartPage != null) {
-                                    currentSpreadFirstBookPage() - chapterStartPage
-                                } else {
-                                    0
-                                }
-                                val charsScrolledInCurrentChapter = bookPaginator.getCharactersScrolledInChapter(chapterIndex, currentPageInChapter)
-                                val isLastPageOfBook = paginatedPagerState.currentPage == paginatedPagerState.pageCount - 1
-                                val displayProgress = mobileEpubCharacterDisplayProgress(
-                                    totalBookCharacters = totalBookLengthChars,
-                                    completedChapterCharacters = completedCharsInPreviousChapters,
-                                    currentChapterOffset = charsScrolledInCurrentChapter,
-                                    isLastPageOfBook = isLastPageOfBook
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(pageInfoBarHeight)
+                                .background(infoBarBgColor)
+                                .then(activeTextureModifier)
+                                // Same edge handling as the vertical bar above; see the
+                                // comment there.
+                                .windowInsetsPadding(
+                                    WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)
                                 )
+                                // Per side: the corner radii and the system insets
+                                // both differ per edge, so a single symmetric value
+                                // would sit the labels off-centre.
+                                .padding(
+                                    start = SharedReaderPageInfoBarSidePadding +
+                                        pageInfoCornerClearance.start,
+                                    end = SharedReaderPageInfoBarSidePadding +
+                                        pageInfoCornerClearance.end
+                                ),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            val bookPaginator = paginator as? BookPaginator
+                            val chapterIndex = currentChapterInPaginatedMode
 
-                                "%.1f%%".format(displayProgress)
-                            } else {
-                                val totalPages = if (currentRenderMode == RenderMode.VERTICAL_SCROLL) {
-                                    totalPagesInCurrentChapter
+                            val textToShow = if (bookPaginator != null && chapterIndex != null) {
+                                val chapterTitle =
+                                    chapters.getOrNull(chapterIndex)?.title?.trim()
+                                        ?: stringResource(R.string.chapter)
+                                val totalPagesInChapter = bookPaginator.chapterPageCounts[chapterIndex]
+                                val chapterStartPage = bookPaginator.chapterStartPageIndices[chapterIndex]
+
+                                if (totalPagesInChapter != null && chapterStartPage != null && totalPagesInChapter > 0) {
+                                    val currentPageInChapter =
+                                        currentSpreadFirstBookPage() - chapterStartPage + 1
+                                    val chapterPositionLabel = if (isTwoPageSpread) {
+                                        val inChapter = currentSpreadBookPages()
+                                            .map { it - chapterStartPage + 1 }
+                                            .filter { it in 1..totalPagesInChapter }
+                                        if (inChapter.size > 1 && inChapter.first() != inChapter.last()) {
+                                            "${inChapter.first()}-${inChapter.last()}"
+                                        } else {
+                                            "${inChapter.firstOrNull() ?: currentPageInChapter}"
+                                        }
+                                    } else {
+                                        "$currentPageInChapter"
+                                    }
+                                    "$chapterTitle ($chapterPositionLabel/$totalPagesInChapter)"
                                 } else {
-                                    paginatedPagerState.pageCount
+                                    chapterTitle
                                 }
-                                val currentPageOneIndexed = paginatedPagerState.currentPage + 1
-                                val percentage = (currentPageOneIndexed.toFloat() / totalPages.toFloat()) * 100f
-                                "%.1f%%".format(percentage)
+                            } else {
+                                stringResource(R.string.page_number_of_total, currentSpreadFirstBookPage() + 1, totalBookPageCount())
                             }
-                        } else {
-                            null
-                        }
 
-                        SharedReaderPageInfoBarRow(
-                            clockText = readerClockTime,
-                            titleText = textToShow,
-                            progressText = progressText,
-                            color = effectiveText.copy(alpha = 0.8f),
-                            contentHeight = pageInfoBarContentHeight,
-                            modifier = Modifier.fillMaxSize()
-                        )
+                            // Right-aligned Percentage
+                            val progressText = if (paginatedPagerState.pageCount > 0) {
+                                if (totalBookLengthChars > 0 && bookPaginator != null && chapterIndex != null) {
+                                    val completedCharsInPreviousChapters = remember(chapters, chapterIndex) {
+                                        chapters.take(chapterIndex).sumOf { it.plainTextCharacterCount().toLong() }
+                                    }
+                                    val chapterStartPage = bookPaginator.chapterStartPageIndices[chapterIndex]
+                                    val currentPageInChapter = if (chapterStartPage != null) {
+                                        currentSpreadFirstBookPage() - chapterStartPage
+                                    } else {
+                                        0
+                                    }
+                                    val charsScrolledInCurrentChapter = bookPaginator.getCharactersScrolledInChapter(chapterIndex, currentPageInChapter)
+                                    val isLastPageOfBook = paginatedPagerState.currentPage == paginatedPagerState.pageCount - 1
+                                    val displayProgress = mobileEpubCharacterDisplayProgress(
+                                        totalBookCharacters = totalBookLengthChars,
+                                        completedChapterCharacters = completedCharsInPreviousChapters,
+                                        currentChapterOffset = charsScrolledInCurrentChapter,
+                                        isLastPageOfBook = isLastPageOfBook
+                                    )
+
+                                    "%.1f%%".format(displayProgress)
+                                } else {
+                                    val totalPages = if (currentRenderMode == RenderMode.VERTICAL_SCROLL) {
+                                        totalPagesInCurrentChapter
+                                    } else {
+                                        paginatedPagerState.pageCount
+                                    }
+                                    val currentPageOneIndexed = paginatedPagerState.currentPage + 1
+                                    val percentage = (currentPageOneIndexed.toFloat() / totalPages.toFloat()) * 100f
+                                    "%.1f%%".format(percentage)
+                                }
+                            } else {
+                                null
+                            }
+
+                            SharedReaderPageInfoBarRow(
+                                clockText = readerClockTime,
+                                titleText = textToShow,
+                                progressText = progressText,
+                                color = effectiveText.copy(alpha = 0.8f),
+                                contentHeight = pageInfoBarContentHeight,
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        }
                     }
                 }
 
-                if (isMusicianMode && isAutoScrollModeActive) {
-                    val density = LocalDensity.current
+                ReaderChunk {
+                    if (isMusicianMode && isAutoScrollModeActive) {
+                        val density = LocalDensity.current
 
-                    var leftPulseTrigger by remember { mutableLongStateOf(0L) }
-                    var rightPulseTrigger by remember { mutableLongStateOf(0L) }
+                        var leftPulseTrigger by remember { mutableLongStateOf(0L) }
+                        var rightPulseTrigger by remember { mutableLongStateOf(0L) }
 
-                    var leftHoldProgress by remember { mutableFloatStateOf(0f) }
-                    var rightHoldProgress by remember { mutableFloatStateOf(0f) }
+                        var leftHoldProgress by remember { mutableFloatStateOf(0f) }
+                        var rightHoldProgress by remember { mutableFloatStateOf(0f) }
 
-                    val leftPulseAlpha by animateFloatAsState(
-                        targetValue = if (System.currentTimeMillis() - leftPulseTrigger < 150) 0.3f else 0f,
-                        animationSpec = tween(motionPolicy.durationMillis(150)), label = "leftPulse"
-                    )
-                    val rightPulseAlpha by animateFloatAsState(
-                        targetValue = if (System.currentTimeMillis() - rightPulseTrigger < 150) 0.3f else 0f,
-                        animationSpec = tween(motionPolicy.durationMillis(150)), label = "rightPulse"
-                    )
+                        val leftPulseAlpha by animateFloatAsState(
+                            targetValue = if (System.currentTimeMillis() - leftPulseTrigger < 150) 0.3f else 0f,
+                            animationSpec = tween(motionPolicy.durationMillis(150)), label = "leftPulse"
+                        )
+                        val rightPulseAlpha by animateFloatAsState(
+                            targetValue = if (System.currentTimeMillis() - rightPulseTrigger < 150) 0.3f else 0f,
+                            animationSpec = tween(motionPolicy.durationMillis(150)), label = "rightPulse"
+                        )
 
-                    Box(modifier = Modifier.fillMaxSize()) {
-                        val regionHeight = Modifier.fillMaxHeight(0.4f)
-                        val regionWidth = Modifier.fillMaxWidth(0.25f)
-                        val topOffset = 100.dp
+                        Box(modifier = Modifier.fillMaxSize()) {
+                            val regionHeight = Modifier.fillMaxHeight(0.4f)
+                            val regionWidth = Modifier.fillMaxWidth(0.25f)
+                            val topOffset = 100.dp
 
-                        // Left Region
-                        Box(
-                            modifier = regionWidth
-                                .then(regionHeight)
-                                .align(Alignment.TopStart)
-                                .offset(y = topOffset)
-                                .padding(start = 8.dp)
-                                .background(MaterialTheme.colorScheme.primary.copy(alpha = leftPulseAlpha), RoundedCornerShape(12.dp))
-                                .border(2.dp, Color.Gray.copy(alpha = 0.3f), RoundedCornerShape(12.dp))
-                                .pointerInput(Unit) {
-                                    awaitEachGesture {
-                                        val down = awaitFirstDown()
-                                        var isLongPress = false
-                                        val job = scope.launch {
-                                            val startTime = System.currentTimeMillis()
-                                            while (isActive) {
-                                                val elapsed = System.currentTimeMillis() - startTime
-                                                if (elapsed >= 1000) {
-                                                    leftHoldProgress = 0f
-                                                    isLongPress = true
-                                                    leftPulseTrigger = System.currentTimeMillis()
-                                                    triggerAutoScrollTempPause(1000L)
+                            // Left Region
+                            Box(
+                                modifier = regionWidth
+                                    .then(regionHeight)
+                                    .align(Alignment.TopStart)
+                                    .offset(y = topOffset)
+                                    .padding(start = 8.dp)
+                                    .background(MaterialTheme.colorScheme.primary.copy(alpha = leftPulseAlpha), RoundedCornerShape(12.dp))
+                                    .border(2.dp, Color.Gray.copy(alpha = 0.3f), RoundedCornerShape(12.dp))
+                                    .pointerInput(Unit) {
+                                        awaitEachGesture {
+                                            val down = awaitFirstDown()
+                                            var isLongPress = false
+                                            val job = scope.launch {
+                                                val startTime = System.currentTimeMillis()
+                                                while (isActive) {
+                                                    val elapsed = System.currentTimeMillis() - startTime
+                                                    if (elapsed >= 1000) {
+                                                        leftHoldProgress = 0f
+                                                        isLongPress = true
+                                                        leftPulseTrigger = System.currentTimeMillis()
+                                                        triggerAutoScrollTempPause(1000L)
 
-                                                    scope.launch {
-                                                        webViewRefForTts?.evaluateJavascript(
-                                                            "window.scrollTo({ top: 0, behavior: 'auto' });", null
-                                                        )
+                                                        scope.launch {
+                                                            webViewRefForTts?.evaluateJavascript(
+                                                                "window.scrollTo({ top: 0, behavior: 'auto' });", null
+                                                            )
+                                                        }
+                                                        break
                                                     }
-                                                    break
+                                                    leftHoldProgress = elapsed / 1000f
+                                                    delay(16)
                                                 }
-                                                leftHoldProgress = elapsed / 1000f
-                                                delay(16)
+                                            }
+
+                                            val up = waitForUpOrCancellation()
+                                            job.cancel()
+                                            leftHoldProgress = 0f
+
+                                            if (!isLongPress && up != null) {
+                                                up.consume()
+                                                leftPulseTrigger = System.currentTimeMillis()
+                                                triggerAutoScrollTempPause(600L)
+                                                val amount = (currentClientHeightValue * 0.75f).toInt()
+                                                webViewRefForTts?.evaluateJavascript(
+                                                    "window.scrollBy({ top: -${amount}, behavior: '${motionPolicy.webViewScrollBehavior()}' });", null
+                                                )
                                             }
                                         }
-
-                                        val up = waitForUpOrCancellation()
-                                        job.cancel()
-                                        leftHoldProgress = 0f
-
-                                        if (!isLongPress && up != null) {
-                                            up.consume()
-                                            leftPulseTrigger = System.currentTimeMillis()
-                                            triggerAutoScrollTempPause(600L)
-                                            val amount = (currentClientHeightValue * 0.75f).toInt()
-                                            webViewRefForTts?.evaluateJavascript(
-                                                "window.scrollBy({ top: -${amount}, behavior: '${motionPolicy.webViewScrollBehavior()}' });", null
-                                            )
-                                        }
-                                    }
-                                },
-                            contentAlignment = Alignment.Center
-                        ) {
-                            if (leftHoldProgress > 0f) {
-                                CircularProgressIndicator(
-                                    progress = { leftHoldProgress },
-                                    modifier = Modifier.size(48.dp).alpha(0.6f),
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                    trackColor = Color.Transparent,
-                                    strokeWidth = 4.dp
-                                )
-                                Icon(
-                                    imageVector = Icons.Default.ArrowUpward,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(24.dp).alpha(0.6f),
-                                    tint = MaterialTheme.colorScheme.onSurface
-                                )
+                                    },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                if (leftHoldProgress > 0f) {
+                                    CircularProgressIndicator(
+                                        progress = { leftHoldProgress },
+                                        modifier = Modifier.size(48.dp).alpha(0.6f),
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        trackColor = Color.Transparent,
+                                        strokeWidth = 4.dp
+                                    )
+                                    Icon(
+                                        imageVector = Icons.Default.ArrowUpward,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(24.dp).alpha(0.6f),
+                                        tint = MaterialTheme.colorScheme.onSurface
+                                    )
+                                }
                             }
-                        }
 
-                        // Right Region
-                        Box(
-                            modifier = regionWidth
-                                .then(regionHeight)
-                                .align(Alignment.TopEnd)
-                                .offset(y = topOffset)
-                                .padding(end = 8.dp)
-                                .background(MaterialTheme.colorScheme.primary.copy(alpha = rightPulseAlpha), RoundedCornerShape(12.dp))
-                                .border(2.dp, Color.Gray.copy(alpha = 0.3f), RoundedCornerShape(12.dp))
-                                .pointerInput(Unit) {
-                                    awaitEachGesture {
-                                        val down = awaitFirstDown()
-                                        var isLongPress = false
-                                        val job = scope.launch {
-                                            val startTime = System.currentTimeMillis()
-                                            while (isActive) {
-                                                val elapsed = System.currentTimeMillis() - startTime
-                                                if (elapsed >= 1000) {
-                                                    rightHoldProgress = 0f
-                                                    isLongPress = true
-                                                    rightPulseTrigger = System.currentTimeMillis()
-                                                    triggerAutoScrollTempPause(1000L)
+                            // Right Region
+                            Box(
+                                modifier = regionWidth
+                                    .then(regionHeight)
+                                    .align(Alignment.TopEnd)
+                                    .offset(y = topOffset)
+                                    .padding(end = 8.dp)
+                                    .background(MaterialTheme.colorScheme.primary.copy(alpha = rightPulseAlpha), RoundedCornerShape(12.dp))
+                                    .border(2.dp, Color.Gray.copy(alpha = 0.3f), RoundedCornerShape(12.dp))
+                                    .pointerInput(Unit) {
+                                        awaitEachGesture {
+                                            val down = awaitFirstDown()
+                                            var isLongPress = false
+                                            val job = scope.launch {
+                                                val startTime = System.currentTimeMillis()
+                                                while (isActive) {
+                                                    val elapsed = System.currentTimeMillis() - startTime
+                                                    if (elapsed >= 1000) {
+                                                        rightHoldProgress = 0f
+                                                        isLongPress = true
+                                                        rightPulseTrigger = System.currentTimeMillis()
+                                                        triggerAutoScrollTempPause(1000L)
 
-                                                    scope.launch {
-                                                        webViewRefForTts?.evaluateJavascript(
-                                                            "window.scrollTo({ top: document.body.scrollHeight, behavior: 'auto' });", null
-                                                        )
+                                                        scope.launch {
+                                                            webViewRefForTts?.evaluateJavascript(
+                                                                "window.scrollTo({ top: document.body.scrollHeight, behavior: 'auto' });", null
+                                                            )
+                                                        }
+                                                        break
                                                     }
-                                                    break
+                                                    rightHoldProgress = elapsed / 1000f
+                                                    delay(16)
                                                 }
-                                                rightHoldProgress = elapsed / 1000f
-                                                delay(16)
+                                            }
+
+                                            val up = waitForUpOrCancellation()
+                                            job.cancel()
+                                            rightHoldProgress = 0f
+
+                                            if (!isLongPress && up != null) {
+                                                up.consume()
+                                                rightPulseTrigger = System.currentTimeMillis()
+                                                triggerAutoScrollTempPause(600L)
+                                                val amount = (currentClientHeightValue * 0.75f).toInt()
+                                                webViewRefForTts?.evaluateJavascript(
+                                                    "window.scrollBy({ top: ${amount}, behavior: '${motionPolicy.webViewScrollBehavior()}' });", null
+                                                )
                                             }
                                         }
-
-                                        val up = waitForUpOrCancellation()
-                                        job.cancel()
-                                        rightHoldProgress = 0f
-
-                                        if (!isLongPress && up != null) {
-                                            up.consume()
-                                            rightPulseTrigger = System.currentTimeMillis()
-                                            triggerAutoScrollTempPause(600L)
-                                            val amount = (currentClientHeightValue * 0.75f).toInt()
-                                            webViewRefForTts?.evaluateJavascript(
-                                                "window.scrollBy({ top: ${amount}, behavior: '${motionPolicy.webViewScrollBehavior()}' });", null
-                                            )
-                                        }
-                                    }
-                                },
-                            contentAlignment = Alignment.Center
-                        ) {
-                            if (rightHoldProgress > 0f) {
-                                CircularProgressIndicator(
-                                    progress = { rightHoldProgress },
-                                    modifier = Modifier.size(48.dp).alpha(0.6f),
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                    trackColor = Color.Transparent,
-                                    strokeWidth = 4.dp
-                                )
-                                Icon(
-                                    imageVector = Icons.Default.ArrowDownward,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(24.dp).alpha(0.6f),
-                                    tint = MaterialTheme.colorScheme.onSurface
-                                )
+                                    },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                if (rightHoldProgress > 0f) {
+                                    CircularProgressIndicator(
+                                        progress = { rightHoldProgress },
+                                        modifier = Modifier.size(48.dp).alpha(0.6f),
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        trackColor = Color.Transparent,
+                                        strokeWidth = 4.dp
+                                    )
+                                    Icon(
+                                        imageVector = Icons.Default.ArrowDownward,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(24.dp).alpha(0.6f),
+                                        tint = MaterialTheme.colorScheme.onSurface
+                                    )
+                                }
                             }
                         }
                     }
@@ -5982,273 +5991,275 @@ fun EpubReaderHost(
                 )
                 quickSwitch.Sheet(context = context, themes = BuiltInThemes + customThemes)
 
-                EpubReaderTopBar(
-                    isVisible = showBars,
-                    quickSwitchEnabled = quickSwitch.config.enabled && quickSwitch.config.hasAnyAction,
-                    onOpenQuickSwitch = { quickSwitch.showSheet = true },
-                    searchState = searchState,
-                    bookTitle = epubBook.title,
-                    currentRenderMode = currentRenderMode,
-                    isBookmarked = isBookmarked,
-                    isTtsActive = isTtsSessionActive,
-                    hasMediaOverlayNarration = mediaOverlaySession != null,
-                    isMediaOverlayActive = mediaOverlayPlaybackState.hasBook,
-                    onToggleMediaOverlay = {
-                        val session = mediaOverlaySession
-                        when {
-                            session == null -> Unit
-                            mediaOverlayPlaybackState.hasBook -> session.stop()
-                            else -> {
-                                // Arbitration before anything is loaded: read-aloud and the
-                                // audiobook own real audio on their own engines, and a narration
-                                // started over either would be two voices at once.
-                                if (isActiveReaderTtsForCurrentBook()) {
-                                    userStoppedTts = true
-                                    ttsController.stop()
-                                }
-                                runCatching {
-                                    context.startService(
-                                        Intent(context, AudiobookPlaybackService::class.java)
-                                            .setAction(ACTION_AUDIOBOOK_STOP)
-                                    )
-                                }
-                                scope.launch {
-                                    val started = session.start(
-                                        currentChapterIndex,
-                                        readerOffsetForChapter(currentChapterIndex)
-                                    )
-                                    if (!started) {
-                                        viewModel.showBanner(
-                                            context.getString(R.string.media_overlay_chapter_unavailable),
-                                            isError = false
+                ReaderChunk {
+                    EpubReaderTopBar(
+                        isVisible = showBars,
+                        quickSwitchEnabled = quickSwitch.config.enabled && quickSwitch.config.hasAnyAction,
+                        onOpenQuickSwitch = { quickSwitch.showSheet = true },
+                        searchState = searchState,
+                        bookTitle = epubBook.title,
+                        currentRenderMode = currentRenderMode,
+                        isBookmarked = isBookmarked,
+                        isTtsActive = isTtsSessionActive,
+                        hasMediaOverlayNarration = mediaOverlaySession != null,
+                        isMediaOverlayActive = mediaOverlayPlaybackState.hasBook,
+                        onToggleMediaOverlay = {
+                            val session = mediaOverlaySession
+                            when {
+                                session == null -> Unit
+                                mediaOverlayPlaybackState.hasBook -> session.stop()
+                                else -> {
+                                    // Arbitration before anything is loaded: read-aloud and the
+                                    // audiobook own real audio on their own engines, and a narration
+                                    // started over either would be two voices at once.
+                                    if (isActiveReaderTtsForCurrentBook()) {
+                                        userStoppedTts = true
+                                        ttsController.stop()
+                                    }
+                                    runCatching {
+                                        context.startService(
+                                            Intent(context, AudiobookPlaybackService::class.java)
+                                                .setAction(ACTION_AUDIOBOOK_STOP)
                                         )
                                     }
-                                }
-                            }
-                        }
-                    },
-                    isSliderActive = isPageSliderVisible,
-                    tapToNavigateEnabled = prefs.tapToNavigateEnabled,
-                    volumeScrollEnabled = prefs.volumeScrollEnabled,
-                    isPageTurnAnimationEnabled = prefs.isPageTurnAnimationEnabled,
-                    isRightToLeftPagination = prefs.rightToLeftPagination,
-                    useNativeVerticalRenderer = useNativeVerticalRenderer,
-                    hiddenTools = dictTools.hiddenTools,
-                    toolOrder = dictTools.toolOrder,
-                    bottomTools = dictTools.bottomTools,
-                    onCustomizeTools = { dictTools.showCustomizeToolsSheet = true },
-                    tabStrip = textTabStrip,
-                    onNavigateBack = { triggerSaveAndExit() },
-                    isKeepScreenOn = isKeepScreenOn,
-                    onToggleKeepScreenOn = { enabled ->
-                        isKeepScreenOn = enabled
-                        saveKeepScreenOn(context, enabled)
-                    },
-                    onCloseSearch = {
-                        searchState.isSearchActive = false
-                        searchState.onQueryChange("")
-                        keyboardController?.hide()
-                        focusManager.clearFocus()
-                        containerFocusRequester.requestFocus()
-                        if (!isNativeVerticalMode) {
-                            webViewRefForTts?.evaluateJavascript("javascript:window.clearSearchHighlights();", null)
-                        }
-                    },
-                    onUseNativeVerticalRendererChange = { enabled ->
-                        val wasNativeVertical = isNativeVerticalMode
-                        val nativeLocator = if (wasNativeVertical) {
-                            currentNativeVerticalLocator() ?: lastKnownLocator
-                        } else {
-                            null
-                        }
-                        useNativeVerticalRenderer = enabled
-                        if (enabled) {
-                            if (currentRenderMode == RenderMode.VERTICAL_SCROLL && !wasNativeVertical) {
-                                val bookPaginator = paginator as? BookPaginator
-                                val chapterStartPage = bookPaginator?.chapterStartPageIndices?.get(currentChapterIndex)
-                                val chapterPageCount = bookPaginator?.chapterPageCounts?.get(currentChapterIndex)
-                                if (chapterStartPage != null && chapterPageCount != null && chapterPageCount > 0) {
-                                    val pageRatio = if (totalPagesInCurrentChapter > 1) {
-                                        (currentPageInChapter - 1).toFloat() / (totalPagesInCurrentChapter - 1).toFloat()
-                                    } else {
-                                        0f
+                                    scope.launch {
+                                        val started = session.start(
+                                            currentChapterIndex,
+                                            readerOffsetForChapter(currentChapterIndex)
+                                        )
+                                        if (!started) {
+                                            viewModel.showBanner(
+                                                context.getString(R.string.media_overlay_chapter_unavailable),
+                                                isError = false
+                                            )
+                                        }
                                     }
-                                    verticalScrollRequests.nativeVerticalScrollRequest =
-                                        chapterStartPage + (pageRatio * (chapterPageCount - 1)).roundToInt()
                                 }
                             }
-                            webViewRefForTts = null
-                            isAutoScrollModeActive = false
-                            isAutoScrollPlaying = false
-                        } else if (wasNativeVertical && nativeLocator != null) {
-                            lastKnownLocator = nativeLocator
-                            initialScrollTargetForChapter = null
-                            currentScrollYPosition = 0
-                            currentScrollHeightValue = 0
-                            currentChapterIndex = nativeLocator.chapterIndex
-                            scope.launch {
-                                val cfi = locatorConverter.getCfiFromLocator(epubBook, nativeLocator)
-                                cfiToLoad = cfi
+                        },
+                        isSliderActive = isPageSliderVisible,
+                        tapToNavigateEnabled = prefs.tapToNavigateEnabled,
+                        volumeScrollEnabled = prefs.volumeScrollEnabled,
+                        isPageTurnAnimationEnabled = prefs.isPageTurnAnimationEnabled,
+                        isRightToLeftPagination = prefs.rightToLeftPagination,
+                        useNativeVerticalRenderer = useNativeVerticalRenderer,
+                        hiddenTools = dictTools.hiddenTools,
+                        toolOrder = dictTools.toolOrder,
+                        bottomTools = dictTools.bottomTools,
+                        onCustomizeTools = { dictTools.showCustomizeToolsSheet = true },
+                        tabStrip = textTabStrip,
+                        onNavigateBack = { triggerSaveAndExit() },
+                        isKeepScreenOn = isKeepScreenOn,
+                        onToggleKeepScreenOn = { enabled ->
+                            isKeepScreenOn = enabled
+                            saveKeepScreenOn(context, enabled)
+                        },
+                        onCloseSearch = {
+                            searchState.isSearchActive = false
+                            searchState.onQueryChange("")
+                            keyboardController?.hide()
+                            focusManager.clearFocus()
+                            containerFocusRequester.requestFocus()
+                            if (!isNativeVerticalMode) {
+                                webViewRefForTts?.evaluateJavascript("javascript:window.clearSearchHighlights();", null)
                             }
-                        }
-                    },
-                    onChangeRenderMode = { newMode ->
-                        Timber.tag("NavDiag").d("onChangeRenderMode to $newMode")
-                        if (newMode != currentRenderMode) {
-                            if (newMode == RenderMode.PAGINATED) {
-                                isSwitchingToPaginated = true
-                                if (isNativeVerticalMode) {
-                                    isSwitchingToPaginated = false
-                                    val locator = currentNativeVerticalLocator() ?: lastKnownLocator
-                                    if (locator != null) {
-                                        lastKnownLocator = locator
-                                        navigation.chapterToLoadOnSwitch = locator.chapterIndex
-                                    }
-                                    isPagerInitialized = false
-                                    currentRenderMode = RenderMode.PAGINATED
-                                    onRenderModeChange(RenderMode.PAGINATED)
-                                } else {
-                                    webViewRefForTts?.evaluateJavascript("javascript:CfiBridge.onCfiExtracted(window.getCurrentCfi());", null)
-                                }
+                        },
+                        onUseNativeVerticalRendererChange = { enabled ->
+                            val wasNativeVertical = isNativeVerticalMode
+                            val nativeLocator = if (wasNativeVertical) {
+                                currentNativeVerticalLocator() ?: lastKnownLocator
                             } else {
+                                null
+                            }
+                            useNativeVerticalRenderer = enabled
+                            if (enabled) {
+                                if (currentRenderMode == RenderMode.VERTICAL_SCROLL && !wasNativeVertical) {
+                                    val bookPaginator = paginator as? BookPaginator
+                                    val chapterStartPage = bookPaginator?.chapterStartPageIndices?.get(currentChapterIndex)
+                                    val chapterPageCount = bookPaginator?.chapterPageCounts?.get(currentChapterIndex)
+                                    if (chapterStartPage != null && chapterPageCount != null && chapterPageCount > 0) {
+                                        val pageRatio = if (totalPagesInCurrentChapter > 1) {
+                                            (currentPageInChapter - 1).toFloat() / (totalPagesInCurrentChapter - 1).toFloat()
+                                        } else {
+                                            0f
+                                        }
+                                        verticalScrollRequests.nativeVerticalScrollRequest =
+                                            chapterStartPage + (pageRatio * (chapterPageCount - 1)).roundToInt()
+                                    }
+                                }
+                                webViewRefForTts = null
+                                isAutoScrollModeActive = false
+                                isAutoScrollPlaying = false
+                            } else if (wasNativeVertical && nativeLocator != null) {
+                                lastKnownLocator = nativeLocator
+                                initialScrollTargetForChapter = null
+                                currentScrollYPosition = 0
+                                currentScrollHeightValue = 0
+                                currentChapterIndex = nativeLocator.chapterIndex
                                 scope.launch {
-                                    Timber.tag("NavDiag").d("Mode changing to VERTICAL. lastKnownLocator=$lastKnownLocator")
-                                    if (useNativeVerticalRenderer) {
-                                        val locator = (paginator as? BookPaginator)?.getLocatorForPage(currentSpreadFirstBookPage())
-                                            ?: lastKnownLocator
+                                    val cfi = locatorConverter.getCfiFromLocator(epubBook, nativeLocator)
+                                    cfiToLoad = cfi
+                                }
+                            }
+                        },
+                        onChangeRenderMode = { newMode ->
+                            Timber.tag("NavDiag").d("onChangeRenderMode to $newMode")
+                            if (newMode != currentRenderMode) {
+                                if (newMode == RenderMode.PAGINATED) {
+                                    isSwitchingToPaginated = true
+                                    if (isNativeVerticalMode) {
+                                        isSwitchingToPaginated = false
+                                        val locator = currentNativeVerticalLocator() ?: lastKnownLocator
                                         if (locator != null) {
                                             lastKnownLocator = locator
+                                            navigation.chapterToLoadOnSwitch = locator.chapterIndex
                                         }
-                                        verticalScrollRequests.nativeVerticalScrollRequest = currentSpreadFirstBookPage()
-                                        webViewRefForTts = null
-                                        currentRenderMode = RenderMode.VERTICAL_SCROLL
-                                        onRenderModeChange(RenderMode.VERTICAL_SCROLL)
-                                        return@launch
+                                        isPagerInitialized = false
+                                        currentRenderMode = RenderMode.PAGINATED
+                                        onRenderModeChange(RenderMode.PAGINATED)
+                                    } else {
+                                        webViewRefForTts?.evaluateJavascript("javascript:CfiBridge.onCfiExtracted(window.getCurrentCfi());", null)
                                     }
-                                    lastKnownLocator?.let { locator ->
-                                        val cfi = locatorConverter.getCfiFromLocator(epubBook, locator)
-                                        Timber.tag("NavDiag").d("Converted locator to CFI: $cfi")
-                                        if (cfi != null) {
-                                            val targetChunk = locator.blockIndex / 20
-                                            navigation.chunkTargetOverride = targetChunk
-                                            if (currentChapterIndex != locator.chapterIndex) {
-                                                initialScrollTargetForChapter = null
+                                } else {
+                                    scope.launch {
+                                        Timber.tag("NavDiag").d("Mode changing to VERTICAL. lastKnownLocator=$lastKnownLocator")
+                                        if (useNativeVerticalRenderer) {
+                                            val locator = (paginator as? BookPaginator)?.getLocatorForPage(currentSpreadFirstBookPage())
+                                                ?: lastKnownLocator
+                                            if (locator != null) {
+                                                lastKnownLocator = locator
+                                            }
+                                            verticalScrollRequests.nativeVerticalScrollRequest = currentSpreadFirstBookPage()
+                                            webViewRefForTts = null
+                                            currentRenderMode = RenderMode.VERTICAL_SCROLL
+                                            onRenderModeChange(RenderMode.VERTICAL_SCROLL)
+                                            return@launch
+                                        }
+                                        lastKnownLocator?.let { locator ->
+                                            val cfi = locatorConverter.getCfiFromLocator(epubBook, locator)
+                                            Timber.tag("NavDiag").d("Converted locator to CFI: $cfi")
+                                            if (cfi != null) {
+                                                val targetChunk = locator.blockIndex / 20
+                                                navigation.chunkTargetOverride = targetChunk
+                                                if (currentChapterIndex != locator.chapterIndex) {
+                                                    initialScrollTargetForChapter = null
+                                                    currentScrollYPosition = 0
+                                                    currentScrollHeightValue = 0
+                                                    currentChapterIndex = locator.chapterIndex
+                                                } else {
+                                                    if (targetChunk > loadUpToChunkIndex) {
+                                                        loadUpToChunkIndex = targetChunk
+                                                        loadedChunkCount = max(loadedChunkCount, targetChunk + 1)
+                                                    }
+                                                    initialScrollTargetForChapter = null
+                                                }
+                                                cfiToLoad = cfi
+                                            } else {
                                                 currentScrollYPosition = 0
                                                 currentScrollHeightValue = 0
                                                 currentChapterIndex = locator.chapterIndex
-                                            } else {
-                                                if (targetChunk > loadUpToChunkIndex) {
-                                                    loadUpToChunkIndex = targetChunk
-                                                    loadedChunkCount = max(loadedChunkCount, targetChunk + 1)
-                                                }
-                                                initialScrollTargetForChapter = null
+                                                cfiToLoad = null
                                             }
-                                            cfiToLoad = cfi
-                                        } else {
-                                            currentScrollYPosition = 0
-                                            currentScrollHeightValue = 0
-                                            currentChapterIndex = locator.chapterIndex
-                                            cfiToLoad = null
+                                            currentRenderMode = RenderMode.VERTICAL_SCROLL
+                                            onRenderModeChange(RenderMode.VERTICAL_SCROLL)
                                         }
-                                        currentRenderMode = RenderMode.VERTICAL_SCROLL
-                                        onRenderModeChange(RenderMode.VERTICAL_SCROLL)
                                     }
                                 }
                             }
-                        }
-                    },
-                    onToggleBookmark = onBookmarkClick,
-                    onToggleTapToNavigate = { enabled ->
-                        prefs.tapToNavigateEnabled = enabled
-                        saveTapToNavigateSetting(context, enabled)
-                    },
-                    onTogglePageTurnAnimation = { enabled ->
-                        prefs.isPageTurnAnimationEnabled = enabled
-                        savePageTurnAnimationSetting(context, enabled)
-                    },
-                    onSetRightToLeftPagination = { enabled ->
-                        prefs.rightToLeftPagination = enabled
-                        saveEpubRightToLeftPagination(context, enabled)
-                    },
-                    onToggleVolumeScroll = { enabled ->
-                        prefs.volumeScrollEnabled = enabled
-                        saveVolumeScrollSetting(context, enabled)
-                    },
-                    onStartAutoScroll = {
-                        isAutoScrollModeActive = true
-                        isAutoScrollPlaying = true
-                        // Starting auto-scroll hides the top/bottom bars right away.
-                        showBars = false
-                        navigation.showFormatAdjustmentBars = false
-                    },
-                    searchFocusRequester = searchFocusRequester,
-                    modifier = Modifier.align(Alignment.TopCenter),
-                    onOpenTtsSettings = { showTtsSettingsSheet = true },
-                    onOpenTtsReplacements = { showTtsReplacementsSheet = true },
-                    onOpenBookReplacements = { showBookReplacementsSheet = true },
-                    onOpenDictionarySettings = { dictTools.showDictionarySettingsSheet = true },
-                    onOpenThemeSettings = { showThemePanel = true },
-                    onOpenBrightness = { showBrightnessSheet = true },
-                    onOpenVisualOptions = { prefs.showVisualOptionsSheet = true },
-                    onOpenScreenOrientation = { prefs.showScreenOrientationSheet = true },
-                    onOpenAiHub = { showAiHubSheet = true },
-                    onOpenSlider = ::toggleEpubPageSlider,
-                    onOpenDrawer = {
-                        scope.launch {
-                            if (motionPolicy.animationsEnabled) drawerState.open() else drawerState.snapTo(DrawerValue.Open)
-                        }
-                    },
-                    onToggleFormat = {
-                        navigation.showFormatAdjustmentBars = !navigation.showFormatAdjustmentBars
-                        if (navigation.showFormatAdjustmentBars) {
-                            searchState.showSearchResultsPanel = false
-                            resetEpubSliderBookmark()
-                            isPageSliderVisible = false
-                        }
-                    },
-                    onToggleSearch = {
-                        searchState.isSearchActive = true
-                        searchState.showSearchResultsPanel = true
-                        showBars = true
-                        navigation.showFormatAdjustmentBars = false
-                    },
-                    onToggleTts = {
-                        if (isTtsSessionActive) {
-                            Timber.d("TTS button clicked: Stopping TTS")
-                            userStoppedTts = true
-                            ttsController.stop()
-                        } else {
-                            when {
-                                ContextCompat.checkSelfPermission(
-                                    context,
-                                    Manifest.permission.POST_NOTIFICATIONS
-                                ) == PackageManager.PERMISSION_GRANTED -> {
-                                    startTts()
-                                }
-                                activity?.shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS) == true -> {
-                                    showPermissionRationaleDialog = true
-                                }
-                                else -> {
-                                    permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                                }
+                        },
+                        onToggleBookmark = onBookmarkClick,
+                        onToggleTapToNavigate = { enabled ->
+                            prefs.tapToNavigateEnabled = enabled
+                            saveTapToNavigateSetting(context, enabled)
+                        },
+                        onTogglePageTurnAnimation = { enabled ->
+                            prefs.isPageTurnAnimationEnabled = enabled
+                            savePageTurnAnimationSetting(context, enabled)
+                        },
+                        onSetRightToLeftPagination = { enabled ->
+                            prefs.rightToLeftPagination = enabled
+                            saveEpubRightToLeftPagination(context, enabled)
+                        },
+                        onToggleVolumeScroll = { enabled ->
+                            prefs.volumeScrollEnabled = enabled
+                            saveVolumeScrollSetting(context, enabled)
+                        },
+                        onStartAutoScroll = {
+                            isAutoScrollModeActive = true
+                            isAutoScrollPlaying = true
+                            // Starting auto-scroll hides the top/bottom bars right away.
+                            showBars = false
+                            navigation.showFormatAdjustmentBars = false
+                        },
+                        searchFocusRequester = searchFocusRequester,
+                        modifier = Modifier.align(Alignment.TopCenter),
+                        onOpenTtsSettings = { showTtsSettingsSheet = true },
+                        onOpenTtsReplacements = { showTtsReplacementsSheet = true },
+                        onOpenBookReplacements = { showBookReplacementsSheet = true },
+                        onOpenDictionarySettings = { dictTools.showDictionarySettingsSheet = true },
+                        onOpenThemeSettings = { showThemePanel = true },
+                        onOpenBrightness = { showBrightnessSheet = true },
+                        onOpenVisualOptions = { prefs.showVisualOptionsSheet = true },
+                        onOpenScreenOrientation = { prefs.showScreenOrientationSheet = true },
+                        onOpenAiHub = { showAiHubSheet = true },
+                        onOpenSlider = ::toggleEpubPageSlider,
+                        onOpenDrawer = {
+                            scope.launch {
+                                if (motionPolicy.animationsEnabled) drawerState.open() else drawerState.snapTo(DrawerValue.Open)
                             }
-                        }
-                    },
-                    onOpenFileInfo = { navigation.showFileInfoDialog = true },
-                    onToggleReflow = if (onToggleReflow != null) {
-                        {
-                            val activeChapter = if (currentRenderMode == RenderMode.PAGINATED) {
-                                currentChapterInPaginatedMode ?: currentChapterIndex
+                        },
+                        onToggleFormat = {
+                            navigation.showFormatAdjustmentBars = !navigation.showFormatAdjustmentBars
+                            if (navigation.showFormatAdjustmentBars) {
+                                searchState.showSearchResultsPanel = false
+                                resetEpubSliderBookmark()
+                                isPageSliderVisible = false
+                            }
+                        },
+                        onToggleSearch = {
+                            searchState.isSearchActive = true
+                            searchState.showSearchResultsPanel = true
+                            showBars = true
+                            navigation.showFormatAdjustmentBars = false
+                        },
+                        onToggleTts = {
+                            if (isTtsSessionActive) {
+                                Timber.d("TTS button clicked: Stopping TTS")
+                                userStoppedTts = true
+                                ttsController.stop()
                             } else {
-                                currentChapterIndex
+                                when {
+                                    ContextCompat.checkSelfPermission(
+                                        context,
+                                        Manifest.permission.POST_NOTIFICATIONS
+                                    ) == PackageManager.PERMISSION_GRANTED -> {
+                                        startTts()
+                                    }
+                                    activity?.shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS) == true -> {
+                                        showPermissionRationaleDialog = true
+                                    }
+                                    else -> {
+                                        permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                    }
+                                }
                             }
-                            onToggleReflow(activeChapter)
-                        }
-                    } else null,
-                    onDeleteReflow = onDeleteReflow,
-                    onExportAnnotations = { showAnnotationExportDialog = true },
-                    readerMotionPolicy = motionPolicy,
-                )
+                        },
+                        onOpenFileInfo = { navigation.showFileInfoDialog = true },
+                        onToggleReflow = if (onToggleReflow != null) {
+                            {
+                                val activeChapter = if (currentRenderMode == RenderMode.PAGINATED) {
+                                    currentChapterInPaginatedMode ?: currentChapterIndex
+                                } else {
+                                    currentChapterIndex
+                                }
+                                onToggleReflow(activeChapter)
+                            }
+                        } else null,
+                        onDeleteReflow = onDeleteReflow,
+                        onExportAnnotations = { showAnnotationExportDialog = true },
+                        readerMotionPolicy = motionPolicy,
+                    )
+                }
 
                 val autoScrollPadding by animateDpAsState(
                     targetValue = if (showBars) (bottomPadding + 45.dp + 16.dp) else 32.dp,
@@ -6297,46 +6308,48 @@ fun EpubReaderHost(
                     label = "TtsAlignAnimation"
                 )
 
-                AnimatedVisibility(
-                    visible = isTtsSessionActive && showBars,
-                    enter = if (motionPolicy.reduceMotion) {
-                        androidx.compose.animation.EnterTransition.None
-                    } else {
-                        slideInVertically(animationSpec = tween(200)) { it } + fadeIn(animationSpec = tween(200))
-                    },
-                    exit = if (motionPolicy.reduceMotion) {
-                        androidx.compose.animation.ExitTransition.None
-                    } else {
-                        slideOutVertically(animationSpec = tween(200)) { it } + fadeOut(animationSpec = tween(200))
-                    },
-                    modifier = Modifier
-                        .align(BiasAlignment(ttsAlignmentBias, 1f))
-                        .padding(bottom = ttsOverlayPadding)
-                        .padding(horizontal = 16.dp)
-                ) {
-                    TtsOverlayControls(
-                        ttsController = ttsController,
-                        ttsState = ttsState,
-                        currentTtsMode = prefs.currentTtsMode,
-                        overlaySize = ttsOverlaySize,
-                        onOverlaySizeChange = { newSize ->
-                            ttsOverlaySize = newSize
-                            saveReaderTtsOverlaySize(context, newSize)
+                ReaderChunk {
+                    AnimatedVisibility(
+                        visible = isTtsSessionActive && showBars,
+                        enter = if (motionPolicy.reduceMotion) {
+                            androidx.compose.animation.EnterTransition.None
+                        } else {
+                            slideInVertically(animationSpec = tween(200)) { it } + fadeIn(animationSpec = tween(200))
                         },
-                        onLocateCurrentChunk = {
-                            logTtsChapterDiag("Locate current chunk requested from TTS overlay")
-                            queuePendingTtsLocate(TTS_LOCATE_REASON_OVERLAY)
+                        exit = if (motionPolicy.reduceMotion) {
+                            androidx.compose.animation.ExitTransition.None
+                        } else {
+                            slideOutVertically(animationSpec = tween(200)) { it } + fadeOut(animationSpec = tween(200))
                         },
-                        onOpenTtsSettings = { showTtsSettingsSheet = true },
-                        onClose = {
-                            userStoppedTts = true
-                            ttsController.stop()
-                        },
-                        credits = credits,
-                        walletMicros = walletMicros,
-                        walletMigrated = walletMigrated,
-                        readerMotionPolicy = motionPolicy
-                    )
+                        modifier = Modifier
+                            .align(BiasAlignment(ttsAlignmentBias, 1f))
+                            .padding(bottom = ttsOverlayPadding)
+                            .padding(horizontal = 16.dp)
+                    ) {
+                        TtsOverlayControls(
+                            ttsController = ttsController,
+                            ttsState = ttsState,
+                            currentTtsMode = prefs.currentTtsMode,
+                            overlaySize = ttsOverlaySize,
+                            onOverlaySizeChange = { newSize ->
+                                ttsOverlaySize = newSize
+                                saveReaderTtsOverlaySize(context, newSize)
+                            },
+                            onLocateCurrentChunk = {
+                                logTtsChapterDiag("Locate current chunk requested from TTS overlay")
+                                queuePendingTtsLocate(TTS_LOCATE_REASON_OVERLAY)
+                            },
+                            onOpenTtsSettings = { showTtsSettingsSheet = true },
+                            onClose = {
+                                userStoppedTts = true
+                                ttsController.stop()
+                            },
+                            credits = credits,
+                            walletMicros = walletMicros,
+                            walletMigrated = walletMigrated,
+                            readerMotionPolicy = motionPolicy
+                        )
+                    }
                 }
 
                 // The narration bar. Same animation as the read-aloud overlay, and shown only
@@ -6349,154 +6362,158 @@ fun EpubReaderHost(
                     mediaOverlayPlaybackState.narrator?.takeIf { it.isNotBlank() },
                     if (mediaOverlayClipCount > 0) "${mediaOverlayClipIndex + 1} / $mediaOverlayClipCount" else null
                 ).joinToString(" · ")
-                AnimatedVisibility(
-                    visible = mediaOverlayPlaybackState.hasBook && showBars,
-                    enter = if (motionPolicy.reduceMotion) {
-                        androidx.compose.animation.EnterTransition.None
-                    } else {
-                        slideInVertically(animationSpec = tween(200)) { it } + fadeIn(animationSpec = tween(200))
-                    },
-                    exit = if (motionPolicy.reduceMotion) {
-                        androidx.compose.animation.ExitTransition.None
-                    } else {
-                        slideOutVertically(animationSpec = tween(200)) { it } + fadeOut(animationSpec = tween(200))
-                    },
-                    modifier = Modifier
-                        .align(BiasAlignment(1f, 1f))
-                        .padding(bottom = mediaOverlayBottomPadding)
-                        .padding(horizontal = 16.dp)
-                ) {
-                    SharedMobileEpubMediaOverlayBar(
-                        title = epubBook.mediaOverlays.narrator
-                            ?.takeIf { it.isNotBlank() }
-                            ?: context.getString(R.string.media_overlay_title),
-                        subtitle = mediaOverlayBarSubtitle,
-                        isPlaying = mediaOverlayPlaybackState.isPlaying,
-                        isLoading = mediaOverlayPlaybackState.isLoading,
-                        speed = mediaOverlayPlaybackState.speed,
-                        canSkipPrevious = mediaOverlayClipIndex > 0,
-                        canSkipNext = mediaOverlayClipCount > 0 && mediaOverlayClipIndex < mediaOverlayClipCount - 1,
-                        onTogglePlayPause = { mediaOverlaySession?.togglePlayPause() },
-                        onPreviousClip = { mediaOverlaySession?.previousClip() },
-                        onNextClip = { mediaOverlaySession?.nextClip() },
-                        onSpeedSelected = { mediaOverlaySession?.setSpeed(it) },
-                        onStop = { mediaOverlaySession?.stop() },
-                        modifier = Modifier.fillMaxWidth()
-                    )
+                ReaderChunk {
+                    AnimatedVisibility(
+                        visible = mediaOverlayPlaybackState.hasBook && showBars,
+                        enter = if (motionPolicy.reduceMotion) {
+                            androidx.compose.animation.EnterTransition.None
+                        } else {
+                            slideInVertically(animationSpec = tween(200)) { it } + fadeIn(animationSpec = tween(200))
+                        },
+                        exit = if (motionPolicy.reduceMotion) {
+                            androidx.compose.animation.ExitTransition.None
+                        } else {
+                            slideOutVertically(animationSpec = tween(200)) { it } + fadeOut(animationSpec = tween(200))
+                        },
+                        modifier = Modifier
+                            .align(BiasAlignment(1f, 1f))
+                            .padding(bottom = mediaOverlayBottomPadding)
+                            .padding(horizontal = 16.dp)
+                    ) {
+                        SharedMobileEpubMediaOverlayBar(
+                            title = epubBook.mediaOverlays.narrator
+                                ?.takeIf { it.isNotBlank() }
+                                ?: context.getString(R.string.media_overlay_title),
+                            subtitle = mediaOverlayBarSubtitle,
+                            isPlaying = mediaOverlayPlaybackState.isPlaying,
+                            isLoading = mediaOverlayPlaybackState.isLoading,
+                            speed = mediaOverlayPlaybackState.speed,
+                            canSkipPrevious = mediaOverlayClipIndex > 0,
+                            canSkipNext = mediaOverlayClipCount > 0 && mediaOverlayClipIndex < mediaOverlayClipCount - 1,
+                            onTogglePlayPause = { mediaOverlaySession?.togglePlayPause() },
+                            onPreviousClip = { mediaOverlaySession?.previousClip() },
+                            onNextClip = { mediaOverlaySession?.nextClip() },
+                            onSpeedSelected = { mediaOverlaySession?.setSpeed(it) },
+                            onStop = { mediaOverlaySession?.stop() },
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
                 }
 
                 val isAutoScrollControlsVisible = isAutoScrollModeActive
 
-                AnimatedVisibility(
-                    visible = isAutoScrollControlsVisible,
-                    enter = if (motionPolicy.reduceMotion) {
-                        androidx.compose.animation.EnterTransition.None
-                    } else {
-                        slideInVertically(animationSpec = tween(200)) { it } + fadeIn(animationSpec = tween(200))
-                    },
-                    exit = if (motionPolicy.reduceMotion) {
-                        androidx.compose.animation.ExitTransition.None
-                    } else {
-                        slideOutVertically(animationSpec = tween(200)) { it } + fadeOut(animationSpec = tween(200))
-                    },
-                    modifier = Modifier
-                        .align(BiasAlignment(alignmentBias, 1f))
-                        .padding(bottom = autoScrollPadding)
-                        .padding(horizontal = 16.dp)
-                ) {
-                    AutoScrollControls(
-                        isPlaying = isAutoScrollPlaying,
-                        isTempPaused = isAutoScrollTempPaused,
-                        onPlayPauseToggle = {
-                            if (isAutoScrollPlaying) {
-                                isAutoScrollPlaying = false
-                                isAutoScrollTempPaused = false
-                                autoScrollResumeJob.value?.cancel()
-                            } else {
-                                isAutoScrollPlaying = true
-                                isAutoScrollTempPaused = false
-                            }
+                ReaderChunk {
+                    AnimatedVisibility(
+                        visible = isAutoScrollControlsVisible,
+                        enter = if (motionPolicy.reduceMotion) {
+                            androidx.compose.animation.EnterTransition.None
+                        } else {
+                            slideInVertically(animationSpec = tween(200)) { it } + fadeIn(animationSpec = tween(200))
                         },
-                        speed = autoScroll.autoScrollSpeed,
-                        minSpeed = autoScroll.autoScrollMinSpeed,
-                        maxSpeed = autoScroll.autoScrollMaxSpeed,
-                        onSpeedChange = { autoScroll.updateSpeed(it) },
-                        onMinSpeedChange = { newMin ->
-                            autoScroll.updateMinSpeed(newMin)
-                            if (!autoScroll.isAutoScrollLocal) {
-                                if (autoScroll.autoScrollMaxSpeed < newMin) {
-                                    autoScroll.autoScrollMaxSpeed = newMin
-                                    saveAutoScrollMaxSpeed(context, newMin)
-                                }
-                                if (autoScroll.autoScrollSpeed < newMin) {
-                                    autoScroll.autoScrollSpeed = newMin
-                                    saveAutoScrollSpeed(context, newMin)
-                                } else if (autoScroll.autoScrollSpeed > autoScroll.autoScrollMaxSpeed) {
-                                    autoScroll.autoScrollSpeed = autoScroll.autoScrollMaxSpeed
-                                    saveAutoScrollSpeed(context, autoScroll.autoScrollMaxSpeed)
-                                }
-                            }
+                        exit = if (motionPolicy.reduceMotion) {
+                            androidx.compose.animation.ExitTransition.None
+                        } else {
+                            slideOutVertically(animationSpec = tween(200)) { it } + fadeOut(animationSpec = tween(200))
                         },
-                        onMaxSpeedChange = { newMax ->
-                            autoScroll.updateMaxSpeed(newMax)
-                            if (!autoScroll.isAutoScrollLocal) {
-                                if (autoScroll.autoScrollMinSpeed > newMax) {
-                                    autoScroll.autoScrollMinSpeed = newMax
-                                    saveAutoScrollMinSpeed(context, newMax)
-                                }
-                                if (autoScroll.autoScrollSpeed > newMax) {
-                                    autoScroll.autoScrollSpeed = newMax
-                                    saveAutoScrollSpeed(context, newMax)
-                                } else if (autoScroll.autoScrollSpeed < autoScroll.autoScrollMinSpeed) {
-                                    autoScroll.autoScrollSpeed = autoScroll.autoScrollMinSpeed
-                                    saveAutoScrollSpeed(context, autoScroll.autoScrollMinSpeed)
-                                }
-                            }
-                        },
-                        onClose = {
-                            isAutoScrollModeActive = false
-                            isAutoScrollPlaying = false
-                            showBars = true
-                        },
-                        isCollapsed = isAutoScrollCollapsed,
-                        onCollapseChange = { isAutoScrollCollapsed = it },
-                        isMusicianMode = isMusicianMode,
-                        onMusicianModeToggle = {
-                            val newMode = !isMusicianMode
-                            isMusicianMode = newMode
-                            saveMusicianMode(context, newMode)
-                            if (newMode) {
-                                showBars = false
-                                navigation.showFormatAdjustmentBars = false
-                            }
-                            Timber.d("Musician mode toggled: $newMode")
-                        },
-                        useSlider = autoScrollUseSlider,
-                        onInputModeToggle = {
-                            autoScrollUseSlider = !autoScrollUseSlider
-                            saveAutoScrollUseSlider(context, autoScrollUseSlider)
-                        },
-                        isLocalMode = autoScroll.isAutoScrollLocal,
-                        onLocalModeToggle = autoScroll::onToggleAutoScrollMode,
-                        onScrollToTop = {
-                            if (isAutoScrollPlaying) {
-                                triggerAutoScrollTempPause(1000L)
-                            }
-                            scope.launch {
-                                if (isNativeVerticalMode) {
-                                    val chapterIndex = currentNativeVerticalLocator()?.chapterIndex ?: currentChapterIndex
-                                    requestNativeVerticalLocatorScroll(
-                                        locator = Locator(chapterIndex, 0, 0),
-                                        fallbackPage = (paginator as? BookPaginator)?.findStableChapterStartPage(chapterIndex),
-                                        fallbackChapterIndex = chapterIndex
-                                    )
+                        modifier = Modifier
+                            .align(BiasAlignment(alignmentBias, 1f))
+                            .padding(bottom = autoScrollPadding)
+                            .padding(horizontal = 16.dp)
+                    ) {
+                        AutoScrollControls(
+                            isPlaying = isAutoScrollPlaying,
+                            isTempPaused = isAutoScrollTempPaused,
+                            onPlayPauseToggle = {
+                                if (isAutoScrollPlaying) {
+                                    isAutoScrollPlaying = false
+                                    isAutoScrollTempPaused = false
+                                    autoScrollResumeJob.value?.cancel()
                                 } else {
-                                    webViewRefForTts?.evaluateJavascript("window.scrollTo({ top: 0, behavior: '${motionPolicy.webViewScrollBehavior()}' });", null)
+                                    isAutoScrollPlaying = true
+                                    isAutoScrollTempPaused = false
                                 }
-                            }
-                        },
-                        readerMotionPolicy = motionPolicy
-                    )
+                            },
+                            speed = autoScroll.autoScrollSpeed,
+                            minSpeed = autoScroll.autoScrollMinSpeed,
+                            maxSpeed = autoScroll.autoScrollMaxSpeed,
+                            onSpeedChange = { autoScroll.updateSpeed(it) },
+                            onMinSpeedChange = { newMin ->
+                                autoScroll.updateMinSpeed(newMin)
+                                if (!autoScroll.isAutoScrollLocal) {
+                                    if (autoScroll.autoScrollMaxSpeed < newMin) {
+                                        autoScroll.autoScrollMaxSpeed = newMin
+                                        saveAutoScrollMaxSpeed(context, newMin)
+                                    }
+                                    if (autoScroll.autoScrollSpeed < newMin) {
+                                        autoScroll.autoScrollSpeed = newMin
+                                        saveAutoScrollSpeed(context, newMin)
+                                    } else if (autoScroll.autoScrollSpeed > autoScroll.autoScrollMaxSpeed) {
+                                        autoScroll.autoScrollSpeed = autoScroll.autoScrollMaxSpeed
+                                        saveAutoScrollSpeed(context, autoScroll.autoScrollMaxSpeed)
+                                    }
+                                }
+                            },
+                            onMaxSpeedChange = { newMax ->
+                                autoScroll.updateMaxSpeed(newMax)
+                                if (!autoScroll.isAutoScrollLocal) {
+                                    if (autoScroll.autoScrollMinSpeed > newMax) {
+                                        autoScroll.autoScrollMinSpeed = newMax
+                                        saveAutoScrollMinSpeed(context, newMax)
+                                    }
+                                    if (autoScroll.autoScrollSpeed > newMax) {
+                                        autoScroll.autoScrollSpeed = newMax
+                                        saveAutoScrollSpeed(context, newMax)
+                                    } else if (autoScroll.autoScrollSpeed < autoScroll.autoScrollMinSpeed) {
+                                        autoScroll.autoScrollSpeed = autoScroll.autoScrollMinSpeed
+                                        saveAutoScrollSpeed(context, autoScroll.autoScrollMinSpeed)
+                                    }
+                                }
+                            },
+                            onClose = {
+                                isAutoScrollModeActive = false
+                                isAutoScrollPlaying = false
+                                showBars = true
+                            },
+                            isCollapsed = isAutoScrollCollapsed,
+                            onCollapseChange = { isAutoScrollCollapsed = it },
+                            isMusicianMode = isMusicianMode,
+                            onMusicianModeToggle = {
+                                val newMode = !isMusicianMode
+                                isMusicianMode = newMode
+                                saveMusicianMode(context, newMode)
+                                if (newMode) {
+                                    showBars = false
+                                    navigation.showFormatAdjustmentBars = false
+                                }
+                                Timber.d("Musician mode toggled: $newMode")
+                            },
+                            useSlider = autoScrollUseSlider,
+                            onInputModeToggle = {
+                                autoScrollUseSlider = !autoScrollUseSlider
+                                saveAutoScrollUseSlider(context, autoScrollUseSlider)
+                            },
+                            isLocalMode = autoScroll.isAutoScrollLocal,
+                            onLocalModeToggle = autoScroll::onToggleAutoScrollMode,
+                            onScrollToTop = {
+                                if (isAutoScrollPlaying) {
+                                    triggerAutoScrollTempPause(1000L)
+                                }
+                                scope.launch {
+                                    if (isNativeVerticalMode) {
+                                        val chapterIndex = currentNativeVerticalLocator()?.chapterIndex ?: currentChapterIndex
+                                        requestNativeVerticalLocatorScroll(
+                                            locator = Locator(chapterIndex, 0, 0),
+                                            fallbackPage = (paginator as? BookPaginator)?.findStableChapterStartPage(chapterIndex),
+                                            fallbackChapterIndex = chapterIndex
+                                        )
+                                    } else {
+                                        webViewRefForTts?.evaluateJavascript("window.scrollTo({ top: 0, behavior: '${motionPolicy.webViewScrollBehavior()}' });", null)
+                                    }
+                                }
+                            },
+                            readerMotionPolicy = motionPolicy
+                        )
+                    }
                 }
 
                 EpubJumpHistoryBar(
@@ -6514,131 +6531,135 @@ fun EpubReaderHost(
                 )
 
                 // Animated Bottom Bar
-                EpubReaderBottomBar(
-                    isVisible = showBars,
-                    currentRenderMode = currentRenderMode,
-                    isTtsSessionActive = isTtsSessionActive,
-                    ttsState = ttsState,
-                    isProUser = isProUser,
-                    hiddenTools = dictTools.hiddenTools,
-                    toolOrder = dictTools.toolOrder,
-                    bottomTools = dictTools.bottomTools,
-                    currentTtsMode = prefs.currentTtsMode,
-                    isSliderActive = isPageSliderVisible,
-                    onOpenAiHub = { showAiHubSheet = true },
-                    onOpenDictionarySettings = { dictTools.showDictionarySettingsSheet = true },
-                    onOpenThemeSettings = { showThemePanel = true },
-                    onOpenBrightness = { showBrightnessSheet = true },
-                    onOpenSlider = ::toggleEpubPageSlider,
-                    onOpenDrawer = {
-                        scope.launch {
-                            if (motionPolicy.animationsEnabled) drawerState.open() else drawerState.snapTo(DrawerValue.Open)
-                        }
-                    },
-                    onOpenScreenOrientation = { prefs.showScreenOrientationSheet = true },
-                    screenOrientationMode = prefs.screenOrientationMode,
-                    onCycleScreenOrientation = {
-                        val nextMode = prefs.screenOrientationMode.nextInToggleCycle()
-                        prefs.screenOrientationMode = nextMode
-                        saveReaderScreenOrientationMode(context, nextMode)
-                    },
-                    onToggleFormat = {
-                        navigation.showFormatAdjustmentBars = !navigation.showFormatAdjustmentBars
-                        if (navigation.showFormatAdjustmentBars) {
-                            searchState.showSearchResultsPanel = false
-                            resetEpubSliderBookmark()
-                            isPageSliderVisible = false
-                        }
-                    },
-                    onToggleSearch = {
-                        searchState.isSearchActive = true
-                        searchState.showSearchResultsPanel = true
-                        showBars = true
-                        navigation.showFormatAdjustmentBars = false
-                    },
-                    onToggleTts = {
-                        if (isTtsSessionActive) {
-                            Timber.d("TTS button clicked: Stopping TTS")
-                            userStoppedTts = true
-                            ttsController.stop()
-                        } else {
-                            when {
-                                ContextCompat.checkSelfPermission(
-                                    context,
-                                    Manifest.permission.POST_NOTIFICATIONS
-                                ) == PackageManager.PERMISSION_GRANTED -> {
-                                    startTts()
-                                }
-                                activity?.shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS) == true -> {
-                                    showPermissionRationaleDialog = true
-                                }
-                                else -> {
-                                    permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                ReaderChunk {
+                    EpubReaderBottomBar(
+                        isVisible = showBars,
+                        currentRenderMode = currentRenderMode,
+                        isTtsSessionActive = isTtsSessionActive,
+                        ttsState = ttsState,
+                        isProUser = isProUser,
+                        hiddenTools = dictTools.hiddenTools,
+                        toolOrder = dictTools.toolOrder,
+                        bottomTools = dictTools.bottomTools,
+                        currentTtsMode = prefs.currentTtsMode,
+                        isSliderActive = isPageSliderVisible,
+                        onOpenAiHub = { showAiHubSheet = true },
+                        onOpenDictionarySettings = { dictTools.showDictionarySettingsSheet = true },
+                        onOpenThemeSettings = { showThemePanel = true },
+                        onOpenBrightness = { showBrightnessSheet = true },
+                        onOpenSlider = ::toggleEpubPageSlider,
+                        onOpenDrawer = {
+                            scope.launch {
+                                if (motionPolicy.animationsEnabled) drawerState.open() else drawerState.snapTo(DrawerValue.Open)
+                            }
+                        },
+                        onOpenScreenOrientation = { prefs.showScreenOrientationSheet = true },
+                        screenOrientationMode = prefs.screenOrientationMode,
+                        onCycleScreenOrientation = {
+                            val nextMode = prefs.screenOrientationMode.nextInToggleCycle()
+                            prefs.screenOrientationMode = nextMode
+                            saveReaderScreenOrientationMode(context, nextMode)
+                        },
+                        onToggleFormat = {
+                            navigation.showFormatAdjustmentBars = !navigation.showFormatAdjustmentBars
+                            if (navigation.showFormatAdjustmentBars) {
+                                searchState.showSearchResultsPanel = false
+                                resetEpubSliderBookmark()
+                                isPageSliderVisible = false
+                            }
+                        },
+                        onToggleSearch = {
+                            searchState.isSearchActive = true
+                            searchState.showSearchResultsPanel = true
+                            showBars = true
+                            navigation.showFormatAdjustmentBars = false
+                        },
+                        onToggleTts = {
+                            if (isTtsSessionActive) {
+                                Timber.d("TTS button clicked: Stopping TTS")
+                                userStoppedTts = true
+                                ttsController.stop()
+                            } else {
+                                when {
+                                    ContextCompat.checkSelfPermission(
+                                        context,
+                                        Manifest.permission.POST_NOTIFICATIONS
+                                    ) == PackageManager.PERMISSION_GRANTED -> {
+                                        startTts()
+                                    }
+                                    activity?.shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS) == true -> {
+                                        showPermissionRationaleDialog = true
+                                    }
+                                    else -> {
+                                        permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                    }
                                 }
                             }
-                        }
-                    },
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .padding(bottom = bottomPadding),
-                    readerMotionPolicy = motionPolicy
-                )
+                        },
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .padding(bottom = bottomPadding),
+                        readerMotionPolicy = motionPolicy
+                    )
+                }
 
-                ReaderTextFormatPanel(
-                    isVisible = navigation.showFormatAdjustmentBars,
-                    currentFontSize = format.currentFontSizeEm,
-                    onFontSizeChange = { format.currentFontSizeEm = it },
-                    currentLineHeight = format.currentLineHeight,
-                    onLineHeightChange = { format.currentLineHeight = it },
-                    currentParagraphGap = format.currentParagraphGap,
-                    onParagraphGapChange = { format.currentParagraphGap = it },
-                    currentImageSize = format.currentImageSize,
-                    onImageSizeChange = { format.currentImageSize = it },
-                    currentHorizontalMargin = format.currentHorizontalMargin,
-                    onHorizontalMarginChange = { format.currentHorizontalMargin = it },
-                    currentVerticalMargin = format.currentVerticalMargin,
-                    onVerticalMarginChange = { format.currentVerticalMargin = it },
-                    currentSpreadGapDp = format.currentSpreadGapDp,
-                    onSpreadGapChange = { format.currentSpreadGapDp = it },
-                    isTwoPageSpread = isTwoPageSpread,
-                    currentFont = format.currentFontFamily,
-                    currentFontWeight = format.currentFontWeight,
-                    onFontWeightChange = { format.currentFontWeight = it },
-                    currentLetterSpacing = format.currentLetterSpacing,
-                    onLetterSpacingChange = { format.currentLetterSpacing = it },
-                    previewFontFamily = format.activeFontFamily,
-                    currentCustomFontName = if(format.currentCustomFontPath != null) {
-                        customFonts.find { it.path == format.currentCustomFontPath }?.displayName ?: stringResource(R.string.custom_font_fallback)
-                    } else null,
-                    onFontOptionClick = { showFontSelectionSheet = true },
-                    currentTextAlign = format.currentTextAlign,
-                    onTextAlignChange = { newAlign ->
-                        format.currentTextAlign = newAlign
-                        if (newAlign == ReaderTextAlign.JUSTIFY && currentRenderMode == RenderMode.PAGINATED) {
-                            navigation.showJustifyWarningDialog = true
-                        }
-                    },
-                    onReset = {
-                        format.currentFontSizeEm = DEFAULT_FONT_SIZE_VAL
-                        format.currentLineHeight = DEFAULT_LINE_HEIGHT_VAL
-                        format.currentParagraphGap = DEFAULT_PARAGRAPH_GAP_VAL
-                        format.currentImageSize = DEFAULT_IMAGE_SIZE_VAL
-                        format.currentHorizontalMargin = DEFAULT_HORIZONTAL_MARGIN_VAL
-                        format.currentVerticalMargin = DEFAULT_VERTICAL_MARGIN_VAL
-                        format.currentSpreadGapDp = DEFAULT_SPREAD_GAP_DP_VAL
-                        format.currentFontWeight = DEFAULT_FONT_WEIGHT_VAL
-                        format.currentLetterSpacing = DEFAULT_LETTER_SPACING_VAL
-                        format.currentFontFamily = ReaderFont.ORIGINAL
-                        format.currentCustomFontPath = null
-                        format.currentTextAlign = ReaderTextAlign.DEFAULT
-                    },
-                    isLocalMode = isFormatLocal,
-                    onLocalModeToggle = {
-                        isFormatLocal = it
-                        saveFormatIsLocal(context, bookId, it)
-                    },
-                    onClose = { navigation.showFormatAdjustmentBars = false }
-                )
+                ReaderChunk {
+                    ReaderTextFormatPanel(
+                        isVisible = navigation.showFormatAdjustmentBars,
+                        currentFontSize = format.currentFontSizeEm,
+                        onFontSizeChange = { format.currentFontSizeEm = it },
+                        currentLineHeight = format.currentLineHeight,
+                        onLineHeightChange = { format.currentLineHeight = it },
+                        currentParagraphGap = format.currentParagraphGap,
+                        onParagraphGapChange = { format.currentParagraphGap = it },
+                        currentImageSize = format.currentImageSize,
+                        onImageSizeChange = { format.currentImageSize = it },
+                        currentHorizontalMargin = format.currentHorizontalMargin,
+                        onHorizontalMarginChange = { format.currentHorizontalMargin = it },
+                        currentVerticalMargin = format.currentVerticalMargin,
+                        onVerticalMarginChange = { format.currentVerticalMargin = it },
+                        currentSpreadGapDp = format.currentSpreadGapDp,
+                        onSpreadGapChange = { format.currentSpreadGapDp = it },
+                        isTwoPageSpread = isTwoPageSpread,
+                        currentFont = format.currentFontFamily,
+                        currentFontWeight = format.currentFontWeight,
+                        onFontWeightChange = { format.currentFontWeight = it },
+                        currentLetterSpacing = format.currentLetterSpacing,
+                        onLetterSpacingChange = { format.currentLetterSpacing = it },
+                        previewFontFamily = format.activeFontFamily,
+                        currentCustomFontName = if(format.currentCustomFontPath != null) {
+                            customFonts.find { it.path == format.currentCustomFontPath }?.displayName ?: stringResource(R.string.custom_font_fallback)
+                        } else null,
+                        onFontOptionClick = { showFontSelectionSheet = true },
+                        currentTextAlign = format.currentTextAlign,
+                        onTextAlignChange = { newAlign ->
+                            format.currentTextAlign = newAlign
+                            if (newAlign == ReaderTextAlign.JUSTIFY && currentRenderMode == RenderMode.PAGINATED) {
+                                navigation.showJustifyWarningDialog = true
+                            }
+                        },
+                        onReset = {
+                            format.currentFontSizeEm = DEFAULT_FONT_SIZE_VAL
+                            format.currentLineHeight = DEFAULT_LINE_HEIGHT_VAL
+                            format.currentParagraphGap = DEFAULT_PARAGRAPH_GAP_VAL
+                            format.currentImageSize = DEFAULT_IMAGE_SIZE_VAL
+                            format.currentHorizontalMargin = DEFAULT_HORIZONTAL_MARGIN_VAL
+                            format.currentVerticalMargin = DEFAULT_VERTICAL_MARGIN_VAL
+                            format.currentSpreadGapDp = DEFAULT_SPREAD_GAP_DP_VAL
+                            format.currentFontWeight = DEFAULT_FONT_WEIGHT_VAL
+                            format.currentLetterSpacing = DEFAULT_LETTER_SPACING_VAL
+                            format.currentFontFamily = ReaderFont.ORIGINAL
+                            format.currentCustomFontPath = null
+                            format.currentTextAlign = ReaderTextAlign.DEFAULT
+                        },
+                        isLocalMode = isFormatLocal,
+                        onLocalModeToggle = {
+                            isFormatLocal = it
+                            saveFormatIsLocal(context, bookId, it)
+                        },
+                        onClose = { navigation.showFormatAdjustmentBars = false }
+                    )
+                }
 
                 val effectiveCurrentChapterIndex = if (currentRenderMode == RenderMode.PAGINATED) {
                     currentChapterInPaginatedMode ?: currentChapterIndex
@@ -6646,93 +6667,97 @@ fun EpubReaderHost(
                     currentChapterIndex
                 }
 
-                EpubReaderAiOverlays(
-                    bookTitle = epubBook.title,
-                    summaryCacheManager = summaryCacheManager,
-                    summarizationResult = summarizationResult,
-                    isSummarizationLoading = isSummarizationLoading,
-                    showSummarizationUpsellDialog = showSummarizationUpsellDialog,
-                    onDismissSummarizationUpsell = { showSummarizationUpsellDialog = false },
-                    recapResult = recapResult,
-                    isRecapLoading = isRecapLoading,
-                    showAiDefinitionPopup = dictTools.showAiDefinitionPopup,
-                    selectedTextForAi = dictTools.selectedTextForAi,
-                    aiDefinitionResult = dictTools.aiDefinitionResult,
-                    isAiDefinitionLoading = dictTools.isAiDefinitionLoading,
-                    onDismissAiDefinition = {
-                        dictTools.showAiDefinitionPopup = false
-                        dictTools.selectedTextForAi = null
-                        dictTools.aiDefinitionResult = null
-                        webViewRefForTts?.evaluateJavascript(
-                            "javascript:if(window.getSelection){window.getSelection().removeAllRanges();} else if(document.selection){document.selection.empty();}",
-                            null
-                        )
-                    },
-                    showDictionaryUpsellDialog = showDictionaryUpsellDialog,
-                    onDismissDictionaryUpsell = { showDictionaryUpsellDialog = false },
-                    onNavigateToPro = onNavigateToPro,
-                    isTtsSessionActive = isTtsSessionActive,
-                    onOpenExternalDictionary = { text ->
-                        if (!dictTools.selectedDictPackage.isNullOrEmpty()) {
-                            ExternalDictionaryHelper.launchDictionary(
-                                context,
-                                dictTools.selectedDictPackage!!,
-                                text
+                ReaderChunk {
+                    EpubReaderAiOverlays(
+                        bookTitle = epubBook.title,
+                        summaryCacheManager = summaryCacheManager,
+                        summarizationResult = summarizationResult,
+                        isSummarizationLoading = isSummarizationLoading,
+                        showSummarizationUpsellDialog = showSummarizationUpsellDialog,
+                        onDismissSummarizationUpsell = { showSummarizationUpsellDialog = false },
+                        recapResult = recapResult,
+                        isRecapLoading = isRecapLoading,
+                        showAiDefinitionPopup = dictTools.showAiDefinitionPopup,
+                        selectedTextForAi = dictTools.selectedTextForAi,
+                        aiDefinitionResult = dictTools.aiDefinitionResult,
+                        isAiDefinitionLoading = dictTools.isAiDefinitionLoading,
+                        onDismissAiDefinition = {
+                            dictTools.showAiDefinitionPopup = false
+                            dictTools.selectedTextForAi = null
+                            dictTools.aiDefinitionResult = null
+                            webViewRefForTts?.evaluateJavascript(
+                                "javascript:if(window.getSelection){window.getSelection().removeAllRanges();} else if(document.selection){document.selection.empty();}",
+                                null
                             )
-                        } else {
-                            Toast.makeText(
-                                context,
-                                "Select an offline dictionary first.",
-                                Toast.LENGTH_SHORT
-                            ).show()
-                            dictTools.showDictionarySettingsSheet = true
-                        }
-                    },
-                    getAuthToken = { viewModel.getAuthToken() },
-                    credits = credits,
-                    walletMicros = walletMicros,
-                    walletMigrated = walletMigrated,
-                    isProUser = isProUser,
-                    currentChapterIndex = effectiveCurrentChapterIndex,
-                    chapterTitle = chapters.getOrNull(effectiveCurrentChapterIndex)?.title ?: context.getString(R.string.chapter_number_format, effectiveCurrentChapterIndex + 1),
-                    showAiHubSheet = showAiHubSheet,
-                    onGenerateSummary = handleGenerateSummary,
-                    onGenerateRecap = handleGenerateRecap,
-                    onDismissAiHub = { showAiHubSheet = false },
-                    onClearSummary = { summarizationResult = null },
-                    onClearRecap = { recapResult = null }
-                )
+                        },
+                        showDictionaryUpsellDialog = showDictionaryUpsellDialog,
+                        onDismissDictionaryUpsell = { showDictionaryUpsellDialog = false },
+                        onNavigateToPro = onNavigateToPro,
+                        isTtsSessionActive = isTtsSessionActive,
+                        onOpenExternalDictionary = { text ->
+                            if (!dictTools.selectedDictPackage.isNullOrEmpty()) {
+                                ExternalDictionaryHelper.launchDictionary(
+                                    context,
+                                    dictTools.selectedDictPackage!!,
+                                    text
+                                )
+                            } else {
+                                Toast.makeText(
+                                    context,
+                                    "Select an offline dictionary first.",
+                                    Toast.LENGTH_SHORT
+                                ).show()
+                                dictTools.showDictionarySettingsSheet = true
+                            }
+                        },
+                        getAuthToken = { viewModel.getAuthToken() },
+                        credits = credits,
+                        walletMicros = walletMicros,
+                        walletMigrated = walletMigrated,
+                        isProUser = isProUser,
+                        currentChapterIndex = effectiveCurrentChapterIndex,
+                        chapterTitle = chapters.getOrNull(effectiveCurrentChapterIndex)?.title ?: context.getString(R.string.chapter_number_format, effectiveCurrentChapterIndex + 1),
+                        showAiHubSheet = showAiHubSheet,
+                        onGenerateSummary = handleGenerateSummary,
+                        onGenerateRecap = handleGenerateRecap,
+                        onDismissAiHub = { showAiHubSheet = false },
+                        onClearSummary = { summarizationResult = null },
+                        onClearRecap = { recapResult = null }
+                    )
+                }
 
                 if (navigation.isNavigatingToPosition && currentRenderMode == RenderMode.PAGINATED) {
                     SharedMobileEpubLoading(label = stringResource(R.string.navigating_to_position))
                 }
 
-                if (showPermissionRationaleDialog) {
-                    AlertDialog(
-                        onDismissRequest = { showPermissionRationaleDialog = false },
-                        title = { Text(stringResource(R.string.dialog_permission_required)) },
-                        text = { Text(stringResource(R.string.dialog_permission_notification_desc)) },
-                        confirmButton = {
-                            TextButton(
-                                onClick = {
-                                    showPermissionRationaleDialog = false
-                                    permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                ReaderChunk {
+                    if (showPermissionRationaleDialog) {
+                        AlertDialog(
+                            onDismissRequest = { showPermissionRationaleDialog = false },
+                            title = { Text(stringResource(R.string.dialog_permission_required)) },
+                            text = { Text(stringResource(R.string.dialog_permission_notification_desc)) },
+                            confirmButton = {
+                                TextButton(
+                                    onClick = {
+                                        showPermissionRationaleDialog = false
+                                        permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                    }
+                                ) {
+                                    Text(stringResource(R.string.action_continue))
                                 }
-                            ) {
-                                Text(stringResource(R.string.action_continue))
-                            }
-                        },
-                        dismissButton = {
-                            TextButton(
-                                onClick = {
-                                    showPermissionRationaleDialog = false
-                                    startTts()
+                            },
+                            dismissButton = {
+                                TextButton(
+                                    onClick = {
+                                        showPermissionRationaleDialog = false
+                                        startTts()
+                                    }
+                                ) {
+                                    Text(stringResource(R.string.action_not_now))
                                 }
-                            ) {
-                                Text(stringResource(R.string.action_not_now))
                             }
-                        }
-                    )
+                        )
+                    }
                 }
 
                 if (navigation.showJustifyWarningDialog) {
@@ -6752,88 +6777,94 @@ fun EpubReaderHost(
                     isVisible = navigation.isNavigatingByToc,
                     motionPolicy = motionPolicy
                 )
-                EpubHighlightNoteEditorSheet(
-                    navigation = navigation,
-                    userHighlights = userHighlights,
-                    effectiveBg = effectiveBg,
-                    effectiveText = effectiveText,
-                    activeHighlightPalette = currentHighlightPalette,
-                    currentRenderMode = currentRenderMode,
-                    currentChapterIndex = currentChapterIndex,
-                    webViewRefForTts = webViewRefForTts,
-                    onOpenPaletteManager = { showPaletteManager = true },
-                    onColorChange = onHighlightColorChange,
-                    onStyleChange = onHighlightStyleChange,
-                    onDictionaryLookup = { word -> onDictionaryLookup(word) },
-                    onTranslateLookup = { text -> onTranslateLookup(text) },
-                    onSearchLookup = { text -> onSearchLookup(text) }
-                )
+                ReaderChunk {
+                    EpubHighlightNoteEditorSheet(
+                        navigation = navigation,
+                        userHighlights = userHighlights,
+                        effectiveBg = effectiveBg,
+                        effectiveText = effectiveText,
+                        activeHighlightPalette = currentHighlightPalette,
+                        currentRenderMode = currentRenderMode,
+                        currentChapterIndex = currentChapterIndex,
+                        webViewRefForTts = webViewRefForTts,
+                        onOpenPaletteManager = { showPaletteManager = true },
+                        onColorChange = onHighlightColorChange,
+                        onStyleChange = onHighlightStyleChange,
+                        onDictionaryLookup = { word -> onDictionaryLookup(word) },
+                        onTranslateLookup = { text -> onTranslateLookup(text) },
+                        onSearchLookup = { text -> onSearchLookup(text) }
+                    )
+                }
 
-                EpubFootnoteNavigationSheet(
-                    navigation = navigation,
-                    epubBook = epubBook,
-                    chapters = chapters,
-                    paginator = paginator,
-                    scope = scope,
-                    currentChapterIndex = currentChapterIndex,
-                    currentRenderMode = currentRenderMode,
-                    isNativeVerticalMode = isNativeVerticalMode,
-                    paginatedPagerState = paginatedPagerState,
-                    effectiveBg = effectiveBg,
-                    effectiveText = effectiveText,
-                    currentJumpLocator = { currentEpubJumpLocator() },
-                    onDestinationResolved = { destination, currentOrigin, targetPage, jumpTarget ->
-                        lastKnownLocator = destination
-                        recordEpubJump(jumpTarget, currentOrigin)
-                    },
-                    scrollToNativeLocator = { locator, fallbackPage, fallbackChapterIndex ->
-                        requestNativeVerticalLocatorScroll(
-                            locator = locator,
-                            fallbackPage = fallbackPage,
-                            fallbackChapterIndex = fallbackChapterIndex
-                        )
-                    },
-                    onFragmentLoad = { fragmentToLoad = it },
-                    onSelectChapter = { targetChapter -> currentChapterIndex = targetChapter },
-                    onClearInitialScrollTarget = { initialScrollTargetForChapter = null }
-                )
+                ReaderChunk {
+                    EpubFootnoteNavigationSheet(
+                        navigation = navigation,
+                        epubBook = epubBook,
+                        chapters = chapters,
+                        paginator = paginator,
+                        scope = scope,
+                        currentChapterIndex = currentChapterIndex,
+                        currentRenderMode = currentRenderMode,
+                        isNativeVerticalMode = isNativeVerticalMode,
+                        paginatedPagerState = paginatedPagerState,
+                        effectiveBg = effectiveBg,
+                        effectiveText = effectiveText,
+                        currentJumpLocator = { currentEpubJumpLocator() },
+                        onDestinationResolved = { destination, currentOrigin, targetPage, jumpTarget ->
+                            lastKnownLocator = destination
+                            recordEpubJump(jumpTarget, currentOrigin)
+                        },
+                        scrollToNativeLocator = { locator, fallbackPage, fallbackChapterIndex ->
+                            requestNativeVerticalLocatorScroll(
+                                locator = locator,
+                                fallbackPage = fallbackPage,
+                                fallbackChapterIndex = fallbackChapterIndex
+                            )
+                        },
+                        onFragmentLoad = { fragmentToLoad = it },
+                        onSelectChapter = { targetChapter -> currentChapterIndex = targetChapter },
+                        onClearInitialScrollTarget = { initialScrollTargetForChapter = null }
+                    )
+                }
 
-                EpubReaderPageSliderLayer(
-                    navigation = navigation,
-                    scope = scope,
-                    isVisible = epubSliderChromeVisible,
-                    totalPages = when {
-                        isNativeVerticalMode -> nativeVerticalTotalPages
-                        currentRenderMode == RenderMode.VERTICAL_SCROLL -> totalPagesInCurrentChapter
-                        else -> paginatedPagerState.pageCount
-                    },
-                    isNativeVerticalMode = isNativeVerticalMode,
-                    currentRenderMode = currentRenderMode,
-                    nativeVerticalTotalPages = nativeVerticalTotalPages,
-                    clientHeightPx = currentClientHeightValue,
-                    webViewRefForTts = webViewRefForTts,
-                    bottomPadding = bottomPadding,
-                    isJumpHistoryVisible = isEpubJumpHistoryVisible,
-                    isPageInfoVisible = isPageInfoVisible,
-                    pageInfoPosition = prefs.pageInfoPosition,
-                    pageInfoBarHeight = pageInfoBarHeight,
-                    colors = epubReaderSliderColors,
-                    motionPolicy = motionPolicy,
-                    modifier = Modifier.align(Alignment.BottomCenter),
-                    currentJumpLocator = { currentEpubJumpLocator() },
-                    recordJump = { target, origin -> recordEpubJump(target, origin) },
-                    jumpTargetForPage = { page -> sliderJumpTargetForPage(page) },
-                    scrollNativeProgress = { progress -> requestNativeVerticalProgressScroll(progress) },
-                    scrollToPaginatedPage = { page ->
-                        scope.launch { paginatedPagerState.scrollToPage(page) }
-                    },
-                    paginatedJumpLocatorForPage = { spread ->
-                        (paginator as? BookPaginator)?.getLocatorForPage(spreadToBookPage(spread))
-                    },
-                    jumpPaginatedToPage = { spread, targetLocator ->
-                        scrollPaginatedToJumpPage(spreadToBookPage(spread), targetLocator)
-                    }
-                )
+                ReaderChunk {
+                    EpubReaderPageSliderLayer(
+                        navigation = navigation,
+                        scope = scope,
+                        isVisible = epubSliderChromeVisible,
+                        totalPages = when {
+                            isNativeVerticalMode -> nativeVerticalTotalPages
+                            currentRenderMode == RenderMode.VERTICAL_SCROLL -> totalPagesInCurrentChapter
+                            else -> paginatedPagerState.pageCount
+                        },
+                        isNativeVerticalMode = isNativeVerticalMode,
+                        currentRenderMode = currentRenderMode,
+                        nativeVerticalTotalPages = nativeVerticalTotalPages,
+                        clientHeightPx = currentClientHeightValue,
+                        webViewRefForTts = webViewRefForTts,
+                        bottomPadding = bottomPadding,
+                        isJumpHistoryVisible = isEpubJumpHistoryVisible,
+                        isPageInfoVisible = isPageInfoVisible,
+                        pageInfoPosition = prefs.pageInfoPosition,
+                        pageInfoBarHeight = pageInfoBarHeight,
+                        colors = epubReaderSliderColors,
+                        motionPolicy = motionPolicy,
+                        modifier = Modifier.align(Alignment.BottomCenter),
+                        currentJumpLocator = { currentEpubJumpLocator() },
+                        recordJump = { target, origin -> recordEpubJump(target, origin) },
+                        jumpTargetForPage = { page -> sliderJumpTargetForPage(page) },
+                        scrollNativeProgress = { progress -> requestNativeVerticalProgressScroll(progress) },
+                        scrollToPaginatedPage = { page ->
+                            scope.launch { paginatedPagerState.scrollToPage(page) }
+                        },
+                        paginatedJumpLocatorForPage = { spread ->
+                            (paginator as? BookPaginator)?.getLocatorForPage(spreadToBookPage(spread))
+                        },
+                        jumpPaginatedToPage = { spread, targetLocator ->
+                            scrollPaginatedToJumpPage(spreadToBookPage(spread), targetLocator)
+                        }
+                    )
+                }
             }
         }
 
@@ -7157,4 +7188,14 @@ fun EpubReaderHost(
             )
         }
     }
+}
+
+/**
+ * Splits the very large reader layout into several JVM methods: the lambda handed to this
+ * function is compiled as a method of its own, which keeps the enclosing lambda below the
+ * 64 KB bytecode limit ("Method too large").
+ */
+@Composable
+internal fun BoxScope.ReaderChunk(content: @Composable BoxScope.() -> Unit) {
+    content()
 }
