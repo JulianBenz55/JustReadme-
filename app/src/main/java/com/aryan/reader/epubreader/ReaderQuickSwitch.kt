@@ -58,6 +58,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -74,16 +75,19 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.changedToUp
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.core.content.edit
 import com.aryan.reader.R
+import com.aryan.reader.shared.ReaderBrightnessSettings
 import com.aryan.reader.shared.ReaderTheme
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
 import kotlin.math.abs
@@ -180,12 +184,13 @@ fun quickSwitchBrightnessMatches(a: Float, b: Float): Boolean =
 @Composable
 fun Modifier.readerQuickSwitchGestures(
     config: QuickSwitchConfig,
-    ignoreTap: (Offset, IntSize) -> Boolean,
+    barsVisible: Boolean,
     onFirstTap: () -> Unit,
     onTrigger: (Int) -> Unit,
 ): Modifier {
     val latestConfig by rememberUpdatedState(config)
-    val latestIgnore by rememberUpdatedState(ignoreTap)
+    val latestBars by rememberUpdatedState(barsVisible)
+    val chromeEdgePx = with(LocalDensity.current) { 84.dp.toPx() }
     val latestFirstTap by rememberUpdatedState(onFirstTap)
     val latestTrigger by rememberUpdatedState(onTrigger)
     return this.pointerInput(Unit) {
@@ -202,7 +207,7 @@ fun Modifier.readerQuickSwitchGestures(
                 lastTapCell = -1
                 return@awaitEachGesture
             }
-            if (latestIgnore(down.position, areaSize)) {
+            if (latestBars && (down.position.y < chromeEdgePx || down.position.y > areaSize.height - chromeEdgePx)) {
                 lastTapCell = -1
                 return@awaitEachGesture
             }
@@ -242,6 +247,105 @@ fun Modifier.readerQuickSwitchGestures(
             } else {
                 lastTapCell = -1
             }
+        }
+    }
+}
+
+/** Everything the quick switch needs from the reader screen, handed over at trigger time. */
+class QuickSwitchEnv(
+    val context: Context,
+    val scope: CoroutineScope,
+    val themeId: String,
+    val themes: List<ReaderTheme>,
+    val setTheme: (String) -> Unit,
+    val brightness: ReaderBrightnessSettings,
+    val setBrightness: (ReaderBrightnessSettings) -> Unit,
+    val keepScreenOn: Boolean,
+    val setKeepScreenOn: (Boolean) -> Unit,
+    val setShowBars: (Boolean) -> Unit,
+)
+
+/**
+ * Holds the quick-switch state and logic outside of the (very large) reader composable, so it
+ * adds next to nothing to that function's bytecode.
+ */
+@Stable
+class QuickSwitchController(initial: QuickSwitchConfig) {
+    var config by mutableStateOf(initial)
+    var showSheet by mutableStateOf(false)
+    var hud by mutableStateOf<QuickSwitchHud?>(null)
+    var barsAtFirstTap: Boolean = false
+
+    fun clearHud(id: Long) {
+        if (hud?.id == id) hud = null
+    }
+
+    fun run(cellIndex: Int, env: QuickSwitchEnv) {
+        val cell = config.cells.getOrNull(cellIndex) ?: return
+        val icon = cell.action.icon()
+        var message: String? = null
+        when (cell.action) {
+            QuickSwitchAction.NONE -> return
+            QuickSwitchAction.THEME -> {
+                if (cell.themeA.isBlank() || cell.themeB.isBlank()) return
+                val next = if (env.themeId == cell.themeA) cell.themeB else cell.themeA
+                env.setTheme(next)
+                message = env.themes.firstOrNull { it.id == next }?.name ?: next
+            }
+            QuickSwitchAction.BRIGHTNESS -> {
+                val settings = env.brightness
+                val current = if (settings.useSystemBrightness) {
+                    QuickSwitchSystemBrightness
+                } else {
+                    settings.safeCustomBrightness
+                }
+                val target = if (quickSwitchBrightnessMatches(current, cell.brightnessA)) cell.brightnessB else cell.brightnessA
+                env.setBrightness(
+                    if (target < 0f) {
+                        settings.copy(useSystemBrightness = true)
+                    } else {
+                        settings.copy(useSystemBrightness = false, customBrightness = target)
+                    }
+                )
+                message = if (target < 0f) {
+                    env.context.getString(R.string.qs_hud_brightness_system)
+                } else {
+                    env.context.getString(R.string.qs_hud_brightness, (target * 100f + 0.5f).toInt())
+                }
+            }
+            QuickSwitchAction.KEEP_SCREEN_ON -> {
+                val next = !env.keepScreenOn
+                env.setKeepScreenOn(next)
+                message = env.context.getString(if (next) R.string.qs_hud_keep_on else R.string.qs_hud_keep_off)
+            }
+            QuickSwitchAction.TOGGLE_BARS -> Unit
+        }
+        // The first tap of the double tap already toggled the bars; put them back (or flip
+        // them for the toolbar action), once now and once after the reader's own tap delay.
+        val wantBars = if (cell.action == QuickSwitchAction.TOGGLE_BARS) !barsAtFirstTap else barsAtFirstTap
+        env.setShowBars(wantBars)
+        env.scope.launch {
+            delay(450)
+            env.setShowBars(wantBars)
+        }
+        if (message != null && icon != null) {
+            hud = QuickSwitchHud(System.nanoTime(), icon, message)
+        }
+    }
+
+    @Composable
+    fun Sheet(context: Context, themes: List<ReaderTheme>) {
+        if (showSheet) {
+            ReaderQuickSwitchSheet(
+                config = config,
+                themes = themes,
+                tapToTurnEnabled = loadTapToNavigateSetting(context),
+                onConfigChange = {
+                    config = it
+                    saveQuickSwitchConfig(context, it)
+                },
+                onDismiss = { showSheet = false },
+            )
         }
     }
 }

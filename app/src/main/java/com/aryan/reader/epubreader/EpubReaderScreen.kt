@@ -1245,66 +1245,7 @@ fun EpubReaderHost(
     var customThemes by remember { mutableStateOf(loadCustomThemes(context)) }
     var globalTextureTransparency by remember { mutableFloatStateOf(loadGlobalTextureTransparency(context)) }
 
-    var quickSwitchConfig by remember { mutableStateOf(loadQuickSwitchConfig(context)) }
-    var showQuickSwitchSheet by remember { mutableStateOf(false) }
-    var quickSwitchHud by remember { mutableStateOf<QuickSwitchHud?>(null) }
-    var quickSwitchBarsAtFirstTap by remember { mutableStateOf(false) }
-    val quickSwitchThemes = remember(customThemes) { BuiltInThemes + customThemes }
-    val quickSwitchChromeEdgePx = with(androidx.compose.ui.platform.LocalDensity.current) { 84.dp.toPx() }
-
-    fun runQuickSwitch(cellIndex: Int) {
-        val cell = quickSwitchConfig.cells.getOrNull(cellIndex) ?: return
-        val icon = cell.action.icon()
-        var message: String? = null
-        when (cell.action) {
-            QuickSwitchAction.NONE -> return
-            QuickSwitchAction.THEME -> {
-                if (cell.themeA.isBlank() || cell.themeB.isBlank()) return
-                val next = if (currentThemeId == cell.themeA) cell.themeB else cell.themeA
-                currentThemeId = next
-                saveReaderThemeId(context, next)
-                message = quickSwitchThemes.firstOrNull { it.id == next }?.name ?: next
-            }
-            QuickSwitchAction.BRIGHTNESS -> {
-                val current = if (readerBrightnessSettings.useSystemBrightness) {
-                    QuickSwitchSystemBrightness
-                } else {
-                    readerBrightnessSettings.safeCustomBrightness
-                }
-                val target = if (quickSwitchBrightnessMatches(current, cell.brightnessA)) cell.brightnessB else cell.brightnessA
-                updateReaderBrightness(
-                    if (target < 0f) {
-                        readerBrightnessSettings.copy(useSystemBrightness = true)
-                    } else {
-                        readerBrightnessSettings.copy(useSystemBrightness = false, customBrightness = target)
-                    }
-                )
-                message = if (target < 0f) {
-                    context.getString(R.string.qs_hud_brightness_system)
-                } else {
-                    context.getString(R.string.qs_hud_brightness, (target * 100f + 0.5f).toInt())
-                }
-            }
-            QuickSwitchAction.KEEP_SCREEN_ON -> {
-                val next = !isKeepScreenOn
-                isKeepScreenOn = next
-                saveKeepScreenOn(context, next)
-                message = context.getString(if (next) R.string.qs_hud_keep_on else R.string.qs_hud_keep_off)
-            }
-            QuickSwitchAction.TOGGLE_BARS -> Unit
-        }
-        // The first tap of the double tap already toggled the bars; put them back (or flip
-        // them for the toolbar action), once now and once after the reader's own tap delay.
-        val wantBars = if (cell.action == QuickSwitchAction.TOGGLE_BARS) !quickSwitchBarsAtFirstTap else quickSwitchBarsAtFirstTap
-        showBars = wantBars
-        scope.launch {
-            kotlinx.coroutines.delay(450)
-            showBars = wantBars
-        }
-        if (message != null && icon != null) {
-            quickSwitchHud = QuickSwitchHud(System.nanoTime(), icon, message)
-        }
-    }
+    val quickSwitch = remember { QuickSwitchController(loadQuickSwitchConfig(context)) }
 
     val systemIsDark = isSystemInDarkTheme()
     val eInkEnabled = com.aryan.reader.shared.EInkMode.enabled
@@ -5104,12 +5045,32 @@ fun EpubReaderHost(
                     .then(activeTextureModifier)
                     .padding(top = effectiveTopPadding)
                     .readerQuickSwitchGestures(
-                        config = quickSwitchConfig,
-                        ignoreTap = { position, areaSize ->
-                            showBars && (position.y < quickSwitchChromeEdgePx || position.y > areaSize.height - quickSwitchChromeEdgePx)
+                        config = quickSwitch.config,
+                        barsVisible = showBars,
+                        onFirstTap = { quickSwitch.barsAtFirstTap = showBars },
+                        onTrigger = { index ->
+                            quickSwitch.run(
+                                index,
+                                QuickSwitchEnv(
+                                    context = context,
+                                    scope = scope,
+                                    themeId = currentThemeId,
+                                    themes = BuiltInThemes + customThemes,
+                                    setTheme = { id ->
+                                        currentThemeId = id
+                                        saveReaderThemeId(context, id)
+                                    },
+                                    brightness = readerBrightnessSettings,
+                                    setBrightness = updateReaderBrightness,
+                                    keepScreenOn = isKeepScreenOn,
+                                    setKeepScreenOn = { on ->
+                                        isKeepScreenOn = on
+                                        saveKeepScreenOn(context, on)
+                                    },
+                                    setShowBars = { showBars = it },
+                                ),
+                            )
                         },
-                        onFirstTap = { quickSwitchBarsAtFirstTap = showBars },
-                        onTrigger = { runQuickSwitch(it) },
                     )
                     .focusRequester(containerFocusRequester)
                     .focusable()
@@ -6013,17 +5974,18 @@ fun EpubReaderHost(
                 }
 
                 QuickSwitchHudHost(
-                    hud = quickSwitchHud,
-                    onTimeout = { id -> if (quickSwitchHud?.id == id) quickSwitchHud = null },
+                    hud = quickSwitch.hud,
+                    onTimeout = { id -> quickSwitch.clearHud(id) },
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .padding(bottom = 120.dp),
                 )
+                quickSwitch.Sheet(context = context, themes = BuiltInThemes + customThemes)
 
                 EpubReaderTopBar(
                     isVisible = showBars,
-                    quickSwitchEnabled = quickSwitchConfig.enabled && quickSwitchConfig.hasAnyAction,
-                    onOpenQuickSwitch = { showQuickSwitchSheet = true },
+                    quickSwitchEnabled = quickSwitch.config.enabled && quickSwitch.config.hasAnyAction,
+                    onOpenQuickSwitch = { quickSwitch.showSheet = true },
                     searchState = searchState,
                     bookTitle = epubBook.title,
                     currentRenderMode = currentRenderMode,
@@ -7116,19 +7078,6 @@ fun EpubReaderHost(
                 )
                 Spacer(Modifier.height(16.dp))
             }
-        }
-
-        if (showQuickSwitchSheet) {
-            ReaderQuickSwitchSheet(
-                config = quickSwitchConfig,
-                themes = quickSwitchThemes,
-                tapToTurnEnabled = loadTapToNavigateSetting(context),
-                onConfigChange = {
-                    quickSwitchConfig = it
-                    saveQuickSwitchConfig(context, it)
-                },
-                onDismiss = { showQuickSwitchSheet = false },
-            )
         }
 
         if (showThemePanel) {
