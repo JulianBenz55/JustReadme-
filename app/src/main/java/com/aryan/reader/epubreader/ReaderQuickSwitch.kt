@@ -73,7 +73,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.isSpecified
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.PointerEventPass
-import androidx.compose.ui.input.pointer.changedToUp
+import androidx.compose.ui.input.pointer.changedToUpIgnoreConsumed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
@@ -227,11 +227,15 @@ fun Modifier.readerQuickSwitchGestures(
                 val change = event.changes.firstOrNull { it.id == down.id } ?: break
                 if ((change.position - down.position).getDistance() > slop) moved = true
                 if (change.uptimeMillis - down.uptimeMillis > longPressMs) moved = true
+                // Muss VOR consume() geprüft werden: changedToUp() ist für bereits konsumierte
+                // Änderungen immer false, der zweite Tap würde sonst nie als "losgelassen" erkannt.
+                val released = change.changedToUpIgnoreConsumed()
                 if (isSecondTap) change.consume()
-                if (change.changedToUp()) {
+                if (released) {
                     up = change
                     break
                 }
+                if (!change.pressed) break
             }
             val upChange = up
             if (upChange != null && !moved) {
