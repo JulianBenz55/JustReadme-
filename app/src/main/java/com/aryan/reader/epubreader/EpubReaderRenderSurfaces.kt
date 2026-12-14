@@ -621,7 +621,7 @@ internal fun EpubReaderRenderSurfaces(
                                         nativeVerticalLocation = location
                                         location.locatorForPersistence()?.let { lastKnownLocator = it }
                                     },
-                                    onTap = {
+                                    onTap = { QuickSwitchTapGate.run(scope) gated@{
                                         // Same behaviour as the WebView reader: a tap pauses / resumes
                                         // auto-scroll and toggles the bars.
                                         if (isAutoScrollModeActive) {
@@ -637,7 +637,7 @@ internal fun EpubReaderRenderSurfaces(
                                         } else {
                                             showBars = true
                                         }
-                                    },
+                                    } },
                                     isProUser = isProUser,
                                     isOss = BuildConfig.FLAVOR == "oss",
                                     onShowDictionaryUpsellDialog = {
@@ -1043,7 +1043,7 @@ internal fun EpubReaderRenderSurfaces(
                                                     }
                                                 }
                                             },
-                                            onTap = tap@{
+                                            onTap = tap@{ QuickSwitchTapGate.run(scope) gated@{
                                                 // A finger that was just dragging must never count as a tap:
                                                 // it would toggle auto-scroll and the bars by accident.
                                                 // (Real taps are confirmed >= 300 ms after the touch ends.)
@@ -1051,7 +1051,7 @@ internal fun EpubReaderRenderSurfaces(
                                                     System.currentTimeMillis() - lastScrollHideTime < 250
                                                 ) {
                                                     Timber.d("Ignoring tap right after a scroll gesture while auto-scroll is active.")
-                                                    return@tap
+                                                    return@gated
                                                 }
                                                 if (isAutoScrollModeActive) {
                                                     isAutoScrollPlaying = !isAutoScrollPlaying
@@ -1077,7 +1077,7 @@ internal fun EpubReaderRenderSurfaces(
                                                         }
                                                     }
                                                 }
-                                            },
+                                            } },
                                             onPotentialScroll = {
                                                 if (isAutoScrollModeActive) {
                                                     lastScrollHideTime = System.currentTimeMillis()
@@ -1880,7 +1880,7 @@ internal fun EpubReaderRenderSurfaces(
                                 onPaginatorReady = { newPaginator ->
                                     paginator = newPaginator
                                 },
-                                onTap = { tapOffset ->
+                                onTap = { tapOffset -> QuickSwitchTapGate.run(scope) gated@{
                                     Timber.d("PaginatedReaderScreen onTap called with offset: $tapOffset")
 
                                     if (prefs.volumeScrollEnabled) {
@@ -1947,7 +1947,7 @@ internal fun EpubReaderRenderSurfaces(
                                             }
                                         }
                                     }
-                                },
+                                } },
                                 isProUser = isProUser,
                                 isOss = BuildConfig.FLAVOR == "oss",
                                 onShowDictionaryUpsellDialog = {
