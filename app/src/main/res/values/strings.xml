@@ -3207,6 +3207,8 @@
     <string name="qs_hud_brightness_system">System brightness</string>
     <string name="qs_hud_keep_on">Screen stays on</string>
     <string name="qs_hud_keep_off">Screen may turn off</string>
+    <string name="qs_bar_zones_title">Toolbar zones</string>
+    <string name="qs_bar_zones_description">A single tap only brings up the toolbars in the highlighted zones. In all other zones it does nothing, so a double tap never makes them flash up.</string>
     <string name="rmenu_group_tools">Tools</string>
     <string name="rmenu_group_reading">Reading &amp; controls</string>
     <string name="rmenu_group_display">Display &amp; language</string>

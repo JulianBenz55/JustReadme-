@@ -1,7 +1,6 @@
 package com.aryan.reader.epubreader
 
 import android.content.Context
-import android.os.SystemClock
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
@@ -114,6 +113,8 @@ data class QuickSwitchCell(
 data class QuickSwitchConfig(
     val enabled: Boolean = true,
     val cells: List<QuickSwitchCell> = List(9) { QuickSwitchCell() },
+    /** Zones in which a single tap may bring up the toolbars (while quick switch is active). */
+    val barZones: List<Boolean> = List(9) { true },
 ) {
     val hasAnyAction: Boolean get() = cells.any { it.action != QuickSwitchAction.NONE }
 }
@@ -135,6 +136,9 @@ fun loadQuickSwitchConfig(context: Context): QuickSwitchConfig {
         val array = root.optJSONArray("cells") ?: JSONArray()
         QuickSwitchConfig(
             enabled = root.optBoolean("enabled", true),
+            barZones = root.optJSONArray("barZones")?.let { zones ->
+                List(9) { zones.optBoolean(it, true) }
+            } ?: List(9) { true },
             cells = List(9) { index ->
                 val o = array.optJSONObject(index) ?: return@List QuickSwitchCell()
                 QuickSwitchCell(
@@ -162,7 +166,9 @@ fun saveQuickSwitchConfig(context: Context, config: QuickSwitchConfig) {
                 .put("brightnessB", cell.brightnessB.toDouble())
         )
     }
-    val json = JSONObject().put("enabled", config.enabled).put("cells", array).toString()
+    val zones = JSONArray()
+    config.barZones.forEach { zones.put(it) }
+    val json = JSONObject().put("enabled", config.enabled).put("cells", array).put("barZones", zones).toString()
     context.getSharedPreferences(QuickSwitchPrefsName, Context.MODE_PRIVATE).edit {
         putString(QuickSwitchPrefsKey, json)
     }
@@ -178,51 +184,31 @@ fun quickSwitchBrightnessMatches(a: Float, b: Float): Boolean =
     (a < 0f && b < 0f) || (a >= 0f && b >= 0f && abs(a - b) < 0.03f)
 
 /**
- * Holds back the reader's ordinary single tap (toggle bars, turn page, ...) while a double tap
- * on a bound quick-switch zone is still possible. If the double tap happens, the held-back tap
- * is dropped, so the bars never flash up. Zones without a bound action are not affected.
+ * Remembers in which of the 3x3 zones the last touch started, so the reader's tap handlers can
+ * ask whether a tap there may bring up the toolbars. Only restricts anything while quick switch
+ * is enabled; hiding the toolbars by tap is always allowed.
  */
-object QuickSwitchTapGate {
-    /** Time (SystemClock.uptimeMillis) until which a second tap could still arrive. */
-    @Volatile private var armedUntil = 0L
+object QuickSwitchBarZones {
+    @Volatile private var active = false
+    @Volatile private var zones: List<Boolean> = List(9) { true }
+    @Volatile private var lastCell = -1
 
-    /** Incremented on every recognised double tap. */
-    @Volatile private var fireCount = 0L
-
-    fun arm(untilUptime: Long) {
-        armedUntil = untilUptime
+    fun update(active: Boolean, zones: List<Boolean>, cell: Int) {
+        this.active = active
+        this.zones = zones
+        this.lastCell = cell
     }
 
-    fun fired() {
-        fireCount++
-        armedUntil = 0L
-    }
-
-    fun disarm() {
-        armedUntil = 0L
-    }
-
-    /** Runs [action] now, or after the double-tap window if no double tap used up this tap. */
-    fun run(scope: CoroutineScope, action: () -> Unit) {
-        val now = SystemClock.uptimeMillis()
-        val until = armedUntil
-        if (until <= now) {
-            action()
-            return
-        }
-        val countAtStart = fireCount
-        scope.launch {
-            delay(until - now + 25L)
-            if (fireCount == countAtStart) action()
-        }
+    fun mayShowBars(): Boolean {
+        if (!active) return true
+        return zones.getOrNull(lastCell) ?: true
     }
 }
 
 /**
  * Watches taps in the Initial pass (before the reader sees them) and reports a double tap
  * inside one of the 3x3 zones. The second tap of a recognised double tap is hidden from the
- * reader, and the first tap's reader action is held back by [QuickSwitchTapGate] and dropped,
- * so a double tap can neither turn a page nor make the toolbars appear.
+ * reader, so it can neither turn a page nor toggle the toolbars a second time.
  */
 @Composable
 fun Modifier.readerQuickSwitchGestures(
@@ -246,14 +232,22 @@ fun Modifier.readerQuickSwitchGestures(
             val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
             val cfg = latestConfig
             val areaSize = size
+            val zonesActive = cfg.enabled && areaSize.width > 0 && areaSize.height > 0
+            QuickSwitchBarZones.update(
+                active = zonesActive,
+                zones = cfg.barZones,
+                cell = if (zonesActive) {
+                    quickSwitchCellIndex(down.position.x, down.position.y, areaSize.width, areaSize.height)
+                } else {
+                    -1
+                },
+            )
             if (!cfg.enabled || !cfg.hasAnyAction || areaSize.width <= 0 || areaSize.height <= 0) {
                 lastTapCell = -1
-                QuickSwitchTapGate.disarm()
                 return@awaitEachGesture
             }
             if (latestBars && (down.position.y < chromeEdgePx || down.position.y > areaSize.height - chromeEdgePx)) {
                 lastTapCell = -1
-                QuickSwitchTapGate.disarm()
                 return@awaitEachGesture
             }
             val cell = quickSwitchCellIndex(down.position.x, down.position.y, areaSize.width, areaSize.height)
@@ -287,18 +281,14 @@ fun Modifier.readerQuickSwitchGestures(
                 if (isSecondTap) {
                     lastTapCell = -1
                     lastTapUptime = 0L
-                    QuickSwitchTapGate.fired()
                     latestTrigger(cell)
                 } else {
                     lastTapCell = cell
                     lastTapUptime = upChange.uptimeMillis
                     lastTapPosition = upChange.position
-                    // Only zones with a bound action hold back the reader's single tap.
-                    if (cellActive) QuickSwitchTapGate.arm(upChange.uptimeMillis + 320L)
                 }
             } else {
                 lastTapCell = -1
-                QuickSwitchTapGate.disarm()
             }
         }
     }
@@ -373,10 +363,13 @@ class QuickSwitchController(initial: QuickSwitchConfig) {
             }
             QuickSwitchAction.TOGGLE_BARS -> Unit
         }
-        // The reader's single tap is held back by QuickSwitchTapGate, so the bars are still in
-        // the state they had at the first tap. Only the toolbar action changes them.
-        if (cell.action == QuickSwitchAction.TOGGLE_BARS) {
-            env.setShowBars(!barsAtFirstTap)
+        // The first tap of the double tap already toggled the bars; put them back (or flip
+        // them for the toolbar action), once now and once after the reader's own tap delay.
+        val wantBars = if (cell.action == QuickSwitchAction.TOGGLE_BARS) !barsAtFirstTap else barsAtFirstTap
+        env.setShowBars(wantBars)
+        env.scope.launch {
+            delay(450)
+            env.setShowBars(wantBars)
         }
         if (message != null && icon != null) {
             hud = QuickSwitchHud(System.nanoTime(), icon, message)
@@ -544,6 +537,15 @@ fun ReaderQuickSwitchSheet(
                     },
                 )
             }
+            Spacer(Modifier.height(24.dp))
+            QuickSwitchBarZonesEditor(
+                zones = config.barZones,
+                onToggle = { index ->
+                    onConfigChange(
+                        config.copy(barZones = config.barZones.mapIndexed { i, z -> if (i == index) !z else z })
+                    )
+                },
+            )
         }
     }
 }
@@ -616,6 +618,86 @@ private fun QuickSwitchGrid(
                                 style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.outline,
                             )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun QuickSwitchBarZonesEditor(
+    zones: List<Boolean>,
+    onToggle: (Int) -> Unit,
+) {
+    Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(
+            stringResource(R.string.qs_bar_zones_title),
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Spacer(Modifier.height(4.dp))
+        Text(
+            stringResource(R.string.qs_bar_zones_description),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Spacer(Modifier.height(12.dp))
+        Column(
+            modifier = Modifier
+                .fillMaxWidth(0.6f)
+                .aspectRatio(0.58f)
+                .clip(RoundedCornerShape(24.dp))
+                .border(2.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(24.dp))
+                .background(MaterialTheme.colorScheme.surfaceContainerLow)
+                .padding(6.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            repeat(3) { row ->
+                Row(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    repeat(3) { col ->
+                        val index = row * 3 + col
+                        val on = zones.getOrNull(index) ?: true
+                        val container by animateColorAsState(
+                            targetValue = if (on) {
+                                MaterialTheme.colorScheme.primaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.surfaceContainerHighest
+                            },
+                            animationSpec = tween(200),
+                            label = "barZoneColor",
+                        )
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight()
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(container)
+                                .clickable { onToggle(index) },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            if (on) {
+                                Icon(
+                                    imageVector = Icons.Filled.Visibility,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    modifier = Modifier.size(22.dp),
+                                )
+                            } else {
+                                Text(
+                                    text = (index + 1).toString(),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.outline,
+                                )
+                            }
                         }
                     }
                 }

@@ -2426,6 +2426,8 @@
     <string name="qs_hud_brightness_system">Systemhelligkeit</string>
     <string name="qs_hud_keep_on">Bildschirm bleibt an</string>
     <string name="qs_hud_keep_off">Bildschirm darf ausgehen</string>
+    <string name="qs_bar_zones_title">Balken-Felder</string>
+    <string name="qs_bar_zones_description">Ein einfacher Tipp blendet die Balken nur in den markierten Feldern ein. In allen anderen Feldern passiert nichts, so blitzen sie beim Doppeltippen nie auf.</string>
     <string name="rmenu_group_tools">Werkzeuge</string>
     <string name="rmenu_group_reading">Lesen &amp; Steuerung</string>
     <string name="rmenu_group_display">Anzeige &amp; Sprache</string>
