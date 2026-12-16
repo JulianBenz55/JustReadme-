@@ -263,7 +263,7 @@ private fun SeriesBanner(
                 if (featured != null) {
                     Box(
                         Modifier
-                            .width(84.dp)
+                            .width(116.dp)
                             .aspectRatio(2f / 3f)
                             .shadow(6.dp, RoundedCornerShape(12.dp))
                             .clip(RoundedCornerShape(12.dp))
@@ -398,7 +398,7 @@ private fun MiniCover(book: RecentFileItem, onClick: () -> Unit) {
     val shape = RoundedCornerShape(8.dp)
     Box(
         Modifier
-            .width(38.dp)
+            .width(52.dp)
             .aspectRatio(2f / 3f)
             .shadow(3.dp, shape)
             .clip(shape)
