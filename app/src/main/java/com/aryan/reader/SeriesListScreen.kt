@@ -239,7 +239,7 @@ private fun SeriesBanner(
     val finished = remember(volumes) { volumes.count { it.volumeState() == VolumeState.FINISHED } }
     val author = remember(volumes) { volumes.firstNotNullOfOrNull { it.author?.takeIf { a -> a.isNotBlank() } } }
     val scheme = MaterialTheme.colorScheme
-    val shape = RoundedCornerShape(22.dp)
+    val shape = RoundedCornerShape(28.dp)
     val accent = scheme.primary
 
     Surface(
@@ -252,7 +252,7 @@ private fun SeriesBanner(
             Box(
                 Modifier
                     .matchParentSize()
-                    .background(Brush.linearGradient(listOf(scheme.primaryContainer.copy(alpha = 0.35f), Color.Transparent))),
+                    .background(Brush.linearGradient(listOf(scheme.primaryContainer.copy(alpha = 0.7f), scheme.tertiaryContainer.copy(alpha = 0.15f)))),
             )
             Row(
                 modifier = Modifier
@@ -301,6 +301,7 @@ private fun SeriesBanner(
                             }
                         }
                     }
+                    SeriesStars(shelf.name, volumes, Modifier.padding(top = 8.dp))
                     val tagLabel = LocalTagSeriesLabels.current[shelf.id]
                     Text(
                         text = (tagLabel ?: pluralStringResource(R.plurals.sv_book_count, volumes.size, volumes.size)) +
@@ -326,15 +327,14 @@ private fun SeriesBanner(
                             volumes.isNotEmpty() -> stringResource(R.string.sv_all_read)
                             else -> ""
                         }
-                        if (label.isNotEmpty()) {
-                            Text(
-                                text = label,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = scheme.onSurfaceVariant,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.padding(top = 2.dp),
-                            )
+                        if (next != null) {
+                            androidx.compose.material3.FilledTonalButton(
+                                onClick = { onCoverClick(next) },
+                                modifier = Modifier.padding(top = 8.dp),
+                                contentPadding = PaddingValues(horizontal = 14.dp),
+                            ) { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                        } else if (label.isNotEmpty()) {
+                            Text(label, style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
                         }
                     }
                     AnimatedVisibility(
@@ -413,6 +413,18 @@ private fun MiniCover(book: RecentFileItem, onClick: () -> Unit) {
             contentDescription = null,
             modifier = Modifier.fillMaxSize().graphicsLayer { alpha = if (book.volumeState() == VolumeState.FINISHED) 0.6f else 1f },
         )
+        bookStars(book.bookId)?.let {
+            Text(
+                "★$it",
+                style = MaterialTheme.typography.labelSmall,
+                color = Color.White,
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .clip(RoundedCornerShape(topStart = 6.dp))
+                    .background(Color.Black.copy(alpha = 0.7f))
+                    .padding(horizontal = 4.dp),
+            )
+        }
         formatVolumeNumberOrNull(book.seriesIndex)?.let {
             Text(
                 text = it,

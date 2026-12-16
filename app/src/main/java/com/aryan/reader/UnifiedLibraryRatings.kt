@@ -32,6 +32,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -232,3 +234,35 @@ private fun RatingsDialog(books: List<RecentFileItem>, onClose: () -> Unit) {
         }
     }
 }
+
+/** Stars for a whole series: average of the rated volumes, or the own series rating. Hidden while unrated. */
+@Composable
+internal fun SeriesStars(name: String, volumes: List<RecentFileItem>, modifier: Modifier = Modifier) {
+    val key = volumes.firstNotNullOfOrNull { it.seriesName?.trim()?.takeIf(String::isNotEmpty) } ?: name
+    val ratings = volumes.mapNotNull { currentReview(it.bookId)?.rating }
+    val value = currentReview(SERIES_PREFIX + key)?.rating?.toDouble()
+        ?: ratings.takeIf { it.isNotEmpty() }?.average() ?: return
+    val shown by animateFloatAsState(value.toFloat(), spring(stiffness = 120f), label = "seriesStars")
+    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+        (0..4).forEach { i ->
+            // Partial fill, so that 3.5 really shows three and a half stars.
+            Box(Modifier.size(18.dp)) {
+                Icon(Icons.Default.Star, null, Modifier.fillMaxSize(), MaterialTheme.colorScheme.outlineVariant)
+                Icon(
+                    Icons.Default.Star, null,
+                    Modifier.fillMaxSize().drawWithContent {
+                        clipRect(right = size.width * (shown - i).coerceIn(0f, 1f)) { this@drawWithContent.drawContent() }
+                    },
+                    Gold,
+                )
+            }
+        }
+        Text(
+            "%.1f · %d/%d".format(Locale.GERMANY, value, ratings.size, volumes.size),
+            Modifier.padding(start = 6.dp),
+            style = MaterialTheme.typography.labelLarge,
+        )
+    }
+}
+
+internal fun bookStars(bookId: String): Int? = currentReview(bookId)?.rating

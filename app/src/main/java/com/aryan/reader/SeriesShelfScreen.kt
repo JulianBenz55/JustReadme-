@@ -476,6 +476,7 @@ private fun SeriesHero(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(top = 10.dp),
                     )
+                    SeriesStars(shelf.name, volumes, Modifier.padding(top = 8.dp))
                     SeriesBars(volumes = volumes, nextId = next?.bookId, modifier = Modifier.padding(top = 8.dp))
                 }
             }
