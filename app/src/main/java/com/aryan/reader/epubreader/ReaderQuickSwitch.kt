@@ -200,7 +200,7 @@ object QuickSwitchBarZones {
     }
 
     fun mayShowBars(): Boolean {
-        if (!active || lastCell in 0..2) return true
+        if (!active || zones.none { it }) return true
         return zones.getOrNull(lastCell) ?: true
     }
 }

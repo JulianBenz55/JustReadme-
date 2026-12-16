@@ -17,6 +17,8 @@
  */
 package com.aryan.reader
 
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -311,7 +313,7 @@ internal fun UnifiedTagsSection(
                         Text(stringResource(R.string.tags_action_new))
                     }
                     Spacer(Modifier.weight(1f))
-                    IconButton(
+                    androidx.compose.material3.FilledTonalIconButton(
                         onClick = {
                             searchVisible = !searchVisible
                             if (!searchVisible) query = ""
@@ -323,7 +325,7 @@ internal fun UnifiedTagsSection(
                         )
                     }
                     Column {
-                        IconButton(onClick = { sortMenuOpen = true }) {
+                        androidx.compose.material3.FilledTonalIconButton(onClick = { sortMenuOpen = true }) {
                             Icon(Icons.Default.Sort, contentDescription = stringResource(R.string.tags_action_sort))
                         }
                         DropdownMenu(expanded = sortMenuOpen, onDismissRequest = { sortMenuOpen = false }) {
@@ -352,7 +354,7 @@ internal fun UnifiedTagsSection(
                         }
                     }
                     Column {
-                        IconButton(onClick = { filterMenuOpen = true }) {
+                        androidx.compose.material3.FilledTonalIconButton(onClick = { filterMenuOpen = true }) {
                             Icon(
                                 Icons.Default.FilterList,
                                 contentDescription = stringResource(R.string.content_desc_filter),
@@ -406,25 +408,11 @@ internal fun UnifiedTagsSection(
         item(key = "ratings_entry") { RatingsEntry(books) }
 
         item(key = "tracking_settings_entry") {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(16.dp))
-                    .clickable(onClick = onOpenTrackingSettings)
-                    .padding(horizontal = 16.dp, vertical = 14.dp),
-                verticalAlignment = Alignment.CenterVertically,
+            TagCard(
+                Icons.Default.Settings, MaterialTheme.colorScheme.primary,
+                stringResource(R.string.tracking_settings_title), onClick = onOpenTrackingSettings,
             ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        stringResource(R.string.tracking_settings_title),
-                        style = MaterialTheme.typography.titleMedium,
-                    )
-                    Text(
-                        stringResource(R.string.tracking_settings_entry_summary),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
+                Text(stringResource(R.string.tracking_settings_entry_summary), style = MaterialTheme.typography.bodySmall)
             }
         }
 
@@ -442,6 +430,7 @@ internal fun UnifiedTagsSection(
                 canMoveUp = false,
                 canMoveDown = false,
                 onMove = {},
+                modifier = Modifier.animateItem(),
             )
         }
 
@@ -462,6 +451,7 @@ internal fun UnifiedTagsSection(
                 canMoveUp = position > 0,
                 canMoveDown = position in 0 until manualCustomOrder.size - 1,
                 onMove = { up -> onMoveTag(tag.id, up) },
+                modifier = Modifier.animateItem(),
             )
         }
 
@@ -530,44 +520,19 @@ private fun TagOverviewRow(
     canMoveUp: Boolean,
     canMoveDown: Boolean,
     onMove: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .clickable(onClick = onClick)
-            .padding(start = 16.dp, top = 6.dp, bottom = 6.dp, end = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
-    ) {
-        Icon(
-            tag.displayIcon(),
-            contentDescription = null,
-            tint = tag.color?.let { Color(it) } ?: MaterialTheme.colorScheme.primary,
-        )
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                tag.name,
-                style = MaterialTheme.typography.titleMedium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-                pluralStringResource(R.plurals.book_count, count, count),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            val description = tag.description?.takeIf { it.isNotBlank() }
-            if (description != null) {
+    val tint = tag.color?.let { Color(it) } ?: MaterialTheme.colorScheme.primary
+    TagCard(tag.displayIcon(), tint, tag.name, modifier, onClick, trailing = {
+        Surface(shape = RoundedCornerShape(50), color = tint.copy(alpha = if (count > 0) 0.9f else 0.14f)) {
+            androidx.compose.animation.AnimatedContent(count, label = "count") { value ->
                 Text(
-                    description,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
+                    "$value", Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+                    color = if (count > 0) Color.White else tint, style = MaterialTheme.typography.labelLarge,
                 )
             }
         }
+        if (onEdit == null) Icon(Icons.Default.ChevronRight, contentDescription = null)
         if (showMove) {
             IconButton(onClick = { onMove(true) }, enabled = canMoveUp) {
                 Icon(Icons.Default.ArrowUpward, contentDescription = stringResource(R.string.tags_move_up))
@@ -580,6 +545,11 @@ private fun TagOverviewRow(
             IconButton(onClick = onEdit) {
                 Icon(Icons.Default.Edit, contentDescription = stringResource(R.string.action_edit))
             }
+        }
+    }) {
+        Text(pluralStringResource(R.plurals.book_count, count, count), style = MaterialTheme.typography.bodySmall)
+        tag.description?.takeIf { it.isNotBlank() }?.let {
+            Text(it, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }

@@ -19,6 +19,24 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.aryan.reader.data.RecentFileItem
+import coil.compose.AsyncImage
+import java.io.File
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.style.TextOverflow
 import java.util.Locale
 import kotlin.math.roundToInt
 
@@ -30,6 +48,7 @@ private class RankedEntry(
     val rating: Double,
     val detail: String,
     val manual: Boolean = false,
+    val covers: List<String> = emptyList(),
 )
 
 private fun currentReview(key: String) =
@@ -37,7 +56,7 @@ private fun currentReview(key: String) =
 
 private fun rankedBooks(books: List<RecentFileItem>) = books.mapNotNull { book ->
     val review = currentReview(book.bookId) ?: return@mapNotNull null
-    RankedEntry(book.bookId, book.title ?: book.displayName, review.rating.toDouble(), book.seriesName.orEmpty())
+    RankedEntry(book.bookId, book.title ?: book.displayName, review.rating.toDouble(), book.seriesName.orEmpty(), covers = listOfNotNull(book.coverImagePath))
 }
 
 /** Average of the rated volumes only; an own series rating overrides it. */
@@ -48,30 +67,135 @@ private fun rankedSeries(books: List<RecentFileItem>) = books
         val ratings = volumes.mapNotNull { currentReview(it.bookId)?.rating }
         val own = currentReview(SERIES_PREFIX + name)?.rating
         val value = own?.toDouble() ?: ratings.takeIf { it.isNotEmpty() }?.average() ?: return@mapNotNull null
-        RankedEntry(SERIES_PREFIX + name, name, value, "${ratings.size}/${volumes.size} Bänden bewertet", own != null)
+        RankedEntry(SERIES_PREFIX + name, name, value, "${ratings.size}/${volumes.size} Bänden bewertet", own != null,
+            volumes.sortedBy { it.seriesIndex ?: Double.MAX_VALUE }.mapNotNull { it.coverImagePath }.take(3))
     }
 
+private val Gold = Color(0xFFE0A100)
+
+@Composable
+internal fun TagCard(
+    icon: ImageVector,
+    tint: Color,
+    title: String,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+    trailing: @Composable RowScope.() -> Unit = { Icon(Icons.Default.ChevronRight, null) },
+    details: @Composable ColumnScope.() -> Unit,
+) {
+    val source = remember { MutableInteractionSource() }
+    val pressed by source.collectIsPressedAsState()
+    val scale by animateFloatAsState(if (pressed) 0.96f else 1f, spring(dampingRatio = 0.5f), label = "press")
+    Surface(
+        onClick = onClick,
+        interactionSource = source,
+        shape = RoundedCornerShape(24.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
+        modifier = modifier.fillMaxWidth().graphicsLayer { scaleX = scale; scaleY = scale },
+    ) {
+        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(48.dp).background(tint.copy(alpha = 0.16f), CircleShape), Alignment.Center) {
+                Icon(icon, null, tint = tint)
+            }
+            Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
+                Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                details()
+            }
+            trailing()
+        }
+    }
+}
+
+@Composable
+private fun Pill(text: String) {
+    Surface(shape = RoundedCornerShape(8.dp), border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant), color = Color.Transparent) {
+        Text(text, Modifier.padding(horizontal = 8.dp, vertical = 3.dp), style = MaterialTheme.typography.labelMedium)
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun RatingsEntry(books: List<RecentFileItem>) {
     var open by rememberSaveable { mutableStateOf(false) }
     val rated = rankedBooks(books)
-    Column(Modifier.fillMaxWidth().clickable { open = true }.padding(horizontal = 16.dp, vertical = 14.dp)) {
-        Text("Bewertungen", style = MaterialTheme.typography.titleMedium)
-        Text(
-            if (rated.isEmpty()) "Noch nichts bewertet" else
-                "★ %.1f im Schnitt · %d Bücher · %d Reihen".format(
-                    Locale.GERMANY, rated.map { it.rating }.average(), rated.size, rankedSeries(books).size,
-                ),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+    TagCard(Icons.Default.Star, Gold, "Bewertungen", onClick = { open = true }) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            val average = if (rated.isEmpty()) "–" else "%.1f".format(Locale.GERMANY, rated.map { it.rating }.average())
+            Pill("★ $average Schnitt")
+            Pill("${rated.size} Bücher")
+            Pill("${rankedSeries(books).size} Reihen")
+        }
     }
     if (open) RatingsDialog(books) { open = false }
 }
 
 @Composable
-private fun RatingsDialog(books: List<RecentFileItem>, onClose: () -> Unit) {
+private fun Covers(paths: List<String>) {
+    var fanned by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { fanned = true }
+    val spread by animateFloatAsState(if (fanned) 1f else 0f, spring(dampingRatio = 0.55f, stiffness = 200f), label = "fan")
+    Box(Modifier.width(if (paths.size > 1) 104.dp else 72.dp).height(108.dp)) {
+        val shown = paths.ifEmpty { listOf("") }
+        shown.indices.reversed().forEach { i ->
+            Surface(
+                shape = RoundedCornerShape(10.dp),
+                shadowElevation = 4.dp,
+                color = MaterialTheme.colorScheme.secondaryContainer,
+                modifier = Modifier.size(72.dp, 108.dp).graphicsLayer {
+                    translationX = 16.dp.toPx() * i * spread
+                    rotationZ = 4f * i * spread
+                },
+            ) {
+                if (shown[i].isEmpty()) Box(contentAlignment = Alignment.Center) { Icon(Icons.Default.Star, null) }
+                else AsyncImage(File(shown[i]), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            }
+        }
+    }
+}
+
+@Composable
+private fun RankCard(rank: Int, entry: RankedEntry, modifier: Modifier) {
     val context = LocalContext.current
+    Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainerLow, modifier = modifier.fillMaxWidth()) {
+        Row(Modifier.padding(12.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            Covers(entry.covers)
+            Column(Modifier.weight(1f)) {
+                Text("#$rank", color = if (rank <= 3) Gold else MaterialTheme.colorScheme.outline, style = MaterialTheme.typography.labelLarge)
+                Text(entry.title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(
+                    "%.1f ★".format(Locale.GERMANY, entry.rating) + (if (entry.detail.isBlank()) "" else " · ${entry.detail}"),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Row {
+                    (1..5).forEach { n ->
+                        val filled = n <= entry.rating.roundToInt()
+                        val pop by animateFloatAsState(if (filled) 1f else 0.8f, spring(dampingRatio = 0.35f), label = "star")
+                        val color by animateColorAsState(if (filled) Gold else MaterialTheme.colorScheme.outlineVariant, label = "color")
+                        Icon(
+                            Icons.Default.Star, "$n Sterne", tint = color,
+                            modifier = Modifier.size(32.dp).clip(CircleShape).clickable {
+                                val old = currentReview(entry.key)
+                                BookReviewStore.save(context, entry.key, old?.id, n, old?.text.orEmpty())
+                            }.padding(3.dp).graphicsLayer { scaleX = pop; scaleY = pop },
+                        )
+                    }
+                }
+                if (entry.manual) AssistChip(
+                    onClick = {
+                        BookReviewStore.reviews[entry.key].orEmpty().forEach { BookReviewStore.delete(context, entry.key, it.id) }
+                    },
+                    label = { Text("Zurück zum Durchschnitt") },
+                )
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun RatingsDialog(books: List<RecentFileItem>, onClose: () -> Unit) {
     var series by rememberSaveable { mutableStateOf(false) }
     var stars by rememberSaveable { mutableStateOf(0) }
     var bestFirst by rememberSaveable { mutableStateOf(true) }
@@ -81,51 +205,27 @@ private fun RatingsDialog(books: List<RecentFileItem>, onClose: () -> Unit) {
 
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(Modifier.fillMaxSize()) {
-            Column(Modifier.safeDrawingPadding().padding(horizontal = 16.dp)) {
+            Column(Modifier.safeDrawingPadding().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Ranking", Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall)
-                    IconButton(onClick = onClose) { Icon(Icons.Default.Close, "Schließen") }
+                    Text("Ranking", Modifier.weight(1f), style = MaterialTheme.typography.headlineMedium)
+                    TextButton({ bestFirst = !bestFirst }) { Text(if (bestFirst) "Beste ↓" else "Schlechteste ↑") }
+                    FilledTonalIconButton(onClose) { Icon(Icons.Default.Close, "Schließen") }
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(!series, { series = false }, { Text("Bücher") })
-                    FilterChip(series, { series = true }, { Text("Reihen") })
-                    FilterChip(false, { bestFirst = !bestFirst }, { Text(if (bestFirst) "Beste zuerst" else "Schlechteste zuerst") })
+                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                    listOf("Bücher", "Reihen").forEachIndexed { i, label ->
+                        SegmentedButton(series == (i == 1), { series = i == 1 }, SegmentedButtonDefaults.itemShape(i, 2)) { Text(label) }
+                    }
                 }
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf(0, 5, 4, 3, 2, 1).forEach { n ->
-                        FilterChip(stars == n, { stars = n }, { Text(if (n == 0) "Alle" else "$n ★") })
+                        val count = all.count { n == 0 || it.rating.roundToInt() == n }
+                        FilterChip(stars == n, { stars = n }, { Text((if (n == 0) "Alle" else "$n ★") + "  $count") })
                     }
                 }
                 if (sorted.isEmpty()) Text("Keine Bewertungen für diesen Filter.", Modifier.padding(top = 16.dp))
-                LazyColumn {
+                LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(bottom = 16.dp)) {
                     itemsIndexed(sorted, key = { _, e -> e.key }) { index, entry ->
-                        Column(Modifier.padding(vertical = 8.dp)) {
-                            Text("${index + 1}. ${entry.title}", style = MaterialTheme.typography.titleMedium)
-                            Text(
-                                "%.1f ★".format(Locale.GERMANY, entry.rating) +
-                                    (if (entry.detail.isBlank()) "" else " · ${entry.detail}") +
-                                    (if (entry.manual) " · selbst festgelegt" else ""),
-                                style = MaterialTheme.typography.bodySmall,
-                            )
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                (1..5).forEach { n ->
-                                    IconButton(onClick = {
-                                        val old = currentReview(entry.key)
-                                        BookReviewStore.save(context, entry.key, old?.id, n, old?.text.orEmpty())
-                                    }) {
-                                        Icon(
-                                            Icons.Default.Star, "$n Sterne",
-                                            tint = if (n <= entry.rating.roundToInt()) MaterialTheme.colorScheme.primary
-                                            else MaterialTheme.colorScheme.outlineVariant,
-                                        )
-                                    }
-                                }
-                                if (entry.manual) TextButton(onClick = {
-                                    BookReviewStore.reviews[entry.key].orEmpty()
-                                        .forEach { BookReviewStore.delete(context, entry.key, it.id) }
-                                }) { Text("Durchschnitt") }
-                            }
-                        }
+                        RankCard(index + 1, entry, Modifier.animateItem())
                     }
                 }
             }
