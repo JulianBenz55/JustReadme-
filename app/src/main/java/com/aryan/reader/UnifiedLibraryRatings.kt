@@ -257,12 +257,20 @@ internal fun SeriesStars(name: String, volumes: List<RecentFileItem>, modifier: 
                 )
             }
         }
-        Text(
-            "%.1f · %d/%d".format(Locale.GERMANY, value, ratings.size, volumes.size),
-            Modifier.padding(start = 6.dp),
-            style = MaterialTheme.typography.labelLarge,
-        )
     }
 }
 
 internal fun bookStars(bookId: String): Int? = currentReview(bookId)?.rating
+
+/** Small "★ 4" badge for covers; bottom left, because the finished check sits bottom right. */
+@Composable
+internal fun StarBadge(bookId: String, modifier: Modifier = Modifier) {
+    val stars = bookStars(bookId) ?: return
+    Row(
+        modifier.padding(3.dp).background(Color.Black.copy(alpha = 0.72f), CircleShape).padding(horizontal = 5.dp, vertical = 1.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(Icons.Default.Star, "$stars Sterne", Modifier.size(11.dp), Gold)
+        Text("$stars", Modifier.padding(start = 2.dp), Color.White, style = MaterialTheme.typography.labelSmall)
+    }
+}

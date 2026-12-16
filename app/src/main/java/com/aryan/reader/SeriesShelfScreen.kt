@@ -674,6 +674,7 @@ private fun VolumeRow(
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
+            com.aryan.reader.StarBadge(book.bookId)
             when (state) {
                 VolumeState.FINISHED -> Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Default.Check, null, tint = scheme.primary, modifier = Modifier.size(14.dp))
@@ -786,6 +787,7 @@ private fun VolumeTile(
                         .padding(horizontal = 8.dp, vertical = 2.dp),
                 )
             }
+            com.aryan.reader.StarBadge(book.bookId, Modifier.align(Alignment.BottomStart).padding(3.dp))
             if (book.volumeState() == VolumeState.FINISHED) {
                 Icon(
                     Icons.Default.Check,

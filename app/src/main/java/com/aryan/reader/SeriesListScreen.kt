@@ -257,13 +257,13 @@ private fun SeriesBanner(
             Row(
                 modifier = Modifier
                     .pressableTile(onClick = onClick, shape = shape, pressedScale = 0.98f)
-                    .padding(start = 14.dp, top = 14.dp, bottom = 14.dp, end = 6.dp),
+                    .padding(start = 10.dp, top = 10.dp, bottom = 10.dp, end = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 if (featured != null) {
                     Box(
                         Modifier
-                            .width(116.dp)
+                            .width(84.dp)
                             .aspectRatio(2f / 3f)
                             .shadow(6.dp, RoundedCornerShape(12.dp))
                             .clip(RoundedCornerShape(12.dp))
@@ -272,7 +272,7 @@ private fun SeriesBanner(
                         ThemedBookCover(item = featured, contentDescription = null, modifier = Modifier.fillMaxSize())
                     }
                 }
-                Column(Modifier.padding(start = 16.dp).weight(1f)) {
+                Column(Modifier.padding(start = 12.dp).weight(1f)) {
                     Row(Modifier.height(IntrinsicSize.Min)) {
                         Box(
                             Modifier
@@ -285,8 +285,8 @@ private fun SeriesBanner(
                         Column(Modifier.padding(start = 10.dp)) {
                             Text(
                                 text = shelf.name,
-                                style = MaterialTheme.typography.titleLarge.copy(fontSize = 21.sp, lineHeight = 26.sp),
-                                maxLines = 2,
+                                style = MaterialTheme.typography.titleMedium,
+                                maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
                             if (SeriesViewPrefs.listShowAuthor && author != null) {
@@ -301,15 +301,11 @@ private fun SeriesBanner(
                             }
                         }
                     }
-                    SeriesStars(shelf.name, volumes, Modifier.padding(top = 8.dp))
+                    SeriesStars(shelf.name, volumes, Modifier.padding(top = 4.dp))
                     val tagLabel = LocalTagSeriesLabels.current[shelf.id]
-                    Text(
-                        text = (tagLabel ?: pluralStringResource(R.plurals.sv_book_count, volumes.size, volumes.size)) +
-                            if (tagLabel != null) "" else
-                            if (finished > 0) "  ·  " + stringResource(R.string.sv_progress, finished, volumes.size) else "",
-                        style = MaterialTheme.typography.bodyMedium,
-                        modifier = Modifier.padding(top = 10.dp),
-                    )
+                    if (tagLabel != null) {
+                        Text(tagLabel, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 4.dp))
+                    }
                     AnimatedVisibility(
                         visible = SeriesViewPrefs.listShowNextUp,
                         enter = fadeIn() + expandVertically(),
@@ -330,8 +326,8 @@ private fun SeriesBanner(
                         if (next != null) {
                             androidx.compose.material3.FilledTonalButton(
                                 onClick = { onCoverClick(next) },
-                                modifier = Modifier.padding(top = 8.dp),
-                                contentPadding = PaddingValues(horizontal = 14.dp),
+                                modifier = Modifier.padding(top = 4.dp).height(32.dp),
+                                contentPadding = PaddingValues(horizontal = 12.dp),
                             ) { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) }
                         } else if (label.isNotEmpty()) {
                             Text(label, style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
@@ -342,7 +338,7 @@ private fun SeriesBanner(
                         enter = fadeIn() + expandVertically(),
                         exit = fadeOut() + shrinkVertically(),
                     ) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 8.dp)) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 4.dp)) {
                             status.take(3).forEach { StatusPill(it) }
                             if (status.size > 3) StatusPill("+${status.size - 3}")
                         }
@@ -355,7 +351,7 @@ private fun SeriesBanner(
                         LazyRow(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             contentPadding = PaddingValues(vertical = 4.dp),
-                            modifier = Modifier.padding(top = 8.dp),
+                            modifier = Modifier.padding(top = 2.dp),
                         ) {
                             items(volumes, key = { it.bookId }) { volume ->
                                 MiniCover(volume, onClick = { onCoverClick(volume) })
@@ -367,7 +363,7 @@ private fun SeriesBanner(
                         enter = fadeIn() + expandVertically(),
                         exit = fadeOut() + shrinkVertically(),
                     ) {
-                        SeriesBars(volumes = volumes, nextId = next?.bookId, modifier = Modifier.padding(top = 10.dp))
+                        SeriesBars(volumes = volumes, nextId = next?.bookId, modifier = Modifier.padding(top = 4.dp))
                     }
                 }
                 Icon(
@@ -402,7 +398,7 @@ private fun MiniCover(book: RecentFileItem, onClick: () -> Unit) {
     val shape = RoundedCornerShape(8.dp)
     Box(
         Modifier
-            .width(52.dp)
+            .width(38.dp)
             .aspectRatio(2f / 3f)
             .shadow(3.dp, shape)
             .clip(shape)
@@ -413,18 +409,7 @@ private fun MiniCover(book: RecentFileItem, onClick: () -> Unit) {
             contentDescription = null,
             modifier = Modifier.fillMaxSize().graphicsLayer { alpha = if (book.volumeState() == VolumeState.FINISHED) 0.6f else 1f },
         )
-        bookStars(book.bookId)?.let {
-            Text(
-                "★$it",
-                style = MaterialTheme.typography.labelSmall,
-                color = Color.White,
-                modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    .clip(RoundedCornerShape(topStart = 6.dp))
-                    .background(Color.Black.copy(alpha = 0.7f))
-                    .padding(horizontal = 4.dp),
-            )
-        }
+        StarBadge(book.bookId, Modifier.align(Alignment.BottomStart))
         formatVolumeNumberOrNull(book.seriesIndex)?.let {
             Text(
                 text = it,
