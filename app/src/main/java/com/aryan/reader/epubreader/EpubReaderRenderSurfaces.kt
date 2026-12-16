@@ -1887,7 +1887,7 @@ internal fun EpubReaderRenderSurfaces(
                                         containerFocusRequester.requestFocus()
                                     }
 
-                                    if (tapOffset == null || !prefs.tapToNavigateEnabled) {
+                                    if (tapOffset == null || !prefs.tapToNavigateEnabled || tapOffset.y < constraints.maxHeight * 0.18f) {
                                         focusManager.clearFocus()
                                         if (prefs.volumeScrollEnabled) containerFocusRequester.requestFocus()
 

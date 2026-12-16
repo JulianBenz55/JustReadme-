@@ -200,7 +200,7 @@ object QuickSwitchBarZones {
     }
 
     fun mayShowBars(): Boolean {
-        if (!active) return true
+        if (!active || lastCell in 0..2) return true
         return zones.getOrNull(lastCell) ?: true
     }
 }
@@ -514,6 +514,15 @@ fun ReaderQuickSwitchSheet(
                 )
             }
             Spacer(Modifier.height(12.dp))
+            QuickSwitchBarZonesEditor(
+                zones = config.barZones,
+                onToggle = { index ->
+                    onConfigChange(
+                        config.copy(barZones = config.barZones.mapIndexed { i, z -> if (i == index) !z else z })
+                    )
+                },
+            )
+            Spacer(Modifier.height(24.dp))
             QuickSwitchGrid(
                 config = config,
                 selected = selected,
@@ -537,15 +546,6 @@ fun ReaderQuickSwitchSheet(
                     },
                 )
             }
-            Spacer(Modifier.height(24.dp))
-            QuickSwitchBarZonesEditor(
-                zones = config.barZones,
-                onToggle = { index ->
-                    onConfigChange(
-                        config.copy(barZones = config.barZones.mapIndexed { i, z -> if (i == index) !z else z })
-                    )
-                },
-            )
         }
     }
 }

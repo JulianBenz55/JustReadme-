@@ -998,6 +998,7 @@ fun UnifiedLibraryScreen(
                             tags = uiState.allTags,
                             counts = tagCounts,
                             booksWithTagCount = booksWithTagCount,
+                            books = uiState.rawLibraryFiles,
                             onTagSelected = { selectedTagId = it },
                             onOpenTrackingSettings = { showTrackingSettings = true },
                             onCreateTag = {

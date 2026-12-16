@@ -242,6 +242,7 @@ internal fun UnifiedTagsSection(
     onCreateTag: () -> Unit,
     onEditTag: (String) -> Unit,
     onMoveTag: (String, Boolean) -> Unit,
+    books: List<com.aryan.reader.data.RecentFileItem>,
 ) {
     var searchVisible by rememberSaveable { mutableStateOf(false) }
     var query by rememberSaveable { mutableStateOf("") }
@@ -401,6 +402,8 @@ internal fun UnifiedTagsSection(
                 }
             }
         }
+
+        item(key = "ratings_entry") { RatingsEntry(books) }
 
         item(key = "tracking_settings_entry") {
             Row(
