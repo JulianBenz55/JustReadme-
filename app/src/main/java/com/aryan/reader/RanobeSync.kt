@@ -1,7 +1,10 @@
 package com.aryan.reader
 
 import android.content.Context
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -58,14 +61,10 @@ private fun entry(status: String, stars: Double?) = JSONObject()
 private fun RecentFileItem.isRead() = (progressPercentage ?: 0f) >= 99f
 
 @Composable
-internal fun RanobeSyncButton(seriesName: String, volumes: List<RecentFileItem>) {
-    var open by remember { mutableStateOf(false) }
-    FilledTonalButton(onClick = { open = true }, modifier = Modifier.padding(top = 8.dp)) { Text("RanobeDB-Sync") }
-    if (open) SyncDialog(seriesName, volumes.sortedBy { it.seriesIndex ?: Double.MAX_VALUE }) { open = false }
-}
-
-@Composable
-private fun SyncDialog(seriesName: String, volumes: List<RecentFileItem>, onClose: () -> Unit) {
+internal fun RanobeSyncSection(seriesName: String, unsorted: List<RecentFileItem>) {
+    val volumes = unsorted.sortedBy { it.seriesIndex ?: Double.MAX_VALUE }
+    var connecting by remember { mutableStateOf(false) }
+    var showVolumes by remember { mutableStateOf(false) }
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("ranobedb", Context.MODE_PRIVATE) }
     val scope = rememberCoroutineScope()
@@ -75,6 +74,7 @@ private fun SyncDialog(seriesName: String, volumes: List<RecentFileItem>, onClos
     var query by remember { mutableStateOf(seriesName) }
     var results by remember { mutableStateOf(emptyList<Remote>()) }
     var books by remember { mutableStateOf(emptyList<Remote>()) }
+    var title by remember { mutableStateOf(prefs.getString("title:$seriesName", "").orEmpty()) }
     var message by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
 
@@ -87,7 +87,9 @@ private fun SyncDialog(seriesName: String, volumes: List<RecentFileItem>, onClos
     }
     LaunchedEffect(seriesId) {
         if (seriesId != 0 && token.isNotBlank()) task {
-            books = call(token, "/series/$seriesId").getJSONObject("series").getJSONArray("books").remotes()
+            val series = call(token, "/series/$seriesId").getJSONObject("series")
+            title = series.optString("title", title)
+            books = series.getJSONArray("books").remotes()
         }
     }
 
@@ -98,9 +100,74 @@ private fun SyncDialog(seriesName: String, volumes: List<RecentFileItem>, onClos
         if (volume.isRead() || bookStars(volume.bookId) != null) volume to remote else null
     }
 
-    AlertDialog(
-        onDismissRequest = { if (!busy) onClose() },
-        title = { Text("RanobeDB") },
+    Surface(
+        shape = RoundedCornerShape(24.dp),
+        color = MaterialTheme.colorScheme.secondaryContainer,
+        modifier = Modifier.fillMaxWidth().padding(top = 16.dp).animateContentSize(spring(dampingRatio = 0.7f)),
+    ) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("RanobeDB", style = MaterialTheme.typography.titleMedium)
+            if (seriesId == 0) {
+                Text("Diese Reihe ist noch nicht verbunden.", style = MaterialTheme.typography.bodyMedium)
+                Button({ connecting = true }) { Text("Reihe verbinden") }
+            } else {
+                Text(title.ifBlank { seriesName }, style = MaterialTheme.typography.titleSmall)
+                Text(
+                    "${volumes.count { it.isRead() }}/${volumes.size} gelesen · ${matches.size} Bände zum Übertragen" +
+                        (seriesStarValue(seriesName, volumes)?.let { " · %.1f ★".format(it) } ?: ""),
+                    style = MaterialTheme.typography.bodySmall,
+                )
+                if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+                if (message.isNotEmpty()) Text(message, color = MaterialTheme.colorScheme.primary)
+                Button(modifier = Modifier.fillMaxWidth(), enabled = !busy && books.isNotEmpty() && matches.isNotEmpty(), onClick = {
+                task {
+                    matches.forEachIndexed { i, (volume, remote) ->
+                        message = "Sende ${i + 1}/${matches.size}"
+                        val status = if (volume.isRead()) "Finished" else "Reading"
+                        call(token, "/user/book/${remote.id}", entry(status, bookStars(volume.bookId)?.toDouble()))
+                    }
+                    val read = volumes.count { it.isRead() }
+                    val complete = read == volumes.size && volumes.size >= books.size
+                    val body = entry(if (complete) "Finished" else "Reading", seriesStarValue(seriesName, volumes))
+                        .put("volumes_read", read)
+                        .put("langs", JSONArray().put("en"))
+                        .put("formats", JSONArray())
+                    call(token, "/user/series/$seriesId", body)
+                    message = "Fertig: ${matches.size} Bände und die Reihe übertragen"
+                }
+                }) { Text("Synchronisieren") }
+                Text(
+                    "Ersetzt vorhandene Einträge auf der Webseite (Notizen, Daten, Labels).",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error,
+                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    TextButton({ showVolumes = !showVolumes }, Modifier.weight(1f)) {
+                        Text(if (showVolumes) "Zuordnung ausblenden" else "Zuordnung prüfen")
+                    }
+                    TextButton(enabled = !busy, onClick = {
+                        seriesId = 0; books = emptyList(); message = ""; prefs.edit().remove("series:$seriesName").apply()
+                    }) { Text("Trennen") }
+                }
+                if (showVolumes) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("Versatz $offset", Modifier.weight(1f))
+                        listOf(-1 to "−", 1 to "+").forEach { (step, label) ->
+                            FilledTonalIconButton(enabled = !busy, onClick = {
+                                offset += step; prefs.edit().putInt("offset:$seriesName", offset).apply()
+                            }) { Text(label) }
+                        }
+                    }
+                    matches.forEach { (volume, remote) ->
+                        Text("${volume.title ?: volume.displayName}\n→ ${remote.title}", style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
+        }
+    }
+
+    if (connecting && seriesId == 0) AlertDialog(
+        onDismissRequest = { connecting = false },
+        title = { Text("Reihe verbinden") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(
@@ -122,54 +189,13 @@ private fun SyncDialog(seriesName: String, volumes: List<RecentFileItem>, onClos
                     LazyColumn(Modifier.heightIn(max = 220.dp)) {
                         items(results) { r ->
                             Text(r.title, Modifier.fillMaxWidth().clickable {
-                                seriesId = r.id; message = ""; prefs.edit().putInt("series:$seriesName", r.id).apply()
+                                seriesId = r.id; title = r.title; message = ""; connecting = false; prefs.edit().putString("title:$seriesName", r.title).apply(); prefs.edit().putInt("series:$seriesName", r.id).apply()
                             }.padding(vertical = 10.dp))
-                        }
-                    }
-                } else {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("Versatz $offset", Modifier.weight(1f))
-                        listOf(-1 to "−", 1 to "+").forEach { (step, label) ->
-                            TextButton({ offset += step; prefs.edit().putInt("offset:$seriesName", offset).apply() }) { Text(label) }
-                        }
-                        TextButton({ seriesId = 0; books = emptyList(); prefs.edit().remove("series:$seriesName").apply() }) { Text("Trennen") }
-                    }
-                    Text(
-                        "Achtung: Vorhandene Einträge auf der Webseite werden ersetzt (Notizen, Daten, eigene Labels).",
-                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error,
-                    )
-                    LazyColumn(Modifier.heightIn(max = 240.dp)) {
-                        items(matches) { (volume, remote) ->
-                            Text(
-                                "${volume.title ?: volume.displayName}\n→ ${remote.title}" +
-                                    (if (volume.isRead()) " · gelesen" else "") +
-                                    (bookStars(volume.bookId)?.let { " · $it ★" } ?: ""),
-                                Modifier.padding(vertical = 6.dp), style = MaterialTheme.typography.bodySmall,
-                            )
                         }
                     }
                 }
             }
         },
-        confirmButton = {
-            Button(enabled = !busy && seriesId != 0 && matches.isNotEmpty(), onClick = {
-                task {
-                    matches.forEachIndexed { i, (volume, remote) ->
-                        message = "Sende ${i + 1}/${matches.size}"
-                        val status = if (volume.isRead()) "Finished" else "Reading"
-                        call(token, "/user/book/${remote.id}", entry(status, bookStars(volume.bookId)?.toDouble()))
-                    }
-                    val read = volumes.count { it.isRead() }
-                    val complete = read == volumes.size && volumes.size >= books.size
-                    val body = entry(if (complete) "Finished" else "Reading", seriesStarValue(seriesName, volumes))
-                        .put("volumes_read", read)
-                        .put("langs", JSONArray().put("en"))
-                        .put("formats", JSONArray())
-                    call(token, "/user/series/$seriesId", body)
-                    message = "Fertig: ${matches.size} Bände und die Reihe übertragen"
-                }
-            }) { Text("Synchronisieren") }
-        },
-        dismissButton = { TextButton(onClick = onClose, enabled = !busy) { Text("Schließen") } },
+        confirmButton = { TextButton({ connecting = false }) { Text("Schließen") } },
     )
 }

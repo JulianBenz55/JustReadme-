@@ -17,6 +17,9 @@
  */
 package com.aryan.reader
 
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
@@ -303,6 +306,12 @@ private fun SeriesBanner(
                     }
                     SeriesStars(shelf.name, volumes, Modifier.padding(top = 4.dp))
                     val tagLabel = LocalTagSeriesLabels.current[shelf.id]
+                    Text(
+                        androidx.compose.ui.res.pluralStringResource(R.plurals.book_count, volumes.size, volumes.size),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = scheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 2.dp),
+                    )
                     if (tagLabel != null) {
                         Text(tagLabel, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 4.dp))
                     }
@@ -324,11 +333,19 @@ private fun SeriesBanner(
                             else -> ""
                         }
                         if (next != null) {
-                            androidx.compose.material3.FilledTonalButton(
-                                onClick = { onCoverClick(next) },
-                                modifier = Modifier.padding(top = 4.dp).height(32.dp),
-                                contentPadding = PaddingValues(horizontal = 12.dp),
-                            ) { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                            Text(
+                                label,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                style = MaterialTheme.typography.labelLarge,
+                                color = scheme.onSecondaryContainer,
+                                modifier = Modifier
+                                    .padding(top = 4.dp)
+                                    .clip(RoundedCornerShape(50))
+                                    .background(scheme.secondaryContainer)
+                                    .clickable { onCoverClick(next) }
+                                    .padding(horizontal = 12.dp, vertical = 4.dp),
+                            )
                         } else if (label.isNotEmpty()) {
                             Text(label, style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
                         }
@@ -498,10 +515,11 @@ internal fun formatVolumeNumberOrNull(index: Double?): String? = index?.let { fo
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun SeriesViewSettingsSheet(showList: Boolean, showDetail: Boolean, onDismiss: () -> Unit) {
+internal fun SeriesViewSettingsSheet(showList: Boolean, showDetail: Boolean, onDismiss: () -> Unit, extra: @Composable () -> Unit = {}) {
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
-        Column(Modifier.padding(horizontal = 24.dp).padding(bottom = 24.dp).navigationBarsPadding()) {
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 24.dp).padding(bottom = 24.dp).navigationBarsPadding()) {
             Text(stringResource(R.string.sv_settings), style = MaterialTheme.typography.titleLarge)
+            extra()
             if (showList) {
                 SettingsHeading(stringResource(R.string.sv_settings_list))
                 SettingSwitch(stringResource(R.string.sv_opt_bars), SeriesViewPrefs.listShowBars, SeriesViewPrefs::updateListShowBars)
