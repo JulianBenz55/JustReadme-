@@ -4,6 +4,8 @@ import android.content.Context
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -28,7 +30,7 @@ private const val BASE = "https://ranobedb.org/api/v0"
 
 private class Remote(val id: Int, val title: String)
 
-private suspend fun call(token: String, path: String, body: JSONObject? = null): JSONObject = withContext(Dispatchers.IO) {
+internal suspend fun call(token: String, path: String, body: JSONObject? = null): JSONObject = withContext(Dispatchers.IO) {
     delay(1100) // stays below the 60 requests per minute the site asks for
     val connection = URL(BASE + path).openConnection() as HttpURLConnection
     try {
@@ -74,6 +76,7 @@ internal fun RanobeSyncSection(seriesName: String, unsorted: List<RecentFileItem
     var query by remember { mutableStateOf(seriesName) }
     var results by remember { mutableStateOf(emptyList<Remote>()) }
     var books by remember { mutableStateOf(emptyList<Remote>()) }
+    var lang by remember { mutableStateOf(prefs.getString("lang:$seriesName", "en") ?: "en") }
     var title by remember { mutableStateOf(prefs.getString("title:$seriesName", "").orEmpty()) }
     var message by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
@@ -117,6 +120,12 @@ internal fun RanobeSyncSection(seriesName: String, unsorted: List<RecentFileItem
                         (seriesStarValue(seriesName, volumes)?.let { " · %.1f ★".format(it) } ?: ""),
                     style = MaterialTheme.typography.bodySmall,
                 )
+                Text("Ich lese auf", style = MaterialTheme.typography.labelLarge)
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    ranobeLanguages.forEach { (code, label) ->
+                        FilterChip(lang == code, { lang = code; prefs.edit().putString("lang:$seriesName", code).apply() }, { Text(label) })
+                    }
+                }
                 if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
                 if (message.isNotEmpty()) Text(message, color = MaterialTheme.colorScheme.primary)
                 Button(modifier = Modifier.fillMaxWidth(), enabled = !busy && books.isNotEmpty() && matches.isNotEmpty(), onClick = {
@@ -130,7 +139,7 @@ internal fun RanobeSyncSection(seriesName: String, unsorted: List<RecentFileItem
                     val complete = read == volumes.size && volumes.size >= books.size
                     val body = entry(if (complete) "Finished" else "Reading", seriesStarValue(seriesName, volumes))
                         .put("volumes_read", read)
-                        .put("langs", JSONArray().put("en"))
+                        .put("langs", JSONArray().put(lang))
                         .put("formats", JSONArray())
                     call(token, "/user/series/$seriesId", body)
                     message = "Fertig: ${matches.size} Bände und die Reihe übertragen"

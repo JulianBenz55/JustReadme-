@@ -1694,6 +1694,7 @@ private fun UnifiedLibraryDrawer(
                 onClick = onReadingStatsClick,
                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 2.dp),
             )
+            com.aryan.reader.RanobeDrawerEntry()
 
             Spacer(modifier = Modifier.height(16.dp))
             }
