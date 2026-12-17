@@ -600,6 +600,7 @@ fun UnifiedLibraryScreen(
         drawerContent = {
             UnifiedLibraryDrawer(
                 currentSection = section,
+                library = uiState.rawLibraryFiles,
                 tags = uiState.allTags,
                 tagCounts = tagCounts,
                 selectedTagId = selectedTagId,
@@ -1566,6 +1567,7 @@ private fun UnifiedLibraryDrawer(
     onFontsClick: () -> Unit,
     onAiSettingsClick: () -> Unit,
     onReadingStatsClick: () -> Unit,
+    library: List<com.aryan.reader.data.RecentFileItem>,
 ) {
     val drawerScrollState = rememberScrollState()
     ModalDrawerSheet(modifier = Modifier.fillMaxHeight()) {
@@ -1694,7 +1696,7 @@ private fun UnifiedLibraryDrawer(
                 onClick = onReadingStatsClick,
                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 2.dp),
             )
-            com.aryan.reader.RanobeDrawerEntry()
+            com.aryan.reader.RanobeDrawerEntry(library)
 
             Spacer(modifier = Modifier.height(16.dp))
             }
