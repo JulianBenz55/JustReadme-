@@ -10,7 +10,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -74,7 +74,7 @@ internal fun RanobeDrawerEntry() {
     }
     if (!linked) return
     NavigationDrawerItem(
-        icon = { Icon(Icons.Default.DateRange, null) },
+        icon = { Icon(Icons.Default.Star, null) },
         label = { Text("RanobeDB") },
         selected = open,
         onClick = { open = true },
