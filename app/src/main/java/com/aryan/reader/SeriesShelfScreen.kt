@@ -478,6 +478,7 @@ private fun SeriesHero(
                     )
                     SeriesStars(shelf.name, volumes, Modifier.padding(top = 8.dp))
                     SeriesBars(volumes = volumes, nextId = next?.bookId, modifier = Modifier.padding(top = 8.dp))
+                    com.aryan.reader.RanobeSyncButton(shelf.name, volumes)
                 }
             }
 

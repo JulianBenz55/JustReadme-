@@ -274,3 +274,10 @@ internal fun StarBadge(bookId: String, modifier: Modifier = Modifier) {
         Text("$stars", Modifier.padding(start = 2.dp), Color.White, style = MaterialTheme.typography.labelSmall)
     }
 }
+
+/** Series rating as shown in the app: own rating first, else the average of the rated volumes. */
+internal fun seriesStarValue(name: String, volumes: List<RecentFileItem>): Double? {
+    val key = volumes.firstNotNullOfOrNull { it.seriesName?.trim()?.takeIf(String::isNotEmpty) } ?: name
+    return currentReview(SERIES_PREFIX + key)?.rating?.toDouble()
+        ?: volumes.mapNotNull { currentReview(it.bookId)?.rating }.takeIf { it.isNotEmpty() }?.average()
+}
