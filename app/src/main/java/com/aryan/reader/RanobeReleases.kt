@@ -150,7 +150,7 @@ internal fun RanobeDrawerEntry(library: List<RecentFileItem>) {
     }
     if (!linked) return
     NavigationDrawerItem(
-        icon = { Icon(Icons.Default.Star, null) },
+        icon = { Icon(RanobeLogo, null, tint = androidx.compose.ui.graphics.Color.Unspecified) },
         label = { Text("RanobeDB") },
         selected = open,
         onClick = { open = true },

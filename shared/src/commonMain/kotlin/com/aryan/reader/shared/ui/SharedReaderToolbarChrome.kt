@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -145,17 +146,19 @@ fun SharedReaderToolbarSurface(
     height: Dp? = null,
     content: @Composable () -> Unit,
 ) {
-    val surfaceModifier = if (height == null) {
-        modifier.fillMaxWidth()
-    } else {
-        modifier.fillMaxWidth().height(height)
+    // Floating pill: rounded, lifted off the edges, with a soft shadow.
+    val pillModifier = if (height == null) Modifier.fillMaxWidth() else Modifier.fillMaxWidth().height(height + 8.dp)
+    Box(modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp)) {
+        Surface(
+            modifier = pillModifier,
+            shape = androidx.compose.foundation.shape.RoundedCornerShape(50),
+            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            tonalElevation = 3.dp,
+            shadowElevation = 8.dp,
+        ) {
+            Box(Modifier.padding(horizontal = 8.dp)) { content() }
+        }
     }
-    Surface(
-        modifier = surfaceModifier,
-        color = MaterialTheme.colorScheme.surface,
-        tonalElevation = 4.dp,
-        content = content,
-    )
 }
 
 @Composable
