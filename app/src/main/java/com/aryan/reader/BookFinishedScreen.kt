@@ -1,5 +1,11 @@
 package com.aryan.reader
 
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.foundation.layout.offset
 import android.provider.Settings
 import androidx.compose.animation.AnimatedVisibility
@@ -208,6 +214,7 @@ private fun FinishedContent(
         if (!calm) fly.animateTo(1f, tween(1100, easing = FastOutSlowInEasing))
     }
     val confetti = remember { Animatable(if (calm) 1f else 0f) }
+    var coverCenter by remember { mutableStateOf(Offset.Unspecified) }
     LaunchedEffect(Unit) {
         if (!calm) {
             kotlinx.coroutines.delay(550)
@@ -236,6 +243,8 @@ private fun FinishedContent(
             )
         }
 
+        if (!calm && !eInk && coverCenter != Offset.Unspecified) GlowLayer(confetti.value, coverCenter)
+
         Column(
             Modifier
                 .fillMaxSize()
@@ -251,7 +260,10 @@ private fun FinishedContent(
                 }
             }
             Spacer(Modifier.height(4.dp))
-            FeatherCover(book, fly.value)
+            FeatherCover(
+                book, fly.value,
+                Modifier.onGloballyPositioned { coverCenter = it.positionInRoot() + Offset(it.size.width / 2f, it.size.height / 2f) },
+            )
             Spacer(Modifier.height(28.dp))
             Text(
                 text = stringResource(R.string.end_done_title),
@@ -353,19 +365,18 @@ private fun FinishedContent(
             }
         }
 
-        if (!calm && confetti.value < 1f) ConfettiLayer(progress = confetti.value)
     }
 }
 
 /** The cover rises with a soft spring, turns slightly in 3D and a check mark draws itself on its corner. */
 @Composable
-private fun FeatherCover(book: RecentFileItem, t: Float) {
+private fun FeatherCover(book: RecentFileItem, t: Float, positioned: Modifier = Modifier) {
     val density = LocalDensity.current
     val shape = RoundedCornerShape(24.dp)
     val ok = MaterialTheme.colorScheme.primary
     val onOk = MaterialTheme.colorScheme.onPrimary
     Box(
-        Modifier
+        positioned
             .width(158.dp)
             .aspectRatio(2f / 3f)
             .graphicsLayer {
@@ -496,22 +507,47 @@ private class Particle(
     val round: Boolean,
 )
 
-/** Three soft rings spread out from behind the cover, one after the other, and fade away. */
+/**
+ * Light behind the cover: a soft halo, slowly turning rays and three rings. The cover covers the middle,
+ * so everything seems to come out from underneath it.
+ */
 @Composable
-private fun ConfettiLayer(progress: Float) {
+private fun GlowLayer(intro: Float, center: Offset) {
     val color = MaterialTheme.colorScheme.primary
+    val tertiary = MaterialTheme.colorScheme.tertiary
+    val loop = rememberInfiniteTransition(label = "glow")
+    val turn by loop.animateFloat(0f, 360f, infiniteRepeatable(tween(36000, easing = LinearEasing)), label = "turn")
+    val breath by loop.animateFloat(0.92f, 1.08f, infiniteRepeatable(tween(3200, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "breath")
     Canvas(Modifier.fillMaxSize()) {
-        val origin = Offset(size.width / 2f, size.height * 0.30f)
-        val reach = size.maxDimension * 0.7f
+        val reach = size.maxDimension * 0.75f
+        val eased = 1f - (1f - intro) * (1f - intro)
+        drawCircle(
+            Brush.radialGradient(listOf(color.copy(alpha = 0.40f * eased), Color.Transparent), center, reach * 0.55f * breath),
+            radius = reach * 0.55f * breath,
+            center = center,
+        )
+        val beams = 14
+        repeat(beams) { i ->
+            val angle = Math.toRadians((turn + i * 360.0 / beams))
+            val half = Math.toRadians(5.0)
+            val path = androidx.compose.ui.graphics.Path().apply {
+                moveTo(center.x, center.y)
+                lineTo(center.x + cos(angle - half).toFloat() * reach, center.y + sin(angle - half).toFloat() * reach)
+                lineTo(center.x + cos(angle + half).toFloat() * reach, center.y + sin(angle + half).toFloat() * reach)
+                close()
+            }
+            val tint = if (i % 2 == 0) color else tertiary
+            drawPath(path, Brush.radialGradient(listOf(tint.copy(alpha = 0.26f * eased), Color.Transparent), center, reach), alpha = 1f)
+        }
         repeat(3) { i ->
-            val local = ((progress - i * 0.18f) / 0.64f).coerceIn(0f, 1f)
+            val local = ((intro - i * 0.18f) / 0.64f).coerceIn(0f, 1f)
             if (local > 0f && local < 1f) {
-                val eased = 1f - (1f - local) * (1f - local)
+                val spread = 1f - (1f - local) * (1f - local)
                 drawCircle(
-                    color.copy(alpha = (1f - local) * 0.35f),
-                    radius = reach * eased,
-                    center = origin,
-                    style = androidx.compose.ui.graphics.drawscope.Stroke(width = (10f - i * 3f) * density),
+                    color.copy(alpha = (1f - local) * 0.4f),
+                    radius = reach * 0.8f * spread,
+                    center = center,
+                    style = androidx.compose.ui.graphics.drawscope.Stroke(width = (9f - i * 2.5f) * density),
                 )
             }
         }

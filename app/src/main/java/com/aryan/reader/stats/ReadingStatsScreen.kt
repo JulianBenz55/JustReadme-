@@ -122,6 +122,8 @@ fun ReadingStatsScreen(onBackClick: () -> Unit) {
     var offset by remember { mutableIntStateOf(0) }
     var selected by remember { mutableStateOf<Int?>(null) }
     var showGoalDialog by remember { mutableStateOf(false) }
+    var showRecap by remember { mutableStateOf(false) }
+    if (showRecap) WeeklyRecapDialog(snapshot) { showRecap = false }
     val context = LocalContext.current
     val locale = LocalConfiguration.current.locales[0] ?: Locale.getDefault()
 
@@ -132,6 +134,11 @@ fun ReadingStatsScreen(onBackClick: () -> Unit) {
                 navigationIcon = {
                     IconButton(onClick = onBackClick) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.stats_back))
+                    }
+                },
+                actions = {
+                    IconButton(onClick = { showRecap = true }) {
+                        Icon(androidx.compose.material.icons.Icons.Filled.Share, contentDescription = "Wochenrückblick")
                     }
                 },
             )
