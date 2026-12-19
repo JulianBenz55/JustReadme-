@@ -17,6 +17,7 @@
  */
 package com.aryan.reader.stats
 
+import androidx.compose.material.icons.filled.Share
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -138,7 +139,7 @@ fun ReadingStatsScreen(onBackClick: () -> Unit) {
                 },
                 actions = {
                     IconButton(onClick = { showRecap = true }) {
-                        Icon(androidx.compose.material.icons.Icons.Filled.Share, contentDescription = "Wochenrückblick")
+                        Icon(Icons.Filled.Share, contentDescription = "Wochenrückblick")
                     }
                 },
             )
