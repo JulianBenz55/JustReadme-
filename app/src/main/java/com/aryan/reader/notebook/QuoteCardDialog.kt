@@ -21,6 +21,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -54,11 +55,12 @@ internal fun QuoteCardDialog(
     var template by remember { mutableStateOf(QuoteCardTemplate.PARCHMENT) }
     var cover by remember { mutableStateOf<Bitmap?>(null) }
     var card by remember { mutableStateOf<Bitmap?>(null) }
+    var blur by remember { mutableStateOf(1f) }
 
     LaunchedEffect(coverPath) {
         cover = withContext(Dispatchers.IO) { QuoteCardRenderer.loadCover(coverPath) }
     }
-    LaunchedEffect(entry.key, template, cover) {
+    LaunchedEffect(entry.key, template, cover, blur) {
         card = withContext(Dispatchers.Default) {
             QuoteCardRenderer.render(
                 quote = entry.text.ifBlank { entry.note.orEmpty() },
@@ -66,6 +68,7 @@ internal fun QuoteCardDialog(
                 bookTitle = entry.bookTitle,
                 cover = cover,
                 template = template,
+                blur = blur,
             )
         }
     }
@@ -105,6 +108,10 @@ internal fun QuoteCardDialog(
                     TemplateChip(template == QuoteCardTemplate.PARCHMENT, R.string.notebook_template_parchment) {
                         template = QuoteCardTemplate.PARCHMENT
                     }
+                }
+                if (cover != null) {
+                    Text("Unschärfe", style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 8.dp))
+                    Slider(value = blur, onValueChange = { blur = it })
                 }
             }
         },

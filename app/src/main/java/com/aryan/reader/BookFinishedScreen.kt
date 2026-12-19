@@ -1,5 +1,6 @@
 package com.aryan.reader
 
+import androidx.compose.foundation.layout.offset
 import android.provider.Settings
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
@@ -180,6 +181,10 @@ private fun FinishedContent(
     // ---- rating and note (stored right away, like on the book page) -----------------------------
     val existing = remember(book.bookId) { BookReviewStore.reviews[book.bookId].orEmpty().firstOrNull() }
     var rating by remember { mutableIntStateOf(existing?.rating ?: 0) }
+    LaunchedEffect(rating) {
+        kotlinx.coroutines.delay(1500) // waits for the last tap on the stars
+        RanobeAutoSync.volumeFinished(context, book)
+    }
     var note by remember { mutableStateOf(existing?.text.orEmpty()) }
     var noteOpen by remember { mutableStateOf(!existing?.text.isNullOrBlank()) }
     var reviewId by remember { mutableStateOf(existing?.id) }
@@ -200,7 +205,7 @@ private fun FinishedContent(
     // ---- entrance -------------------------------------------------------------------------------
     val fly = remember { Animatable(if (calm) 1f else 0f) }
     LaunchedEffect(Unit) {
-        if (!calm) fly.animateTo(1f, tween(1250, easing = FastOutSlowInEasing))
+        if (!calm) fly.animateTo(1f, tween(1100, easing = FastOutSlowInEasing))
     }
     val confetti = remember { Animatable(if (calm) 1f else 0f) }
     LaunchedEffect(Unit) {
@@ -352,26 +357,44 @@ private fun FinishedContent(
     }
 }
 
-/** The cover drifts in like a falling feather: sways from side to side, tilting, and settles. */
+/** The cover rises with a soft spring, turns slightly in 3D and a check mark draws itself on its corner. */
 @Composable
 private fun FeatherCover(book: RecentFileItem, t: Float) {
     val density = LocalDensity.current
-    val shape = RoundedCornerShape(18.dp)
-    val sway = sin(t * 3f * PI.toFloat()) * (1f - t)
+    val shape = RoundedCornerShape(24.dp)
+    val ok = MaterialTheme.colorScheme.primary
+    val onOk = MaterialTheme.colorScheme.onPrimary
     Box(
         Modifier
             .width(158.dp)
             .aspectRatio(2f / 3f)
             .graphicsLayer {
-                alpha = (t * 3f).coerceIn(0f, 1f)
-                translationY = -(1f - t) * with(density) { 260.dp.toPx() }
-                translationX = sway * with(density) { 44.dp.toPx() }
-                rotationZ = sway * 14f
-            }
-            .shadow(18.dp, shape)
-            .clip(shape),
+                alpha = (t * 2.5f).coerceIn(0f, 1f)
+                val ease = 1f - (1f - t) * (1f - t) * (1f - t)
+                translationY = (1f - ease) * with(density) { 48.dp.toPx() }
+                scaleX = 0.82f + 0.18f * ease
+                scaleY = scaleX
+                rotationY = (1f - ease) * -28f
+                cameraDistance = 14f * density.density
+            },
     ) {
-        ThemedBookCover(item = book, contentDescription = null, modifier = Modifier.fillMaxSize())
+        Box(Modifier.fillMaxSize().shadow(24.dp, shape).clip(shape)) {
+            ThemedBookCover(item = book, contentDescription = null, modifier = Modifier.fillMaxSize())
+        }
+        val draw = ((t - 0.55f) / 0.45f).coerceIn(0f, 1f)
+        Canvas(Modifier.align(Alignment.BottomEnd).offset(x = 12.dp, y = 12.dp).size(52.dp)) {
+            val pop = 0.6f + 0.4f * draw
+            if (draw > 0f) drawCircle(ok, radius = size.minDimension / 2f * pop)
+            val p = androidx.compose.ui.graphics.Path().apply {
+                moveTo(size.width * 0.28f, size.height * 0.52f)
+                lineTo(size.width * 0.44f, size.height * 0.68f)
+                lineTo(size.width * 0.74f, size.height * 0.34f)
+            }
+            val measure = androidx.compose.ui.graphics.PathMeasure().apply { setPath(p, false) }
+            val out = androidx.compose.ui.graphics.Path()
+            measure.getSegment(0f, measure.length * draw, out, true)
+            drawPath(out, onOk, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 5.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round))
+        }
     }
 }
 
@@ -473,38 +496,23 @@ private class Particle(
     val round: Boolean,
 )
 
-/** About 70 small pieces in the theme's primary and tertiary tones, bursting up from behind the cover. */
+/** Three soft rings spread out from behind the cover, one after the other, and fade away. */
 @Composable
 private fun ConfettiLayer(progress: Float) {
-    val scheme = MaterialTheme.colorScheme
-    val palette = listOf(scheme.primary, scheme.tertiary, scheme.primaryContainer, scheme.tertiaryContainer, scheme.secondary)
-    val particles = remember {
-        val random = Random(7)
-        List(70) {
-            Particle(
-                angle = (-PI / 2 + (random.nextFloat() - 0.5f) * PI * 0.95).toFloat(),
-                speed = 0.55f + random.nextFloat() * 0.9f,
-                size = 5f + random.nextFloat() * 6f,
-                spin = random.nextFloat() * 6f,
-                colorIndex = random.nextInt(palette.size),
-                round = random.nextBoolean(),
-            )
-        }
-    }
+    val color = MaterialTheme.colorScheme.primary
     Canvas(Modifier.fillMaxSize()) {
         val origin = Offset(size.width / 2f, size.height * 0.30f)
-        val reach = size.height * 0.55f
-        val fade = (1f - progress * progress).coerceIn(0f, 1f)
-        particles.forEach { p ->
-            val dx = cos(p.angle) * p.speed * reach * progress
-            val dy = sin(p.angle) * p.speed * reach * progress + 0.9f * reach * progress * progress
-            val center = Offset(origin.x + dx, origin.y + dy)
-            val color = palette[p.colorIndex].copy(alpha = fade)
-            if (p.round) {
-                drawCircle(color, radius = p.size * density / 2f, center = center)
-            } else {
-                val side = p.size * density
-                drawRect(color, topLeft = Offset(center.x - side / 2f, center.y - side / 4f), size = Size(side, side / 2f))
+        val reach = size.maxDimension * 0.7f
+        repeat(3) { i ->
+            val local = ((progress - i * 0.18f) / 0.64f).coerceIn(0f, 1f)
+            if (local > 0f && local < 1f) {
+                val eased = 1f - (1f - local) * (1f - local)
+                drawCircle(
+                    color.copy(alpha = (1f - local) * 0.35f),
+                    radius = reach * eased,
+                    center = origin,
+                    style = androidx.compose.ui.graphics.drawscope.Stroke(width = (10f - i * 3f) * density),
+                )
             }
         }
     }

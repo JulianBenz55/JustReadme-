@@ -78,6 +78,11 @@ internal fun RanobeSyncSection(seriesName: String, unsorted: List<RecentFileItem
     var books by remember { mutableStateOf(emptyList<Remote>()) }
     var lang by remember { mutableStateOf(prefs.getString("lang:$seriesName", "en") ?: "en") }
     var title by remember { mutableStateOf(prefs.getString("title:$seriesName", "").orEmpty()) }
+    var auto by remember { mutableStateOf(prefs.getBoolean("auto:$seriesName", false)) }
+    var info by remember { mutableStateOf("") }
+    var tags by remember { mutableStateOf(emptyList<String>()) }
+    var related by remember { mutableStateOf(emptyList<String>()) }
+    var showInfo by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
 
@@ -92,6 +97,9 @@ internal fun RanobeSyncSection(seriesName: String, unsorted: List<RecentFileItem
         if (seriesId != 0 && token.isNotBlank()) task {
             val series = call(token, "/series/$seriesId").getJSONObject("series")
             title = series.optString("title", title)
+            info = series.optString("description").replace(Regex("\\[/?[a-z]+[^\\]]*\\]"), "")
+            series.optJSONArray("tags")?.let { arr -> tags = (0 until arr.length()).map { arr.getJSONObject(it).optString("name") }.filter { it.isNotEmpty() } }
+            series.optJSONArray("child_series")?.let { arr -> related = (0 until arr.length()).map { arr.getJSONObject(it).optString("title") }.filter { it.isNotEmpty() } }
             books = series.getJSONArray("books").remotes()
         }
     }
@@ -120,6 +128,10 @@ internal fun RanobeSyncSection(seriesName: String, unsorted: List<RecentFileItem
                         (seriesStarValue(seriesName, volumes)?.let { " · %.1f ★".format(it) } ?: ""),
                     style = MaterialTheme.typography.bodySmall,
                 )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Automatisch beim Beenden senden", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                    Switch(auto, { auto = it; prefs.edit().putBoolean("auto:$seriesName", it).apply() })
+                }
                 Text("Ich lese auf", style = MaterialTheme.typography.labelLarge)
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     ranobeLanguages.forEach { (code, label) ->
@@ -149,6 +161,14 @@ internal fun RanobeSyncSection(seriesName: String, unsorted: List<RecentFileItem
                     "Ersetzt vorhandene Einträge auf der Webseite (Notizen, Daten, Labels).",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error,
                 )
+                TextButton({ showInfo = !showInfo }) { Text(if (showInfo) "Reihen-Infos ausblenden" else "Reihen-Infos anzeigen") }
+                if (showInfo) {
+                    Text(info.ifBlank { "Keine Beschreibung vorhanden." }, style = MaterialTheme.typography.bodySmall, maxLines = 12, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                    if (tags.isNotEmpty()) Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        tags.take(20).forEach { SuggestionChip({}, { Text(it) }) }
+                    }
+                    if (related.isNotEmpty()) Text("Verwandt: " + related.joinToString(", "), style = MaterialTheme.typography.labelMedium)
+                }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     TextButton({ showVolumes = !showVolumes }, Modifier.weight(1f)) {
                         Text(if (showVolumes) "Zuordnung ausblenden" else "Zuordnung prüfen")
@@ -207,4 +227,25 @@ internal fun RanobeSyncSection(seriesName: String, unsorted: List<RecentFileItem
         },
         confirmButton = { TextButton({ connecting = false }) { Text("Schließen") } },
     )
+}
+
+/** Quietly sends a finished volume to RanobeDB; does nothing unless the series is linked and auto sync is on. */
+internal object RanobeAutoSync {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    fun volumeFinished(context: Context, book: RecentFileItem) {
+        val name = book.seriesName?.trim().orEmpty()
+        val prefs = context.getSharedPreferences("ranobedb", Context.MODE_PRIVATE)
+        val seriesId = prefs.getInt("series:$name", 0)
+        val token = prefs.getString("token", "").orEmpty()
+        if (name.isEmpty() || seriesId == 0 || token.isBlank() || !prefs.getBoolean("auto:$name", false)) return
+        scope.launch {
+            runCatching {
+                val index = (book.seriesIndex?.toInt() ?: return@runCatching) - 1 + prefs.getInt("offset:$name", 0)
+                val books = call(token, "/series/$seriesId").getJSONObject("series").getJSONArray("books")
+                val remote = books.getJSONObject(index).getInt("id")
+                call(token, "/user/book/$remote", entry("Finished", bookStars(book.bookId)?.toDouble()))
+            }
+        }
+    }
 }

@@ -94,11 +94,12 @@ object QuoteCardRenderer {
         bookTitle: String,
         cover: Bitmap?,
         template: QuoteCardTemplate,
+        blur: Float = 1f,
     ): Bitmap {
         val p = palette(template)
         val bitmap = Bitmap.createBitmap(WIDTH, HEIGHT, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
-        drawBackdrop(canvas, cover, p)
+        drawBackdrop(canvas, cover, p, blur)
 
         // Frosted glass panel.
         val panel = RectF(72f, 96f, WIDTH - 72f, HEIGHT - 96f)
@@ -192,7 +193,7 @@ object QuoteCardRenderer {
     private fun ellipsize(text: String, paint: TextPaint, width: Float): String =
         TextUtils.ellipsize(text, paint, width, TextUtils.TruncateAt.END).toString()
 
-    private fun drawBackdrop(canvas: Canvas, cover: Bitmap?, p: Palette) {
+    private fun drawBackdrop(canvas: Canvas, cover: Bitmap?, p: Palette, blur: Float) {
         val gradient = Paint().apply {
             shader = LinearGradient(0f, 0f, 0f, HEIGHT.toFloat(), p.backdropTop, p.backdropBottom, Shader.TileMode.CLAMP)
         }
@@ -200,8 +201,9 @@ object QuoteCardRenderer {
         if (cover != null && cover.width > 0 && cover.height > 0) {
             // Blur by scaling down to a few pixels and drawing back up with bilinear filtering; repeating
             // the step softens it further. This works on every API level without RenderScript or RenderEffect.
-            var small = Bitmap.createScaledBitmap(cover, 32, (32f * cover.height / cover.width).toInt().coerceAtLeast(16), true)
-            small = Bitmap.createScaledBitmap(small, 12, (12f * small.height / small.width).toInt().coerceAtLeast(8), true)
+            // blur 0 keeps the cover sharp, 1 is the strongest blur; the slider only changes the scaled width.
+            val width = (12f + (1f - blur.coerceIn(0f, 1f)) * (minOf(cover.width, 480) - 12f)).toInt().coerceAtLeast(12)
+            val small = Bitmap.createScaledBitmap(cover, width, (width.toFloat() * cover.height / cover.width).toInt().coerceAtLeast(8), true)
             val dst = RectF(0f, 0f, WIDTH.toFloat(), HEIGHT.toFloat())
             // Centre-crop to the card's aspect ratio.
             val targetRatio = WIDTH.toFloat() / HEIGHT
