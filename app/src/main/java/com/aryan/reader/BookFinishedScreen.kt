@@ -507,49 +507,19 @@ private class Particle(
     val round: Boolean,
 )
 
-/**
- * Light behind the cover: a soft halo, slowly turning rays and three rings. The cover covers the middle,
- * so everything seems to come out from underneath it.
- */
+/** Only a soft halo behind the cover that fades in and then breathes slowly; the cover hides its middle. */
 @Composable
 private fun GlowLayer(intro: Float, center: Offset) {
     val color = MaterialTheme.colorScheme.primary
-    val tertiary = MaterialTheme.colorScheme.tertiary
     val loop = rememberInfiniteTransition(label = "glow")
-    val turn by loop.animateFloat(0f, 360f, infiniteRepeatable(tween(36000, easing = LinearEasing)), label = "turn")
-    val breath by loop.animateFloat(0.92f, 1.08f, infiniteRepeatable(tween(3200, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "breath")
+    val breath by loop.animateFloat(0.94f, 1.06f, infiniteRepeatable(tween(3200, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "breath")
     Canvas(Modifier.fillMaxSize()) {
-        val reach = size.maxDimension * 0.75f
+        val radius = size.maxDimension * 0.42f * breath
         val eased = 1f - (1f - intro) * (1f - intro)
         drawCircle(
-            Brush.radialGradient(listOf(color.copy(alpha = 0.40f * eased), Color.Transparent), center, reach * 0.55f * breath),
-            radius = reach * 0.55f * breath,
+            Brush.radialGradient(listOf(color.copy(alpha = 0.38f * eased), Color.Transparent), center, radius),
+            radius = radius,
             center = center,
         )
-        val beams = 14
-        repeat(beams) { i ->
-            val angle = Math.toRadians((turn + i * 360.0 / beams))
-            val half = Math.toRadians(5.0)
-            val path = androidx.compose.ui.graphics.Path().apply {
-                moveTo(center.x, center.y)
-                lineTo(center.x + cos(angle - half).toFloat() * reach, center.y + sin(angle - half).toFloat() * reach)
-                lineTo(center.x + cos(angle + half).toFloat() * reach, center.y + sin(angle + half).toFloat() * reach)
-                close()
-            }
-            val tint = if (i % 2 == 0) color else tertiary
-            drawPath(path, Brush.radialGradient(listOf(tint.copy(alpha = 0.26f * eased), Color.Transparent), center, reach), alpha = 1f)
-        }
-        repeat(3) { i ->
-            val local = ((intro - i * 0.18f) / 0.64f).coerceIn(0f, 1f)
-            if (local > 0f && local < 1f) {
-                val spread = 1f - (1f - local) * (1f - local)
-                drawCircle(
-                    color.copy(alpha = (1f - local) * 0.4f),
-                    radius = reach * 0.8f * spread,
-                    center = center,
-                    style = androidx.compose.ui.graphics.drawscope.Stroke(width = (9f - i * 2.5f) * density),
-                )
-            }
-        }
     }
 }
