@@ -489,9 +489,9 @@ fun UnifiedLibraryScreen(
     val selectedTag = selectedTagId?.let { id -> uiState.allTags.find { it.id == id } }
     val vellumRepos = rememberVellumRepos()
     val seriesAssignments by remember(vellumRepos) { vellumRepos.tags.observeSeriesAssignments() }
-        .collectAsState(initial = emptyList())
+        .collectAsStateWithLifecycle(initialValue = emptyList())
     val seriesRows by remember(vellumRepos) { vellumRepos.series.observeSeries() }
-        .collectAsState(initial = emptyList())
+        .collectAsStateWithLifecycle(initialValue = emptyList())
     val seriesInfoByKey = remember(seriesRows) { seriesRows.associateBy { it.seriesKey } }
     // Volumes of one series are one playlist entry in a tag (unless the tag's own rule says otherwise).
     val tagSeriesView = remember(selectedTag, uiState.rawLibraryFiles, seriesInfoByKey, seriesAssignments) {

@@ -2,6 +2,7 @@
 
 package com.aryan.reader
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.aryan.reader.shared.ReaderSearchState as SearchState
 
 import com.aryan.reader.shared.AiDefinitionResult
@@ -361,7 +362,7 @@ fun AiDefinitionPopup(
     getAuthToken: suspend () -> String?
 ) {
     val ttsController = rememberTtsController()
-    val ttsState by ttsController.ttsState.collectAsState()
+    val ttsState by ttsController.ttsState.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val configuration = LocalConfiguration.current
     val maxPopupHeight = readerModalMaxHeightDp(

@@ -2,6 +2,7 @@
 
 package com.aryan.reader
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.aryan.reader.shared.SummarizationResult
 import com.aryan.reader.shared.spendableDisplayText
 
@@ -113,7 +114,7 @@ fun AiHubBottomSheet(
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var selectedTabIndex by remember { mutableIntStateOf(0) }
     val ttsController = rememberTtsController()
-    val ttsState by ttsController.ttsState.collectAsState()
+    val ttsState by ttsController.ttsState.collectAsStateWithLifecycle()
 
     LaunchedEffect(currentChapterIndex) {
         onClearSummary()

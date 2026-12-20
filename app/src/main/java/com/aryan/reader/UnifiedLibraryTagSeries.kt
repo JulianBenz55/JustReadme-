@@ -17,6 +17,7 @@
  */
 package com.aryan.reader
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import android.content.Context
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -303,8 +304,8 @@ internal fun SeriesManageDialog(
     val repos = rememberVellumRepos()
     val scope = rememberCoroutineScope()
     val key = remember(seriesName) { seriesKeyOf(seriesName) }
-    val assignments by remember(repos) { repos.tags.observeSeriesAssignments() }.collectAsState(initial = emptyList())
-    val seriesList by remember(repos) { repos.series.observeSeries() }.collectAsState(initial = emptyList())
+    val assignments by remember(repos) { repos.tags.observeSeriesAssignments() }.collectAsStateWithLifecycle(initialValue = emptyList())
+    val seriesList by remember(repos) { repos.series.observeSeries() }.collectAsStateWithLifecycle(initialValue = emptyList())
     val info = seriesList.firstOrNull { it.seriesKey == key }
 
     var countText by remember(key, info?.knownVolumeCount) { mutableStateOf(info?.knownVolumeCount?.toString().orEmpty()) }
@@ -417,7 +418,7 @@ internal fun AddSeriesToTagDialog(
 ) {
     val repos = rememberVellumRepos()
     val scope = rememberCoroutineScope()
-    val assignments by remember(repos) { repos.tags.observeSeriesAssignments() }.collectAsState(initial = emptyList())
+    val assignments by remember(repos) { repos.tags.observeSeriesAssignments() }.collectAsStateWithLifecycle(initialValue = emptyList())
     val taken = assignments.filter { it.tagId == tag.id && !it.isAutomatic }.map { it.seriesKey }.toSet()
     val candidates = remember(libraryBooks, taken) {
         libraryBooks

@@ -376,8 +376,8 @@
         </service>
 
         <receiver
-            android:name="com.aryan.reader.ReaderWidgetProvider"
-            android:exported="false">
+            android:name="com.aryan.reader.ReaderWidgetReceiver"
+            android:exported="true">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
