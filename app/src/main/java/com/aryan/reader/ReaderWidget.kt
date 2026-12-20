@@ -1,6 +1,18 @@
 package com.aryan.reader
 
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import androidx.glance.Image
+import androidx.glance.ImageProvider
+import androidx.glance.layout.Alignment
+import androidx.glance.layout.Box
+import androidx.glance.layout.ContentScale
+import androidx.glance.layout.Row
+import androidx.glance.layout.fillMaxHeight
+import androidx.glance.layout.size
+import androidx.glance.layout.width
+import com.aryan.reader.data.RecentFileItem
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.glance.GlanceId
@@ -32,53 +44,96 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 
-private class WidgetData(val title: String, val goalText: String, val progress: Float)
+private class WidgetData(
+    val title: String,
+    val author: String,
+    val progress: Int,
+    val cover: Bitmap?,
+    val goalText: String,
+    val goalProgress: Float,
+)
+
+private fun loadCover(path: String?): Bitmap? {
+    if (path.isNullOrBlank()) return null
+    return runCatching {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(path, bounds)
+        val sample = (bounds.outWidth / 260).coerceAtLeast(1)
+        BitmapFactory.decodeFile(path, BitmapFactory.Options().apply { inSampleSize = sample })
+    }.getOrNull()
+}
 
 private fun loadData(context: Context): WidgetData {
-    val title = context.getSharedPreferences("reader_widget", Context.MODE_PRIVATE).getString("title", null)
+    val book = context.getSharedPreferences("reader_widget", Context.MODE_PRIVATE)
     ReadingStatsStore.init(context)
     val snapshot = ReadingStatsStore.state.value
     val today = snapshot.days[LocalDate.now()]
     val goal = snapshot.goal
-    if (!goal.isActive) return WidgetData(title ?: "Buch öffnen", "Kein Tagesziel gesetzt", 0f)
     val time = goal.type == ReadingGoalType.TIME
     val done = if (time) ((today?.seconds ?: 0L) / 60).toInt() else today?.pages ?: 0
     return WidgetData(
-        title ?: "Buch öffnen",
-        "Tagesziel: $done / ${goal.target} " + if (time) "Min." else "Seiten",
-        (done / goal.target.toFloat()).coerceIn(0f, 1f),
+        title = book.getString("title", null) ?: "Noch kein Buch geöffnet",
+        author = book.getString("author", "").orEmpty(),
+        progress = book.getInt("progress", 0),
+        cover = loadCover(book.getString("cover", null)),
+        goalText = if (goal.isActive) "Tagesziel  $done / ${goal.target} " + if (time) "Min." else "Seiten" else "Kein Tagesziel gesetzt",
+        goalProgress = if (goal.isActive) (done / goal.target.toFloat()).coerceIn(0f, 1f) else 0f,
     )
 }
 
-/** Home screen widget in Glance: last opened book and today's goal, in the phone's Material You colours. */
+/** Home screen widget in Glance: a continue-reading card with cover, like the start screen, plus today's goal. */
 class ReaderWidget : GlanceAppWidget() {
     override suspend fun provideGlance(context: Context, id: GlanceId) {
-        val data = runCatching { loadData(context) }.getOrDefault(WidgetData("Buch öffnen", "", 0f))
+        val data = runCatching { loadData(context) }.getOrDefault(WidgetData("Buch öffnen", "", 0, null, "", 0f))
         val launch = context.packageManager.getLaunchIntentForPackage(context.packageName)
         provideContent {
             GlanceTheme {
-                Column(
+                Row(
                     GlanceModifier.fillMaxSize()
-                        .background(GlanceTheme.colors.widgetBackground)
+                        .background(GlanceTheme.colors.primaryContainer)
                         .cornerRadius(28.dp)
-                        .padding(16.dp)
+                        .padding(14.dp)
                         .let { if (launch != null) it.clickable(actionStartActivity(launch)) else it },
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text("Weiterlesen", style = TextStyle(color = GlanceTheme.colors.primary, fontSize = 12.sp, fontWeight = FontWeight.Medium))
-                    Text(
-                        data.title,
-                        maxLines = 2,
-                        style = TextStyle(color = GlanceTheme.colors.onSurface, fontSize = 16.sp, fontWeight = FontWeight.Bold),
-                    )
-                    Spacer(GlanceModifier.defaultWeight())
-                    Text(data.goalText, style = TextStyle(color = GlanceTheme.colors.onSurfaceVariant, fontSize = 12.sp))
-                    Spacer(GlanceModifier.height(6.dp))
-                    LinearProgressIndicator(
-                        progress = data.progress,
-                        modifier = GlanceModifier.fillMaxWidth(),
-                        color = GlanceTheme.colors.primary,
-                        backgroundColor = GlanceTheme.colors.secondaryContainer,
-                    )
+                    val coverModifier = GlanceModifier.size(78.dp, 117.dp).cornerRadius(16.dp)
+                    if (data.cover != null) {
+                        Image(ImageProvider(data.cover), null, coverModifier, ContentScale.Crop)
+                    } else {
+                        Box(coverModifier.background(GlanceTheme.colors.secondaryContainer), contentAlignment = Alignment.Center) {
+                            Text("📖", style = TextStyle(fontSize = 28.sp))
+                        }
+                    }
+                    Spacer(GlanceModifier.width(14.dp))
+                    Column(GlanceModifier.fillMaxHeight().defaultWeight()) {
+                        Text("WEITERLESEN", style = TextStyle(color = GlanceTheme.colors.primary, fontSize = 11.sp, fontWeight = FontWeight.Bold))
+                        Text(
+                            data.title,
+                            maxLines = 2,
+                            style = TextStyle(color = GlanceTheme.colors.onPrimaryContainer, fontSize = 16.sp, fontWeight = FontWeight.Bold),
+                        )
+                        if (data.author.isNotBlank()) {
+                            Text(data.author, maxLines = 1, style = TextStyle(color = GlanceTheme.colors.onPrimaryContainer, fontSize = 12.sp))
+                        }
+                        Spacer(GlanceModifier.defaultWeight())
+                        Text("${data.progress} % gelesen", style = TextStyle(color = GlanceTheme.colors.onPrimaryContainer, fontSize = 11.sp))
+                        Spacer(GlanceModifier.height(3.dp))
+                        LinearProgressIndicator(
+                            progress = data.progress / 100f,
+                            modifier = GlanceModifier.fillMaxWidth(),
+                            color = GlanceTheme.colors.primary,
+                            backgroundColor = GlanceTheme.colors.surface,
+                        )
+                        Spacer(GlanceModifier.height(8.dp))
+                        Text(data.goalText, style = TextStyle(color = GlanceTheme.colors.onPrimaryContainer, fontSize = 11.sp))
+                        Spacer(GlanceModifier.height(3.dp))
+                        LinearProgressIndicator(
+                            progress = data.goalProgress,
+                            modifier = GlanceModifier.fillMaxWidth(),
+                            color = GlanceTheme.colors.tertiary,
+                            backgroundColor = GlanceTheme.colors.surface,
+                        )
+                    }
                 }
             }
         }
@@ -93,9 +148,17 @@ class ReaderWidgetReceiver : GlanceAppWidgetReceiver() {
 object ReaderWidgetProvider {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
-    fun rememberBook(context: Context, title: String) {
-        context.applicationContext.getSharedPreferences("reader_widget", Context.MODE_PRIVATE).edit().putString("title", title).apply()
-        refresh(context)
+    /** Stores what the start screen shows as "continue reading" and redraws the widget when it changed. */
+    fun sync(context: Context, book: RecentFileItem?) {
+        if (book == null) return
+        val app = context.applicationContext
+        app.getSharedPreferences("reader_widget", Context.MODE_PRIVATE).edit()
+            .putString("title", book.title ?: book.displayName)
+            .putString("author", book.author.orEmpty())
+            .putInt("progress", (book.progressPercentage ?: 0f).toInt().coerceIn(0, 100))
+            .putString("cover", book.coverImagePath)
+            .apply()
+        refresh(app)
     }
 
     fun refresh(context: Context) {

@@ -206,7 +206,7 @@ private fun HubScreen(prefs: SharedPreferences, library: List<RecentFileItem>, o
                                 val progress by animateFloatAsState(s.owned / s.total.coerceAtLeast(1).toFloat(), tween(900), label = "progress")
                                 HubCard(s.cover?.let { File(it) }, s.name, Modifier.animateItem()) {
                                     Text("${s.owned} von ${s.total} Bänden in deiner Bibliothek", style = MaterialTheme.typography.bodySmall)
-                                    LinearProgressIndicator({ progress.coerceIn(0f, 1f) }, Modifier.fillMaxWidth())
+                                    com.aryan.reader.designsystem.VellumProgressIndicator(progress)
                                     s.next?.let { Chip(dateText(it)) }
                                 }
                             }
@@ -222,7 +222,9 @@ private fun HubScreen(prefs: SharedPreferences, library: List<RecentFileItem>, o
                             else -> items(hub.fresh.distinctBy { it.id }, key = { it.id }) { VolumeCard(it, Modifier.animateItem()) }
                         }
                         val empty = listOf(hub.series.isEmpty(), hub.upcoming.isEmpty(), hub.fresh.isEmpty())[page]
-                        if (empty && !loading) item { Text("Hier gibt es noch nichts.") }
+                        if (empty && !loading) item {
+                            com.aryan.reader.designsystem.VellumEmptyState(Icons.Default.Star, "Hier gibt es noch nichts", "Verbundene Reihen erscheinen hier, sobald es Neuigkeiten gibt.")
+                        }
                     }
                 }
             }
@@ -246,23 +248,5 @@ private fun VolumeCard(volume: Volume, modifier: Modifier) {
 }
 
 @Composable
-private fun HubCard(image: Any?, title: String, modifier: Modifier, details: @Composable ColumnScope.() -> Unit) {
-    var shown by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(Unit) { shown = true }
-    val scale by animateFloatAsState(if (shown) 1f else 0.9f, spring(dampingRatio = 0.6f), label = "appear")
-    ElevatedCard(shape = RoundedCornerShape(28.dp), modifier = modifier.fillMaxWidth()) {
-        Row(Modifier.padding(12.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            Surface(color = MaterialTheme.colorScheme.secondaryContainer, shape = RoundedCornerShape(16.dp)) {
-                AsyncImage(
-                    image, null,
-                    Modifier.size((84 * scale).dp, (124 * scale).dp).clip(RoundedCornerShape(16.dp)),
-                    contentScale = ContentScale.Crop,
-                )
-            }
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 3, overflow = TextOverflow.Ellipsis)
-                details()
-            }
-        }
-    }
-}
+private fun HubCard(image: Any?, title: String, modifier: Modifier, details: @Composable ColumnScope.() -> Unit) =
+    com.aryan.reader.designsystem.VellumBookCard(image, title, modifier, content = details)

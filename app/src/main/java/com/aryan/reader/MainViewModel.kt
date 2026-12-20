@@ -7975,7 +7975,6 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
         FinishedBooksRegistry.remove(bookId)
         val openBookStartTime = System.currentTimeMillis()
         ReaderPerfLog.d("FileOpen start bookId=$bookId type=$type")
-        runCatching { ReaderWidgetProvider.rememberBook(appContext, originalDisplayName ?: "") }
         Timber.tag("FileOpenPerf")
             .d("[$bookId] openBook START | type=$type | displayName=$originalDisplayName")
         if (type in PDF_VIEWER_FILE_TYPES) {

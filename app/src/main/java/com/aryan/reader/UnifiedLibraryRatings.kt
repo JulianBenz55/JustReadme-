@@ -73,7 +73,7 @@ private fun rankedSeries(books: List<RecentFileItem>) = books
             volumes.sortedBy { it.seriesIndex ?: Double.MAX_VALUE }.mapNotNull { it.coverImagePath }.take(3))
     }
 
-private val Gold = Color(0xFFE0A100)
+private val Gold = com.aryan.reader.designsystem.VellumColors.Rating
 
 @Composable
 internal fun TagCard(
@@ -87,11 +87,11 @@ internal fun TagCard(
 ) {
     val source = remember { MutableInteractionSource() }
     val pressed by source.collectIsPressedAsState()
-    val scale by animateFloatAsState(if (pressed) 0.96f else 1f, spring(dampingRatio = 0.5f), label = "press")
+    val scale by animateFloatAsState(if (pressed) 0.96f else 1f, com.aryan.reader.designsystem.VellumMotion.bouncy(), label = "press")
     Surface(
         onClick = onClick,
         interactionSource = source,
-        shape = RoundedCornerShape(24.dp),
+        shape = com.aryan.reader.designsystem.VellumShapes.Large,
         color = MaterialTheme.colorScheme.surfaceContainerLow,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
         modifier = modifier.fillMaxWidth().graphicsLayer { scaleX = scale; scaleY = scale },

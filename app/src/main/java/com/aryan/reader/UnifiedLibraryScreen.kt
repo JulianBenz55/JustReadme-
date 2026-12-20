@@ -472,6 +472,8 @@ fun UnifiedLibraryScreen(
     val continueReading = remember(uiState.rawLibraryFiles) {
         findContinueReadingBook(uiState.rawLibraryFiles)
     }
+    val widgetContext = LocalContext.current
+    LaunchedEffect(continueReading?.bookId, continueReading?.progressPercentage) { ReaderWidgetProvider.sync(widgetContext, continueReading) }
     val advancedFilterCount = uiState.libraryFilters.activeFilterCount()
     val selectedItems = uiState.contextualActionItems
 
