@@ -24,7 +24,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.*
@@ -331,7 +330,7 @@ private fun HubScreen(prefs: SharedPreferences, onClose: () -> Unit) {
             },
             bottomBar = {
                 if (detail == null && genre == null) NavigationBar {
-                    listOf("Übersicht" to Icons.Default.Home, "Kalender" to Icons.Default.Notifications, "Neu" to Icons.Default.Star).forEachIndexed { i, (label, icon) ->
+                    listOf("Übersicht" to Icons.Default.Home, "Kalender" to RanobeCalendarIcon, "Neu" to Icons.Default.Star).forEachIndexed { i, (label, icon) ->
                         NavigationBarItem(page == i, { page = i }, { Icon(icon, label) }, label = { Text(label) })
                     }
                 }

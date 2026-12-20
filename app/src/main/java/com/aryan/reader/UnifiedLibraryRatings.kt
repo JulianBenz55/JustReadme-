@@ -83,7 +83,7 @@ private val Gold = com.aryan.reader.designsystem.VellumColors.Rating
 internal fun RatingsEntry(books: List<RecentFileItem>) {
     var open by rememberSaveable { mutableStateOf(false) }
     val rated = rankedBooks(books)
-    TagCard(Icons.Default.Star, Gold, "Bewertungen", onClick = { open = true }) {
+    VellumTagCard(Icons.Default.Star, Gold, "Bewertungen", onClick = { open = true }) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             val average = if (rated.isEmpty()) "–" else "%.1f".format(Locale.GERMANY, rated.map { it.rating }.average())
             VellumPill("★ $average Schnitt")

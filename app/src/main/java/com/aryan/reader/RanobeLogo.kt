@@ -20,3 +20,13 @@ internal val RanobeLogo: ImageVector by lazy {
         shape(0xFFCDCEDD, 40f to 4f, 48f to 4f, 48f to 44f, 40f to 44f)
     }.build()
 }
+
+/** Calendar symbol for the RanobeDB navigation bar. */
+internal val RanobeCalendarIcon: ImageVector by lazy {
+    ImageVector.Builder("RanobeCalendar", 24.dp, 24.dp, 24f, 24f).addPath(
+        androidx.compose.ui.graphics.vector.PathParser()
+            .parsePathString("M19,4h-1V2h-2v2H8V2H6v2H5C3.9,4 3,4.9 3,6v14c0,1.1 0.9,2 2,2h14c1.1,0 2,-0.9 2,-2V6C21,4.9 20.1,4 19,4zM19,20H5V10h14V20z")
+            .toNodes(),
+        fill = SolidColor(Color.Black),
+    ).build()
+}
