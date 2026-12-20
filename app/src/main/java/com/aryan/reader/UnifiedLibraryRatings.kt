@@ -40,6 +40,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextOverflow
 import java.util.Locale
+import com.aryan.reader.designsystem.*
 import kotlin.math.roundToInt
 
 private const val SERIES_PREFIX = "series:"
@@ -75,46 +76,7 @@ private fun rankedSeries(books: List<RecentFileItem>) = books
 
 private val Gold = com.aryan.reader.designsystem.VellumColors.Rating
 
-@Composable
-internal fun TagCard(
-    icon: ImageVector,
-    tint: Color,
-    title: String,
-    modifier: Modifier = Modifier,
-    onClick: () -> Unit,
-    trailing: @Composable RowScope.() -> Unit = { Icon(Icons.Default.ChevronRight, null) },
-    details: @Composable ColumnScope.() -> Unit,
-) {
-    val source = remember { MutableInteractionSource() }
-    val pressed by source.collectIsPressedAsState()
-    val scale by animateFloatAsState(if (pressed) 0.96f else 1f, com.aryan.reader.designsystem.VellumMotion.bouncy(), label = "press")
-    Surface(
-        onClick = onClick,
-        interactionSource = source,
-        shape = com.aryan.reader.designsystem.VellumShapes.Large,
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
-        modifier = modifier.fillMaxWidth().graphicsLayer { scaleX = scale; scaleY = scale },
-    ) {
-        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(48.dp).background(tint.copy(alpha = 0.16f), CircleShape), Alignment.Center) {
-                Icon(icon, null, tint = tint)
-            }
-            Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
-                Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                details()
-            }
-            trailing()
-        }
-    }
-}
 
-@Composable
-private fun Pill(text: String) {
-    Surface(shape = RoundedCornerShape(8.dp), border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant), color = Color.Transparent) {
-        Text(text, Modifier.padding(horizontal = 8.dp, vertical = 3.dp), style = MaterialTheme.typography.labelMedium)
-    }
-}
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -124,44 +86,21 @@ internal fun RatingsEntry(books: List<RecentFileItem>) {
     TagCard(Icons.Default.Star, Gold, "Bewertungen", onClick = { open = true }) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             val average = if (rated.isEmpty()) "–" else "%.1f".format(Locale.GERMANY, rated.map { it.rating }.average())
-            Pill("★ $average Schnitt")
-            Pill("${rated.size} Bücher")
-            Pill("${rankedSeries(books).size} Reihen")
+            VellumPill("★ $average Schnitt")
+            VellumPill("${rated.size} Bücher")
+            VellumPill("${rankedSeries(books).size} Reihen")
         }
     }
     if (open) RatingsDialog(books) { open = false }
 }
 
-@Composable
-private fun Covers(paths: List<String>) {
-    var fanned by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { fanned = true }
-    val spread by animateFloatAsState(if (fanned) 1f else 0f, spring(dampingRatio = 0.55f, stiffness = 200f), label = "fan")
-    Box(Modifier.width(if (paths.size > 1) 104.dp else 72.dp).height(108.dp)) {
-        val shown = paths.ifEmpty { listOf("") }
-        shown.indices.reversed().forEach { i ->
-            Surface(
-                shape = RoundedCornerShape(10.dp),
-                shadowElevation = 4.dp,
-                color = MaterialTheme.colorScheme.secondaryContainer,
-                modifier = Modifier.size(72.dp, 108.dp).graphicsLayer {
-                    translationX = 16.dp.toPx() * i * spread
-                    rotationZ = 4f * i * spread
-                },
-            ) {
-                if (shown[i].isEmpty()) Box(contentAlignment = Alignment.Center) { Icon(Icons.Default.Star, null) }
-                else AsyncImage(File(shown[i]), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-            }
-        }
-    }
-}
 
 @Composable
 private fun RankCard(rank: Int, entry: RankedEntry, modifier: Modifier) {
     val context = LocalContext.current
     Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainerLow, modifier = modifier.fillMaxWidth()) {
         Row(Modifier.padding(12.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            Covers(entry.covers)
+            VellumCoverFan(entry.covers)
             Column(Modifier.weight(1f)) {
                 Text("#$rank", color = if (rank <= 3) Gold else MaterialTheme.colorScheme.outline, style = MaterialTheme.typography.labelLarge)
                 Text(entry.title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -170,19 +109,9 @@ private fun RankCard(rank: Int, entry: RankedEntry, modifier: Modifier) {
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                Row {
-                    (1..5).forEach { n ->
-                        val filled = n <= entry.rating.roundToInt()
-                        val pop by animateFloatAsState(if (filled) 1f else 0.8f, spring(dampingRatio = 0.35f), label = "star")
-                        val color by animateColorAsState(if (filled) Gold else MaterialTheme.colorScheme.outlineVariant, label = "color")
-                        Icon(
-                            Icons.Default.Star, "$n Sterne", tint = color,
-                            modifier = Modifier.size(32.dp).clip(CircleShape).clickable {
-                                val old = currentReview(entry.key)
-                                BookReviewStore.save(context, entry.key, old?.id, n, old?.text.orEmpty())
-                            }.padding(3.dp).graphicsLayer { scaleX = pop; scaleY = pop },
-                        )
-                    }
+                VellumStarRow(entry.rating.roundToInt()) { n ->
+                    val old = currentReview(entry.key)
+                    BookReviewStore.save(context, entry.key, old?.id, n, old?.text.orEmpty())
                 }
                 if (entry.manual) AssistChip(
                     onClick = {
@@ -243,21 +172,7 @@ internal fun SeriesStars(name: String, volumes: List<RecentFileItem>, modifier: 
     val value = currentReview(SERIES_PREFIX + key)?.rating?.toDouble()
         ?: ratings.takeIf { it.isNotEmpty() }?.average() ?: return
     val shown by animateFloatAsState(value.toFloat(), spring(stiffness = 120f), label = "seriesStars")
-    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
-        (0..4).forEach { i ->
-            // Partial fill, so that 3.5 really shows three and a half stars.
-            Box(Modifier.size(18.dp)) {
-                Icon(Icons.Default.Star, null, Modifier.fillMaxSize(), MaterialTheme.colorScheme.outlineVariant)
-                Icon(
-                    Icons.Default.Star, null,
-                    Modifier.fillMaxSize().drawWithContent {
-                        clipRect(right = size.width * (shown - i).coerceIn(0f, 1f)) { this@drawWithContent.drawContent() }
-                    },
-                    Gold,
-                )
-            }
-        }
-    }
+    VellumPartialStars(shown, modifier)
 }
 
 internal fun bookStars(bookId: String): Int? = currentReview(bookId)?.rating
@@ -265,14 +180,7 @@ internal fun bookStars(bookId: String): Int? = currentReview(bookId)?.rating
 /** Small "★ 4" badge for covers; bottom left, because the finished check sits bottom right. */
 @Composable
 internal fun StarBadge(bookId: String, modifier: Modifier = Modifier) {
-    val stars = bookStars(bookId) ?: return
-    Row(
-        modifier.padding(3.dp).background(Color.Black.copy(alpha = 0.72f), CircleShape).padding(horizontal = 5.dp, vertical = 1.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(Icons.Default.Star, "$stars Sterne", Modifier.size(11.dp), Gold)
-        Text("$stars", Modifier.padding(start = 2.dp), Color.White, style = MaterialTheme.typography.labelSmall)
-    }
+    bookStars(bookId)?.let { VellumStarBadge(it, modifier) }
 }
 
 /** Series rating as shown in the app: own rating first, else the average of the rated volumes. */

@@ -81,7 +81,7 @@ fun VellumBookCard(
         Row(Modifier.padding(VellumSpacing.M), horizontalArrangement = Arrangement.spacedBy(VellumSpacing.M + 2.dp)) {
             Surface(color = MaterialTheme.colorScheme.secondaryContainer, shape = VellumShapes.Cover) {
                 AsyncImage(
-                    (cover as? String)?.takeIf { !it.startsWith("http") }?.let { File(it) } ?: cover, null,
+                    (cover as? String)?.takeIf { it.startsWith("/") }?.let { File(it) } ?: cover, null,
                     Modifier.size((84 * scale).dp, (124 * scale).dp).clip(VellumShapes.Cover),
                     contentScale = ContentScale.Crop,
                 )

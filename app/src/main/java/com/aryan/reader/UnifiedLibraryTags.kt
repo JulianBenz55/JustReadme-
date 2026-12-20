@@ -17,6 +17,7 @@
  */
 package com.aryan.reader
 
+import com.aryan.reader.designsystem.VellumTagCard
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.foundation.clickable
@@ -408,7 +409,7 @@ internal fun UnifiedTagsSection(
         item(key = "ratings_entry") { RatingsEntry(books) }
 
         item(key = "tracking_settings_entry") {
-            TagCard(
+            VellumTagCard(
                 Icons.Default.Settings, MaterialTheme.colorScheme.primary,
                 stringResource(R.string.tracking_settings_title), onClick = onOpenTrackingSettings,
             ) {
@@ -523,7 +524,7 @@ private fun TagOverviewRow(
     modifier: Modifier = Modifier,
 ) {
     val tint = tag.color?.let { Color(it) } ?: MaterialTheme.colorScheme.primary
-    TagCard(tag.displayIcon(), tint, tag.name, modifier, onClick, trailing = {
+    VellumTagCard(tag.displayIcon(), tint, tag.name, modifier, onClick, trailing = {
         Surface(shape = RoundedCornerShape(50), color = tint.copy(alpha = if (count > 0) 0.9f else 0.14f)) {
             androidx.compose.animation.AnimatedContent(count, label = "count") { value ->
                 Text(

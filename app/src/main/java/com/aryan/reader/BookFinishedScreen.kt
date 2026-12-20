@@ -1,5 +1,7 @@
 package com.aryan.reader
 
+import com.aryan.reader.designsystem.VellumCheckBadge
+import com.aryan.reader.designsystem.VellumGlowHalo
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -188,9 +190,11 @@ private fun FinishedContent(
     val existing = remember(book.bookId) { BookReviewStore.reviews[book.bookId].orEmpty().firstOrNull() }
     var rating by remember { mutableIntStateOf(existing?.rating ?: 0) }
     LaunchedEffect(rating) {
-        kotlinx.coroutines.delay(1500) // waits for the last tap on the stars
+        kotlinx.coroutines.delay(1200) // waits for the last tap on the stars
         RanobeAutoSync.volumeFinished(context, book)
     }
+    // Leaving the screen early cancels the delay above, so send once more on the way out.
+    DisposableEffect(Unit) { onDispose { RanobeAutoSync.volumeFinished(context, book) } }
     var note by remember { mutableStateOf(existing?.text.orEmpty()) }
     var noteOpen by remember { mutableStateOf(!existing?.text.isNullOrBlank()) }
     var reviewId by remember { mutableStateOf(existing?.id) }
@@ -243,7 +247,7 @@ private fun FinishedContent(
             )
         }
 
-        if (!calm && !eInk && coverCenter != Offset.Unspecified) GlowLayer(confetti.value, coverCenter)
+        if (!calm && !eInk && coverCenter != Offset.Unspecified) VellumGlowHalo(confetti.value, coverCenter)
 
         Column(
             Modifier
@@ -392,20 +396,7 @@ private fun FeatherCover(book: RecentFileItem, t: Float, positioned: Modifier = 
         Box(Modifier.fillMaxSize().shadow(24.dp, shape).clip(shape)) {
             ThemedBookCover(item = book, contentDescription = null, modifier = Modifier.fillMaxSize())
         }
-        val draw = ((t - 0.55f) / 0.45f).coerceIn(0f, 1f)
-        Canvas(Modifier.align(Alignment.BottomEnd).offset(x = 12.dp, y = 12.dp).size(52.dp)) {
-            val pop = 0.6f + 0.4f * draw
-            if (draw > 0f) drawCircle(ok, radius = size.minDimension / 2f * pop)
-            val p = androidx.compose.ui.graphics.Path().apply {
-                moveTo(size.width * 0.28f, size.height * 0.52f)
-                lineTo(size.width * 0.44f, size.height * 0.68f)
-                lineTo(size.width * 0.74f, size.height * 0.34f)
-            }
-            val measure = androidx.compose.ui.graphics.PathMeasure().apply { setPath(p, false) }
-            val out = androidx.compose.ui.graphics.Path()
-            measure.getSegment(0f, measure.length * draw, out, true)
-            drawPath(out, onOk, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 5.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round))
-        }
+        VellumCheckBadge(((t - 0.55f) / 0.45f).coerceIn(0f, 1f), Modifier.align(Alignment.BottomEnd).offset(x = 12.dp, y = 12.dp).size(52.dp))
     }
 }
 
@@ -508,18 +499,3 @@ private class Particle(
 )
 
 /** Only a soft halo behind the cover that fades in and then breathes slowly; the cover hides its middle. */
-@Composable
-private fun GlowLayer(intro: Float, center: Offset) {
-    val color = MaterialTheme.colorScheme.primary
-    val loop = rememberInfiniteTransition(label = "glow")
-    val breath by loop.animateFloat(0.94f, 1.06f, infiniteRepeatable(tween(3200, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "breath")
-    Canvas(Modifier.fillMaxSize()) {
-        val radius = size.maxDimension * 0.42f * breath
-        val eased = 1f - (1f - intro) * (1f - intro)
-        drawCircle(
-            Brush.radialGradient(listOf(color.copy(alpha = 0.38f * eased), Color.Transparent), center, radius),
-            radius = radius,
-            center = center,
-        )
-    }
-}

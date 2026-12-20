@@ -28,6 +28,31 @@ import kotlin.math.roundToInt
 
 private const val BASE = "https://ranobedb.org/api/v0"
 
+internal class RemoteVolume(val id: Int, val title: String, val number: Int, val special: Boolean)
+
+private val specialTitle = Regex("(?i)\\b(SP|side stor(y|ies)|spin-?off|short stor(y|ies)|anthology|gaiden|fan ?book|guide ?book|special)\\b")
+private val specialName = Regex("(?i)\\b(SP|side|spin|special|extra|gaiden)\\b")
+private val volumeNumber = Regex("(?i)(?:volume|vol\\.?|band|#)\\s*(\\d+)")
+
+/** RanobeDB mixes spin-offs ("SP") into the main series, so normal and special volumes are numbered separately. */
+internal fun parseVolumes(books: JSONArray): List<RemoteVolume> {
+    val raw = (0 until books.length()).map { books.getJSONObject(it).let { o -> o.getInt("id") to o.optString("title") } }
+    val special = raw.map { specialTitle.containsMatchIn(it.second) }
+    fun group(flag: Boolean): List<RemoteVolume> {
+        var position = 0
+        return raw.indices.filter { special[it] == flag }.map {
+            position++
+            RemoteVolume(raw[it].first, raw[it].second, volumeNumber.find(raw[it].second)?.groupValues?.get(1)?.toIntOrNull() ?: position, flag)
+        }
+    }
+    return group(false) + group(true)
+}
+
+internal fun isSpecialName(name: String) = specialName.containsMatchIn(name)
+
+internal fun matchVolume(volumes: List<RemoteVolume>, localName: String, number: Int, offset: Int): RemoteVolume? =
+    volumes.filter { it.special == isSpecialName(localName) }.ifEmpty { volumes }.firstOrNull { it.number == number + offset }
+
 private class Remote(val id: Int, val title: String)
 
 internal suspend fun call(token: String, path: String, body: JSONObject? = null): JSONObject = withContext(Dispatchers.IO) {
@@ -75,7 +100,7 @@ internal fun RanobeSyncSection(seriesName: String, unsorted: List<RecentFileItem
     var offset by remember { mutableStateOf(prefs.getInt("offset:$seriesName", 0)) }
     var query by remember { mutableStateOf(seriesName) }
     var results by remember { mutableStateOf(emptyList<Remote>()) }
-    var books by remember { mutableStateOf(emptyList<Remote>()) }
+    var books by remember { mutableStateOf(emptyList<RemoteVolume>()) }
     var lang by remember { mutableStateOf(prefs.getString("lang:$seriesName", "en") ?: "en") }
     var title by remember { mutableStateOf(prefs.getString("title:$seriesName", "").orEmpty()) }
     var auto by remember { mutableStateOf(prefs.getBoolean("auto:$seriesName", false)) }
@@ -100,14 +125,14 @@ internal fun RanobeSyncSection(seriesName: String, unsorted: List<RecentFileItem
             info = series.optString("description").replace(Regex("\\[/?[a-z]+[^\\]]*\\]"), "")
             series.optJSONArray("tags")?.let { arr -> tags = (0 until arr.length()).map { arr.getJSONObject(it).optString("name") }.filter { it.isNotEmpty() } }
             series.optJSONArray("child_series")?.let { arr -> related = (0 until arr.length()).map { arr.getJSONObject(it).optString("title") }.filter { it.isNotEmpty() } }
-            books = series.getJSONArray("books").remotes()
+            books = parseVolumes(series.getJSONArray("books"))
         }
     }
 
     // Only finished or rated volumes are sent, so nothing else on the site is touched.
     val matches = volumes.mapIndexedNotNull { i, volume ->
         val number = volume.seriesIndex?.toInt() ?: (i + 1)
-        val remote = books.getOrNull(number - 1 + offset) ?: return@mapIndexedNotNull null
+        val remote = matchVolume(books, seriesName, number, offset) ?: return@mapIndexedNotNull null
         if (volume.isRead() || bookStars(volume.bookId) != null) volume to remote else null
     }
 
@@ -140,6 +165,7 @@ internal fun RanobeSyncSection(seriesName: String, unsorted: List<RecentFileItem
                 }
                 if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
                 if (message.isNotEmpty()) Text(message, color = MaterialTheme.colorScheme.primary)
+                prefs.getString("last:$seriesName", null)?.let { Text("Letzter Auto-Sync: $it", style = MaterialTheme.typography.bodySmall) }
                 Button(modifier = Modifier.fillMaxWidth(), enabled = !busy && books.isNotEmpty() && matches.isNotEmpty(), onClick = {
                 task {
                     matches.forEachIndexed { i, (volume, remote) ->
@@ -148,7 +174,7 @@ internal fun RanobeSyncSection(seriesName: String, unsorted: List<RecentFileItem
                         call(token, "/user/book/${remote.id}", entry(status, bookStars(volume.bookId)?.toDouble()))
                     }
                     val read = volumes.count { it.isRead() }
-                    val complete = read == volumes.size && volumes.size >= books.size
+                    val complete = read == volumes.size && volumes.size >= books.count { it.special == isSpecialName(seriesName) }
                     val body = entry(if (complete) "Finished" else "Reading", seriesStarValue(seriesName, volumes))
                         .put("volumes_read", read)
                         .put("langs", JSONArray().put(lang))
@@ -235,17 +261,23 @@ internal object RanobeAutoSync {
 
     fun volumeFinished(context: Context, book: RecentFileItem) {
         val name = book.seriesName?.trim().orEmpty()
-        val prefs = context.getSharedPreferences("ranobedb", Context.MODE_PRIVATE)
+        val prefs = context.applicationContext.getSharedPreferences("ranobedb", Context.MODE_PRIVATE)
         val seriesId = prefs.getInt("series:$name", 0)
         val token = prefs.getString("token", "").orEmpty()
         if (name.isEmpty() || seriesId == 0 || token.isBlank() || !prefs.getBoolean("auto:$name", false)) return
         scope.launch {
-            runCatching {
-                val index = (book.seriesIndex?.toInt() ?: return@runCatching) - 1 + prefs.getInt("offset:$name", 0)
-                val books = call(token, "/series/$seriesId").getJSONObject("series").getJSONArray("books")
-                val remote = books.getJSONObject(index).getInt("id")
-                call(token, "/user/book/$remote", entry("Finished", bookStars(book.bookId)?.toDouble()))
+            val result = try {
+                val number = book.seriesIndex?.toInt() ?: error("Band ohne Nummer")
+                val books = parseVolumes(call(token, "/series/$seriesId").getJSONObject("series").getJSONArray("books"))
+                val remote = matchVolume(books, name, number, prefs.getInt("offset:$name", 0)) ?: error("Band $number nicht auf RanobeDB gefunden")
+                call(token, "/user/book/${remote.id}", entry("Finished", bookStars(book.bookId)?.toDouble()))
+                "✓ Band $number gesendet"
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                "Fehler: ${e.message}"
             }
+            prefs.edit().putString("last:$name", result).apply()
         }
     }
 }
