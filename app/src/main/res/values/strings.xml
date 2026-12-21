@@ -3160,7 +3160,7 @@
     <string name="end_style_none">None</string>
     <string name="end_style_none_desc">The last page simply stays the last page</string>
     <string name="end_done_title">You made it</string>
-    <string name="end_rate_hint">Tap to rate</string>
+    <string name="end_rate_hint">Tap to rate · tap again for a half star</string>
     <string name="end_star_desc">%1$d of 5 stars</string>
     <string name="end_duration_hm">%1$d h %2$d min</string>
     <string name="end_duration_m">%1$d min</string>

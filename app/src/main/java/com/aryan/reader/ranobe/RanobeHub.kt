@@ -101,7 +101,7 @@ internal fun RanobeDrawerEntry(library: List<RecentFileItem>) {
         onClick = { open = true },
         modifier = Modifier.padding(horizontal = 12.dp, vertical = 2.dp),
     )
-    if (open) HubScreen(prefs) { open = false }
+    if (open) HubScreen(prefs, library) { open = false }
 }
 
 private fun parse(value: Int): LocalDate? = runCatching { LocalDate.parse(value.toString(), DateTimeFormatter.BASIC_ISO_DATE) }.getOrNull()
@@ -132,7 +132,7 @@ private fun cover(path: String?): Any? = when {
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
-private fun HubScreen(prefs: SharedPreferences, onClose: () -> Unit) {
+private fun HubScreen(prefs: SharedPreferences, library: List<RecentFileItem>, onClose: () -> Unit) {
     val context = LocalContext.current
     var hub by remember { mutableStateOf(Hub()) }
     var page by rememberSaveable { mutableStateOf(0) }
@@ -144,8 +144,15 @@ private fun HubScreen(prefs: SharedPreferences, onClose: () -> Unit) {
     var busy by remember { mutableStateOf(false) }
     var updated by remember { mutableStateOf(prefs.getLong("hub_updated", 0L)) }
     var tick by remember { mutableStateOf(0) }
+    // Owned volumes and covers come from a snapshot of the library. Write it before the first build
+    // (a series linked a moment ago has none yet) and again whenever the library changes.
+    LaunchedEffect(library) {
+        RanobeSnapshot.save(context, library)
+        hub = buildHub(context)
+    }
     LaunchedEffect(round) {
         // 1. The saved data is shown at once and stays on screen during the whole sync.
+        RanobeSnapshot.save(context, library)
         hub = buildHub(context)
         loading = true
         busy = false

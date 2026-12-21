@@ -59,7 +59,7 @@ private fun currentReview(key: String) =
 
 private fun rankedBooks(books: List<RecentFileItem>) = books.mapNotNull { book ->
     val review = currentReview(book.bookId) ?: return@mapNotNull null
-    RankedEntry(book.bookId, book.title ?: book.displayName, review.rating.toDouble(), book.seriesName.orEmpty(), covers = listOfNotNull(book.coverImagePath))
+    RankedEntry(book.bookId, book.title ?: book.displayName, review.rating / 2.0, book.seriesName.orEmpty(), covers = listOfNotNull(book.coverImagePath))
 }
 
 /** Average of the rated volumes only; an own series rating overrides it. */
@@ -67,14 +67,13 @@ private fun rankedSeries(books: List<RecentFileItem>) = books
     .filter { !it.seriesName.isNullOrBlank() }
     .groupBy { it.seriesName!!.trim() }
     .mapNotNull { (name, volumes) ->
-        val ratings = volumes.mapNotNull { currentReview(it.bookId)?.rating }
-        val own = currentReview(SERIES_PREFIX + name)?.rating
-        val value = own?.toDouble() ?: ratings.takeIf { it.isNotEmpty() }?.average() ?: return@mapNotNull null
+        val ratings = volumes.mapNotNull { currentReview(it.bookId)?.rating?.div(2.0) }
+        val own = currentReview(SERIES_PREFIX + name)?.rating?.div(2.0)
+        val value = own ?: ratings.takeIf { it.isNotEmpty() }?.average() ?: return@mapNotNull null
         RankedEntry(SERIES_PREFIX + name, name, value, "${ratings.size}/${volumes.size} Bänden bewertet", own != null,
             volumes.sortedBy { it.seriesIndex ?: Double.MAX_VALUE }.mapNotNull { it.coverImagePath }.take(3))
     }
 
-private val Gold = com.aryan.reader.designsystem.VellumColors.Rating
 
 
 
@@ -83,7 +82,7 @@ private val Gold = com.aryan.reader.designsystem.VellumColors.Rating
 internal fun RatingsEntry(books: List<RecentFileItem>) {
     var open by rememberSaveable { mutableStateOf(false) }
     val rated = rankedBooks(books)
-    VellumTagCard(Icons.Default.Star, Gold, "Bewertungen", onClick = { open = true }) {
+    VellumTagCard(StarOutlineIcon, starAccent(), "Bewertungen", onClick = { open = true }) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             val average = if (rated.isEmpty()) "–" else "%.1f".format(Locale.GERMANY, rated.map { it.rating }.average())
             VellumPill("★ $average Schnitt")
@@ -102,14 +101,14 @@ private fun RankCard(rank: Int, entry: RankedEntry, modifier: Modifier) {
         Row(Modifier.padding(12.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             VellumCoverFan(entry.covers)
             Column(Modifier.weight(1f)) {
-                Text("#$rank", color = if (rank <= 3) Gold else MaterialTheme.colorScheme.outline, style = MaterialTheme.typography.labelLarge)
+                Text("#$rank", color = if (rank <= 3) starAccent() else MaterialTheme.colorScheme.outline, style = MaterialTheme.typography.labelLarge)
                 Text(entry.title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Text(
                     "%.1f ★".format(Locale.GERMANY, entry.rating) + (if (entry.detail.isBlank()) "" else " · ${entry.detail}"),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                VellumStarRow(entry.rating.roundToInt()) { n ->
+                VellumStarRow(halfStarsOf(entry.rating.toFloat())) { n ->
                     val old = currentReview(entry.key)
                     BookReviewStore.save(context, entry.key, old?.id, n, old?.text.orEmpty())
                 }
@@ -131,7 +130,7 @@ private fun RatingsDialog(books: List<RecentFileItem>, onClose: () -> Unit) {
     var stars by rememberSaveable { mutableStateOf(0) }
     var bestFirst by rememberSaveable { mutableStateOf(true) }
     val all = if (series) rankedSeries(books) else rankedBooks(books)
-    val sorted = all.filter { stars == 0 || it.rating.roundToInt() == stars }
+    val sorted = all.filter { stars == 0 || halfStarsOf(it.rating.toFloat()) == stars }
         .sortedWith(compareBy<RankedEntry> { if (bestFirst) -it.rating else it.rating }.thenBy { it.title.lowercase() })
 
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
@@ -148,9 +147,9 @@ private fun RatingsDialog(books: List<RecentFileItem>, onClose: () -> Unit) {
                     }
                 }
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf(0, 5, 4, 3, 2, 1).forEach { n ->
-                        val count = all.count { n == 0 || it.rating.roundToInt() == n }
-                        FilterChip(stars == n, { stars = n }, { Text((if (n == 0) "Alle" else "$n ★") + "  $count") })
+                    listOf(0, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1).forEach { n ->
+                        val count = all.count { n == 0 || halfStarsOf(it.rating.toFloat()) == n }
+                        FilterChip(stars == n, { stars = n }, { Text((if (n == 0) "Alle" else "${formatStars(n)} ★") + "  $count") })
                     }
                 }
                 if (sorted.isEmpty()) Text("Keine Bewertungen für diesen Filter.", Modifier.padding(top = 16.dp))
@@ -168,24 +167,27 @@ private fun RatingsDialog(books: List<RecentFileItem>, onClose: () -> Unit) {
 @Composable
 internal fun SeriesStars(name: String, volumes: List<RecentFileItem>, modifier: Modifier = Modifier) {
     val key = volumes.firstNotNullOfOrNull { it.seriesName?.trim()?.takeIf(String::isNotEmpty) } ?: name
-    val ratings = volumes.mapNotNull { currentReview(it.bookId)?.rating }
-    val value = currentReview(SERIES_PREFIX + key)?.rating?.toDouble()
+    val ratings = volumes.mapNotNull { currentReview(it.bookId)?.rating?.div(2.0) }
+    val value = currentReview(SERIES_PREFIX + key)?.rating?.div(2.0)
         ?: ratings.takeIf { it.isNotEmpty() }?.average() ?: return
-    val shown by animateFloatAsState(value.toFloat(), spring(stiffness = 120f), label = "seriesStars")
-    VellumPartialStars(shown, modifier)
+    VellumPartialStars(value.toFloat(), modifier)
 }
 
-internal fun bookStars(bookId: String): Int? = currentReview(bookId)?.rating
+/** A book's rating in stars (0.5 steps). The RanobeDB score is this times two. */
+internal fun bookStars(bookId: String): Double? = currentReview(bookId)?.rating?.div(2.0)
+
+/** A book's rating in half stars, 1..10. */
+internal fun bookHalfStars(bookId: String): Int? = currentReview(bookId)?.rating
 
 /** Small "★ 4" badge for covers; bottom left, because the finished check sits bottom right. */
 @Composable
 internal fun StarBadge(bookId: String, modifier: Modifier = Modifier) {
-    bookStars(bookId)?.let { VellumStarBadge(it, modifier) }
+    bookHalfStars(bookId)?.let { VellumStarBadge(it, modifier) }
 }
 
 /** Series rating as shown in the app: own rating first, else the average of the rated volumes. */
 internal fun seriesStarValue(name: String, volumes: List<RecentFileItem>): Double? {
     val key = volumes.firstNotNullOfOrNull { it.seriesName?.trim()?.takeIf(String::isNotEmpty) } ?: name
-    return currentReview(SERIES_PREFIX + key)?.rating?.toDouble()
-        ?: volumes.mapNotNull { currentReview(it.bookId)?.rating }.takeIf { it.isNotEmpty() }?.average()
+    return currentReview(SERIES_PREFIX + key)?.rating?.div(2.0)
+        ?: volumes.mapNotNull { currentReview(it.bookId)?.rating?.div(2.0) }.takeIf { it.isNotEmpty() }?.average()
 }

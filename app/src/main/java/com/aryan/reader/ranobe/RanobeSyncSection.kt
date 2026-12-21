@@ -235,7 +235,7 @@ internal fun RanobeSyncSection(seriesName: String, unsorted: List<RecentFileItem
                     LazyColumn(Modifier.heightIn(max = 220.dp)) {
                         items(results) { r ->
                             Text(r.title, Modifier.fillMaxWidth().clickable {
-                                seriesId = r.id; title = r.title; message = ""; connecting = false; auto = true; prefs.edit().putString("title:$seriesName", r.title).putBoolean("auto:$seriesName", true).apply(); prefs.edit().putInt("series:$seriesName", r.id).apply()
+                                seriesId = r.id; title = r.title; message = ""; connecting = false; auto = true; prefs.edit().putString("title:$seriesName", r.title).putBoolean("auto:$seriesName", true).apply(); prefs.edit().putInt("series:$seriesName", r.id).commit(); RanobeSnapshot.saveSeries(context, seriesName, unsorted)
                             }.padding(vertical = 10.dp))
                         }
                     }

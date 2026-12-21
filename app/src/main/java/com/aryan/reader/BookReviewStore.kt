@@ -25,7 +25,10 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.util.UUID
 
-/** One personal review of a book: 1-5 stars and free text. Stored on the device only. */
+/**
+ * One personal review of a book: [rating] in half stars (1..10, so 7 is three and a half stars,
+ * and the same number is the score RanobeDB takes) and free text. Stored on the device only.
+ */
 class BookReview(
     val id: String,
     val rating: Int,
@@ -41,12 +44,17 @@ class BookReview(
 object BookReviewStore {
     private const val PREFS = "book_reviews_prefs"
     private const val KEY = "reviews"
+    private const val SCALE_KEY = "scale"
+    /** Ratings were 1..5 before half stars; stores without this marker are doubled once on load. */
+    private const val HALF_STAR_SCALE = 10
 
     var reviews by mutableStateOf<Map<String, List<BookReview>>>(emptyMap())
         private set
 
     fun load(context: Context) {
-        val raw = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY, null)
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val raw = prefs.getString(KEY, null)
+        val legacy = prefs.getInt(SCALE_KEY, 5) < HALF_STAR_SCALE
         reviews = if (raw == null) emptyMap() else try {
             val json = JSONObject(raw)
             json.keys().asSequence().associateWith { bookId ->
@@ -55,7 +63,7 @@ object BookReviewStore {
                     val item = array.getJSONObject(index)
                     BookReview(
                         id = item.getString("id"),
-                        rating = item.optInt("rating", 0).coerceIn(0, 5),
+                        rating = item.optInt("rating", 0).let { if (legacy) it * 2 else it }.coerceIn(0, 10),
                         text = item.optString("text"),
                         createdAt = item.optLong("createdAt"),
                         updatedAt = item.optLong("updatedAt"),
@@ -65,6 +73,8 @@ object BookReviewStore {
         } catch (e: Exception) {
             emptyMap()
         }
+        if (legacy && raw != null && reviews.isNotEmpty()) commit(context, reviews) // writes the new scale
+        else if (legacy) prefs.edit().putInt(SCALE_KEY, HALF_STAR_SCALE).apply()
     }
 
     /** Adds a review, or replaces the one with the same [reviewId]. */
@@ -74,7 +84,7 @@ object BookReviewStore {
         val previous = existing.firstOrNull { it.id == reviewId }
         val review = BookReview(
             id = previous?.id ?: UUID.randomUUID().toString(),
-            rating = rating.coerceIn(0, 5),
+            rating = rating.coerceIn(0, 10),
             text = text.trim(),
             createdAt = previous?.createdAt ?: now,
             updatedAt = now,
@@ -105,6 +115,6 @@ object BookReviewStore {
             }
             json.put(bookId, array)
         }
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY, json.toString()).apply()
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY, json.toString()).putInt(SCALE_KEY, HALF_STAR_SCALE).apply()
     }
 }

@@ -27,9 +27,10 @@ The components were moved here **unchanged** from the screens that first used th
 - `VellumBottomSheet` – modal sheet with large top corners and standard padding.
 
 ## Ratings and effects (`VellumEffects.kt`)
-- `VellumStarRow` – tappable stars that pop and change colour.
-- `VellumPartialStars` – read-only stars with partial fill (3.5 shows 3½).
-- `VellumStarBadge` – "★ 4" on a cover corner (bottom left; the finished check is bottom right).
+- `StarRating` (`StarRating.kt`) – the rating star: ten steps (half star = right half broken off), colours from the theme like the app icon (`rememberStarColors`, `starAccent`). Ratings are stored as half stars 0..10.
+- `VellumStarRow` – tappable `StarRating` taking half stars.
+- `VellumPartialStars` – read-only `StarRating` (3.7 shows 3½).
+- `VellumStarBadge` – star glyph + "4,5" on a cover corner (bottom left; the finished check is bottom right).
 - `VellumCheckBadge` – circle with a check mark that draws itself (`progress` 0..1).
 - `VellumGlowHalo` – soft halo behind a cover that fades in and breathes (finished screen).
 

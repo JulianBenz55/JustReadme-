@@ -639,9 +639,9 @@ internal fun BookOverviewScreen(
                                         if (reviews.isNotEmpty()) {
                                             val average = reviews.map { it.rating }.average()
                                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                                RatingStars(rating = average.toFloat().let { Math.round(it) }, size = 18)
+                                                RatingStars(rating = Math.round(average).toInt(), size = 18)
                                                 Text(
-                                                    "  " + String.format(java.util.Locale.getDefault(), "%.1f", average) + "  (" + reviews.size + ")",
+                                                    "  " + String.format(java.util.Locale.getDefault(), "%.1f", average / 2.0) + "  (" + reviews.size + ")",
                                                     style = MaterialTheme.typography.bodySmall,
                                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                                 )
@@ -941,31 +941,15 @@ private fun InfoChip(text: String) {
     }
 }
 
-/** Five stars, the first [rating] of them filled. */
+/** Five stars in half steps; [rating] is in half stars (0..10). Tappable when [onRate] is given. */
 @Composable
 private fun RatingStars(rating: Int, size: Int, onRate: ((Int) -> Unit)? = null) {
-    Row {
-        for (value in 1..5) {
-            val filled = value <= rating
-            val scale by animateFloatAsState(
-                targetValue = if (filled) 1f else 0.85f,
-                animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
-                label = "star$value",
-            )
-            val tint = if (filled) Color(0xFFFFC107) else MaterialTheme.colorScheme.outlineVariant
-            val iconModifier = Modifier.size(size.dp).graphicsLayer {
-                scaleX = scale
-                scaleY = scale
-            }
-            if (onRate != null) {
-                IconButton(onClick = { onRate(if (rating == value) 0 else value) }, modifier = Modifier.size((size + 12).dp)) {
-                    Icon(Icons.Default.Star, contentDescription = null, tint = tint, modifier = iconModifier)
-                }
-            } else {
-                Icon(Icons.Default.Star, contentDescription = null, tint = tint, modifier = iconModifier)
-            }
-        }
-    }
+    com.aryan.reader.designsystem.StarRating(
+        rating = rating / 2f,
+        onRatingChange = onRate?.let { callback -> { stars: Float -> callback(com.aryan.reader.designsystem.halfStarsOf(stars)) } },
+        starWidth = size.dp,
+        spacing = (size / 6).dp,
+    )
 }
 
 @Composable
@@ -982,7 +966,7 @@ private fun ReviewEditorDialog(
         text = {
             Column {
                 Text(stringResource(R.string.overview_your_rating), style = MaterialTheme.typography.labelLarge)
-                RatingStars(rating = rating, size = 30, onRate = { rating = it })
+                RatingStars(rating = rating, size = 34, onRate = { rating = it })
                 OutlinedTextField(
                     value = text,
                     onValueChange = { text = it },

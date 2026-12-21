@@ -130,20 +130,29 @@ internal fun linkedSeries(prefs: SharedPreferences) = prefs.all.filterKeys { it.
 
 /** The app saves which volumes you own, so the background worker can work without the library. */
 internal object RanobeSnapshot {
+    /** Writes the owned volumes of every linked series; does nothing for unlinked ones. */
     fun save(context: Context, library: List<RecentFileItem>) {
         val prefs = context.getSharedPreferences("ranobedb", Context.MODE_PRIVATE)
         val linked = linkedSeries(prefs)
         if (linked.isEmpty()) return
-        val edit = prefs.edit()
-        linked.forEach { (name, _) ->
-            val local = library.filter { it.seriesName?.trim() == name }.sortedBy { it.seriesIndex ?: Double.MAX_VALUE }
-            val array = JSONArray()
-            local.forEachIndexed { i, book ->
-                array.put(JSONObject().put("n", book.seriesIndex?.toInt() ?: (i + 1)).put("c", book.coverImagePath.orEmpty()))
-            }
-            edit.putString("owned:$name", array.toString())
+        linked.forEach { (name, _) -> saveSeries(context, name, library.filter { it.seriesName?.trim() == name }) }
+    }
+
+    /**
+     * Writes the owned volumes of one series right away. Called when a series gets linked, so the
+     * RanobeDB area can match volumes and show covers the first time it is opened (commit, not apply:
+     * the screen reads it a moment later).
+     */
+    fun saveSeries(context: Context, name: String, volumes: List<RecentFileItem>) {
+        val prefs = context.getSharedPreferences("ranobedb", Context.MODE_PRIVATE)
+        val local = volumes.sortedBy { it.seriesIndex ?: Double.MAX_VALUE }
+        val array = JSONArray()
+        local.forEachIndexed { i, book ->
+            array.put(JSONObject().put("n", book.seriesIndex?.toInt() ?: (i + 1)).put("c", book.coverImagePath.orEmpty()))
         }
-        edit.apply()
+        val key = "owned:$name"
+        val text = array.toString()
+        if (prefs.getString(key, null) != text) prefs.edit().putString(key, text).commit()
     }
 }
 

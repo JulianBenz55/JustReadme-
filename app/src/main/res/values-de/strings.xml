@@ -2379,7 +2379,7 @@
     <string name="end_style_none">Keiner</string>
     <string name="end_style_none_desc">Die letzte Seite bleibt einfach die letzte Seite</string>
     <string name="end_done_title">Du hast es geschafft</string>
-    <string name="end_rate_hint">Zum Bewerten antippen</string>
+    <string name="end_rate_hint">Zum Bewerten antippen · nochmal tippen für halben Stern</string>
     <string name="end_star_desc">%1$d von 5 Sternen</string>
     <string name="end_duration_hm">%1$d Std %2$d Min</string>
     <string name="end_duration_m">%1$d Min</string>

@@ -287,11 +287,17 @@ private fun FinishedContent(
             )
             Spacer(Modifier.height(22.dp))
 
-            StarRating(rating = rating, calm = calm) { value ->
-                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                rating = value
-                persist()
-            }
+            com.aryan.reader.designsystem.StarRating(
+                rating = rating / 2f,
+                animate = !calm,
+                starWidth = 48.dp,
+                spacing = 4.dp,
+                onRatingChange = { stars ->
+                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                    rating = com.aryan.reader.designsystem.halfStarsOf(stars)
+                    persist()
+                },
+            )
             Text(
                 text = stringResource(R.string.end_rate_hint),
                 style = MaterialTheme.typography.labelMedium,
@@ -398,29 +404,6 @@ private fun FeatherCover(book: RecentFileItem, t: Float, positioned: Modifier = 
             ThemedBookCover(item = book, contentDescription = null, modifier = Modifier.fillMaxSize())
         }
         VellumCheckBadge(((t - 0.55f) / 0.45f).coerceIn(0f, 1f), Modifier.align(Alignment.BottomEnd).offset(x = 12.dp, y = 12.dp).size(52.dp))
-    }
-}
-
-@Composable
-private fun StarRating(rating: Int, calm: Boolean, onRate: (Int) -> Unit) {
-    val scheme = MaterialTheme.colorScheme
-    Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-        for (value in 1..5) {
-            val filled = value <= rating
-            val scale by animateFloatAsState(
-                targetValue = if (filled) 1f else 0.88f,
-                animationSpec = if (calm) tween(0) else spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
-                label = "star$value",
-            )
-            IconButton(onClick = { onRate(value) }) {
-                Icon(
-                    imageVector = if (filled) Icons.Filled.Star else Icons.Filled.StarOutline,
-                    contentDescription = stringResource(R.string.end_star_desc, value),
-                    tint = if (filled) scheme.tertiary else scheme.outline,
-                    modifier = Modifier.size(40.dp).graphicsLayer { scaleX = scale; scaleY = scale },
-                )
-            }
-        }
     }
 }
 

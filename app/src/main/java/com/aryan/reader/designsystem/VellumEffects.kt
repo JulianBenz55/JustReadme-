@@ -28,6 +28,8 @@ import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
@@ -35,51 +37,34 @@ import java.io.File
 
 // Animated pieces of the finished-book screen and the star ratings.
 
-/** Five stars you can tap; filled ones are gold and pop with a spring when the value changes. */
+/** Five tappable stars in half-star steps (0..10). Tap a full star again to break it, once more to heal it. */
 @Composable
-fun VellumStarRow(rating: Int, modifier: Modifier = Modifier, onRate: (Int) -> Unit) {
-    Row(modifier) {
-        (1..5).forEach { n ->
-            val filled = n <= rating
-            val pop by animateFloatAsState(if (filled) 1f else 0.8f, spring(dampingRatio = 0.35f), label = "star")
-            val color by animateColorAsState(if (filled) VellumColors.Rating else MaterialTheme.colorScheme.outlineVariant, label = "color")
-            Icon(
-                Icons.Default.Star, "$n Sterne", tint = color,
-                modifier = Modifier.size(32.dp).clip(CircleShape).clickable { onRate(n) }.padding(3.dp)
-                    .graphicsLayer { scaleX = pop; scaleY = pop },
-            )
-        }
-    }
+fun VellumStarRow(halfStars: Int, modifier: Modifier = Modifier, starWidth: androidx.compose.ui.unit.Dp = 32.dp, animate: Boolean = true, onRate: (Int) -> Unit) {
+    StarRating(
+        rating = halfStars / 2f,
+        modifier = modifier,
+        onRatingChange = { onRate(halfStarsOf(it)) },
+        starWidth = starWidth,
+        spacing = 6.dp,
+        animate = animate,
+    )
 }
 
-/** Five read-only stars with partial fill, so 3.5 really shows three and a half. The fill animates. */
+/** Five read-only stars; [value] is in stars (3.7 shows as three and a half). */
 @Composable
 fun VellumPartialStars(value: Float, modifier: Modifier = Modifier, starSize: androidx.compose.ui.unit.Dp = 18.dp) {
-    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
-        (0..4).forEach { i ->
-            Box(Modifier.size(starSize)) {
-                Icon(Icons.Default.Star, null, Modifier.fillMaxSize(), MaterialTheme.colorScheme.outlineVariant)
-                Icon(
-                    Icons.Default.Star, null,
-                    Modifier.fillMaxSize().drawWithContent {
-                        clipRect(right = size.width * (value - i).coerceIn(0f, 1f)) { this@drawWithContent.drawContent() }
-                    },
-                    VellumColors.Rating,
-                )
-            }
-        }
-    }
+    StarRating(rating = value, modifier = modifier, starWidth = starSize, spacing = starSize / 6)
 }
 
-/** Small "★ 4" pill that sits on a cover corner. */
+/** Small star pill that sits on a cover corner; [halfStars] is 1..10. */
 @Composable
-fun VellumStarBadge(stars: Int, modifier: Modifier = Modifier) {
+fun VellumStarBadge(halfStars: Int, modifier: Modifier = Modifier) {
     Row(
         modifier.padding(3.dp).background(VellumColors.CoverBadge, CircleShape).padding(horizontal = 5.dp, vertical = 1.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(Icons.Default.Star, "$stars Sterne", Modifier.size(11.dp), VellumColors.Rating)
-        Text("$stars", Modifier.padding(start = 2.dp), Color.White, style = MaterialTheme.typography.labelSmall)
+        StarGlyph(Modifier.semantics { contentDescription = "${formatStars(halfStars)} Sterne" }, size = 11.dp, half = halfStars % 2 == 1)
+        Text(formatStars(halfStars), Modifier.padding(start = 3.dp), Color.White, style = MaterialTheme.typography.labelSmall)
     }
 }
 
