@@ -42,6 +42,8 @@ import androidx.compose.ui.unit.dp
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToInt
+import androidx.compose.ui.res.stringResource
+import com.aryan.reader.R
 
 // The star of the ratings. Half a star is a star with its right half broken off, so a rating has
 // ten steps: the store keeps them as 0..10 ("half stars"), and RanobeDB's score is the same number.
@@ -386,8 +388,9 @@ fun StarRating(
     val colors = rememberStarColors()
     val half = halfStarsOf(rating)
     val value = half / 2f
+    val description = stringResource(R.string.rating_stars_desc, formatStars(half))
     Row(
-        modifier.semantics { contentDescription = "${formatStars(half)} von 5 Sternen" },
+        modifier.semantics { contentDescription = description },
         horizontalArrangement = Arrangement.spacedBy(spacing),
     ) {
         for (i in 1..5) {

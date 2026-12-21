@@ -84,7 +84,11 @@ import org.json.JSONObject
 
 // Saved data, comparison with the site and the background refresh.
 
-internal val ranobeLanguages = listOf("en" to "Englisch", "de" to "Deutsch", "ja" to "Japanisch", "fr" to "Französisch", "es" to "Spanisch")
+/** Languages offered for reading, named in the app language. */
+internal val ranobeLanguages: List<Pair<String, String>>
+    get() = listOf("en", "de", "ja", "fr", "es").map { code ->
+        code to Locale.forLanguageTag(code).getDisplayLanguage(Locale.getDefault()).replaceFirstChar { it.uppercase() }
+    }
 
 internal const val HOUR = 60 * 60 * 1000L
 

@@ -42,6 +42,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import java.util.Locale
 import com.aryan.reader.designsystem.*
 import kotlin.math.roundToInt
+import androidx.compose.ui.res.stringResource
+import com.aryan.reader.R
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 
 private const val SERIES_PREFIX = "series:"
 
@@ -50,6 +53,8 @@ private class RankedEntry(
     val title: String,
     val rating: Double,
     val detail: String,
+    /** Rated volumes and all volumes of a series; shown as text instead of [detail]. */
+    val volumeCounts: Pair<Int, Int>? = null,
     val manual: Boolean = false,
     val covers: List<String> = emptyList(),
 )
@@ -70,7 +75,7 @@ private fun rankedSeries(books: List<RecentFileItem>) = books
         val ratings = volumes.mapNotNull { currentReview(it.bookId)?.rating?.div(2.0) }
         val own = currentReview(SERIES_PREFIX + name)?.rating?.div(2.0)
         val value = own ?: ratings.takeIf { it.isNotEmpty() }?.average() ?: return@mapNotNull null
-        RankedEntry(SERIES_PREFIX + name, name, value, "${ratings.size}/${volumes.size} Bänden bewertet", own != null,
+        RankedEntry(SERIES_PREFIX + name, name, value, "", ratings.size to volumes.size, own != null,
             volumes.sortedBy { it.seriesIndex ?: Double.MAX_VALUE }.mapNotNull { it.coverImagePath }.take(3))
     }
 
@@ -82,12 +87,12 @@ private fun rankedSeries(books: List<RecentFileItem>) = books
 internal fun RatingsEntry(books: List<RecentFileItem>) {
     var open by rememberSaveable { mutableStateOf(false) }
     val rated = rankedBooks(books)
-    VellumTagCard(StarOutlineIcon, starAccent(), "Bewertungen", onClick = { open = true }) {
+    VellumTagCard(StarOutlineIcon, starAccent(), stringResource(R.string.ratings_title), onClick = { open = true }) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            val average = if (rated.isEmpty()) "–" else "%.1f".format(Locale.GERMANY, rated.map { it.rating }.average())
-            VellumPill("★ $average Schnitt")
-            VellumPill("${rated.size} Bücher")
-            VellumPill("${rankedSeries(books).size} Reihen")
+            val average = if (rated.isEmpty()) "–" else "%.1f".format(Locale.getDefault(), rated.map { it.rating }.average())
+            VellumPill(stringResource(R.string.ratings_average_pill, average))
+            VellumPill(stringResource(R.string.ratings_books_pill, rated.size))
+            VellumPill(stringResource(R.string.ratings_series_pill, rankedSeries(books).size))
         }
     }
     if (open) RatingsDialog(books) { open = false }
@@ -103,8 +108,9 @@ private fun RankCard(rank: Int, entry: RankedEntry, modifier: Modifier) {
             Column(Modifier.weight(1f)) {
                 Text("#$rank", color = if (rank <= 3) starAccent() else MaterialTheme.colorScheme.outline, style = MaterialTheme.typography.labelLarge)
                 Text(entry.title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                val detail = entry.volumeCounts?.let { stringResource(R.string.ratings_volumes_rated, it.first, it.second) } ?: entry.detail
                 Text(
-                    "%.1f ★".format(Locale.GERMANY, entry.rating) + (if (entry.detail.isBlank()) "" else " · ${entry.detail}"),
+                    "%.1f ★".format(Locale.getDefault(), entry.rating) + (if (detail.isBlank()) "" else " · $detail"),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -116,7 +122,7 @@ private fun RankCard(rank: Int, entry: RankedEntry, modifier: Modifier) {
                     onClick = {
                         BookReviewStore.reviews[entry.key].orEmpty().forEach { BookReviewStore.delete(context, entry.key, it.id) }
                     },
-                    label = { Text("Zurück zum Durchschnitt") },
+                    label = { Text(stringResource(R.string.ratings_back_to_average)) },
                 )
             }
         }
@@ -137,22 +143,23 @@ private fun RatingsDialog(books: List<RecentFileItem>, onClose: () -> Unit) {
         Surface(Modifier.fillMaxSize()) {
             Column(Modifier.safeDrawingPadding().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Ranking", Modifier.weight(1f), style = MaterialTheme.typography.headlineMedium)
-                    TextButton({ bestFirst = !bestFirst }) { Text(if (bestFirst) "Beste ↓" else "Schlechteste ↑") }
-                    FilledTonalIconButton(onClose) { Icon(Icons.Default.Close, "Schließen") }
+                    // The way back is top left, like everywhere else in the app.
+                    FilledTonalIconButton(onClose) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.ranobe_back)) }
+                    Text(stringResource(R.string.ratings_ranking), Modifier.weight(1f).padding(start = 12.dp), style = MaterialTheme.typography.headlineMedium)
+                    TextButton({ bestFirst = !bestFirst }) { Text(stringResource(if (bestFirst) R.string.ratings_best_first else R.string.ratings_worst_first)) }
                 }
                 SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                    listOf("Bücher", "Reihen").forEachIndexed { i, label ->
+                    listOf(stringResource(R.string.ratings_books), stringResource(R.string.ratings_series)).forEachIndexed { i, label ->
                         SegmentedButton(series == (i == 1), { series = i == 1 }, SegmentedButtonDefaults.itemShape(i, 2)) { Text(label) }
                     }
                 }
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf(0, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1).forEach { n ->
                         val count = all.count { n == 0 || halfStarsOf(it.rating.toFloat()) == n }
-                        FilterChip(stars == n, { stars = n }, { Text((if (n == 0) "Alle" else "${formatStars(n)} ★") + "  $count") })
+                        FilterChip(stars == n, { stars = n }, { Text((if (n == 0) stringResource(R.string.ratings_all) else "${formatStars(n)} ★") + "  $count") })
                     }
                 }
-                if (sorted.isEmpty()) Text("Keine Bewertungen für diesen Filter.", Modifier.padding(top = 16.dp))
+                if (sorted.isEmpty()) Text(stringResource(R.string.ratings_none_for_filter), Modifier.padding(top = 16.dp))
                 LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(bottom = 16.dp)) {
                     itemsIndexed(sorted, key = { _, e -> e.key }) { index, entry ->
                         RankCard(index + 1, entry, Modifier.animateItem())

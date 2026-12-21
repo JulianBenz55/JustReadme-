@@ -76,6 +76,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
+import androidx.compose.ui.res.stringResource
+import com.aryan.reader.R
 
 // The RanobeDB area: drawer entry, navigation and the screens.
 
@@ -106,21 +108,23 @@ internal fun RanobeDrawerEntry(library: List<RecentFileItem>) {
 
 private fun parse(value: Int): LocalDate? = runCatching { LocalDate.parse(value.toString(), DateTimeFormatter.BASIC_ISO_DATE) }.getOrNull()
 
+@Composable
 private fun dateText(value: Int): String {
-    val date = parse(value) ?: return "Termin offen (${value / 10000})"
+    val date = parse(value) ?: return stringResource(R.string.ranobe_date_open, value / 10000)
     val days = ChronoUnit.DAYS.between(LocalDate.now(), date)
     val text = date.format(DateTimeFormatter.ofPattern("dd.MM.yyyy"))
-    return if (days > 0) "$text · in $days Tagen" else if (days == 0L) "$text · heute" else text
+    return if (days > 0) stringResource(R.string.ranobe_in_days, text, days.toInt()) else if (days == 0L) stringResource(R.string.ranobe_today, text) else text
 }
 
+@Composable
 private fun agoText(time: Long): String {
-    if (time == 0L) return "noch nie aktualisiert"
+    if (time == 0L) return stringResource(R.string.ranobe_never_updated)
     val minutes = (System.currentTimeMillis() - time) / 60000
     return when {
-        minutes < 1 -> "gerade eben aktualisiert"
-        minutes < 60 -> "vor $minutes Min. aktualisiert"
-        minutes < 48 * 60 -> "vor ${minutes / 60} Std. aktualisiert"
-        else -> "vor ${minutes / 1440} Tagen aktualisiert"
+        minutes < 1 -> stringResource(R.string.ranobe_updated_now)
+        minutes < 60 -> stringResource(R.string.ranobe_updated_min, minutes.toInt())
+        minutes < 48 * 60 -> stringResource(R.string.ranobe_updated_hours, (minutes / 60).toInt())
+        else -> stringResource(R.string.ranobe_updated_days, (minutes / 1440).toInt())
     }
 }
 
@@ -186,25 +190,23 @@ private fun HubScreen(prefs: SharedPreferences, library: List<RecentFileItem>, o
             containerColor = MaterialTheme.colorScheme.surface,
             topBar = {
                 Row(Modifier.statusBarsPadding().padding(horizontal = VellumSpacing.L, vertical = VellumSpacing.S), verticalAlignment = Alignment.CenterVertically) {
-                    if (detail != null || genre != null) {
-                        FilledTonalIconButton(back) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Zurück") }
-                        Spacer(Modifier.width(VellumSpacing.M))
-                    } else {
+                    // Same place everywhere in the app: the way back is top left. At the top level it closes the area.
+                    FilledTonalIconButton(back) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.ranobe_back)) }
+                    Spacer(Modifier.width(VellumSpacing.M))
+                    if (detail == null && genre == null) {
                         Icon(RanobeLogo, null, Modifier.size(32.dp), tint = androidx.compose.ui.graphics.Color.Unspecified)
                         Spacer(Modifier.width(VellumSpacing.M))
                     }
                     Column(Modifier.weight(1f)) {
                         Text(genre ?: detail?.let { n -> hub.series.firstOrNull { it.name == n }?.title } ?: "RanobeDB", style = VellumTypography.SectionTitle, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text(if (loading) "Aktualisiere …" else agoText(updated), style = VellumTypography.Caption, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(if (loading) stringResource(R.string.ranobe_updating) else agoText(updated), style = VellumTypography.Caption, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    FilledTonalIconButton({ round++ }, enabled = !loading) { Icon(Icons.Default.Refresh, "Aktualisieren") }
-                    Spacer(Modifier.width(VellumSpacing.S))
-                    FilledTonalIconButton(onClose) { Icon(Icons.Default.Close, "Schließen") }
+                    FilledTonalIconButton({ round++ }, enabled = !loading) { Icon(Icons.Default.Refresh, stringResource(R.string.ranobe_refresh)) }
                 }
             },
             bottomBar = {
                 if (detail == null && genre == null) NavigationBar {
-                    listOf("Übersicht" to Icons.Default.Home, "Kalender" to RanobeCalendarIcon, "Neu" to Icons.Default.Star).forEachIndexed { i, (label, icon) ->
+                    listOf(stringResource(R.string.ranobe_nav_overview) to Icons.Default.Home, stringResource(R.string.ranobe_nav_calendar) to RanobeCalendarIcon, stringResource(R.string.ranobe_nav_new) to Icons.Default.Star).forEachIndexed { i, (label, icon) ->
                         NavigationBarItem(page == i, { page = i }, { Icon(icon, label) }, label = { Text(label) })
                     }
                 }
@@ -216,21 +218,22 @@ private fun HubScreen(prefs: SharedPreferences, library: List<RecentFileItem>, o
                     Surface(
                         Modifier.padding(horizontal = VellumSpacing.L, vertical = VellumSpacing.S).clickable { report = null; busy = false },
                         shape = VellumShapes.Large,
-                        color = if (report?.offline == true || busy) MaterialTheme.colorScheme.tertiaryContainer else MaterialTheme.colorScheme.secondaryContainer,
+                        color = if (report?.offline == true || busy) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.primaryContainer,
                     ) {
                         val r = report
                         Column(Modifier.padding(horizontal = VellumSpacing.L, vertical = VellumSpacing.M)) {
                             Text(
                                 when {
-                                    busy -> "Eine Synchronisierung läuft bereits"
-                                    loading -> "Synchronisierung läuft …"
-                                    r?.offline == true -> "Offline – gespeicherte Daten werden angezeigt"
-                                    else -> "Synchronisierung abgeschlossen"
+                                    busy -> stringResource(R.string.ranobe_sync_busy)
+                                    loading -> stringResource(R.string.ranobe_sync_running)
+                                    r?.offline == true -> stringResource(R.string.ranobe_sync_offline)
+                                    else -> stringResource(R.string.ranobe_sync_done)
                                 },
                                 style = VellumTypography.CardTitle,
                             )
                             if (r != null) Text(
-                                "${r.new} neu · ${r.changed} aktualisiert · ${r.unchanged} unverändert · ${r.deleted} gelöscht" + if (r.failed > 0) " · ${r.failed} fehlgeschlagen" else "",
+                                stringResource(R.string.ranobe_sync_counts, r.new, r.changed, r.unchanged, r.deleted) +
+                                    if (r.failed > 0) stringResource(R.string.ranobe_sync_failed_suffix, r.failed) else "",
                                 style = VellumTypography.Caption,
                             )
                         }
@@ -251,7 +254,7 @@ private fun HubScreen(prefs: SharedPreferences, library: List<RecentFileItem>, o
                             d != null -> hub.series.firstOrNull { it.name == d }?.let { SeriesDetail(it) { genre = it } }
                             p == 0 -> SeriesList(hub.series, loading) { detail = it }
                             p == 1 -> VolumeList(hub.upcoming.sortedBy { it.date }, loading, byMonth = true)
-                            else -> VolumeList(fresh, loading, byMonth = false, pins = pins, hint = "Neue Bände verschwinden nach 24 Stunden. Halte einen Band gedrückt, um ihn zu merken.") { v ->
+                            else -> VolumeList(fresh, loading, byMonth = false, pins = pins, hint = stringResource(R.string.ranobe_new_hint)) { v ->
                                 val set = prefs.getStringSet("pins", emptySet()).orEmpty().toMutableSet()
                                 if (!set.add("${v.id}")) set.remove("${v.id}")
                                 prefs.edit().putStringSet("pins", set).apply()
@@ -272,15 +275,15 @@ private fun SeriesList(series: List<SeriesInfo>, loading: Boolean, onOpen: (Stri
             VellumSeriesCard(
                 name = s.title,
                 covers = listOfNotNull(s.cover),
-                countText = "${s.owned} von ${s.volumes.size} Bänden",
+                countText = stringResource(R.string.ranobe_volumes_count, s.owned, s.volumes.size),
                 progress = s.owned / s.volumes.size.coerceAtLeast(1).toFloat(),
                 onClick = { onOpen(s.name) },
                 modifier = Modifier.animateItem(),
             ) {
-                s.next?.let { VellumChip("Nächster Band: " + dateText(it)) }
+                s.next?.let { VellumChip(stringResource(R.string.ranobe_next_volume, dateText(it))) }
             }
         }
-        if (series.isEmpty() && !loading) item { VellumEmptyState(Icons.Default.Star, "Nichts gefunden", "Verbinde eine Reihe im Menü „Reihenansicht“.") }
+        if (series.isEmpty() && !loading) item { VellumEmptyState(Icons.Default.Star, stringResource(R.string.ranobe_empty_title), stringResource(R.string.ranobe_empty_message)) }
     }
 }
 
@@ -296,9 +299,9 @@ private fun SeriesDetail(series: SeriesInfo, onGenre: (String) -> Unit) {
     ) {
         item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(3) }) {
             Column(verticalArrangement = Arrangement.spacedBy(VellumSpacing.S)) {
-                if (series.authors.isNotEmpty()) Text("Autor: " + series.authors.joinToString(", "), style = VellumTypography.CardTitle)
-                if (series.artists.isNotEmpty()) Text("Zeichner: " + series.artists.joinToString(", "), style = VellumTypography.Caption)
-                Text("${series.owned} von ${series.volumes.size} Bänden · ${ranobeLanguages.firstOrNull { it.first == series.lang }?.second ?: series.lang}", style = VellumTypography.Caption, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (series.authors.isNotEmpty()) Text(stringResource(R.string.ranobe_author, series.authors.joinToString(", ")), style = VellumTypography.CardTitle)
+                if (series.artists.isNotEmpty()) Text(stringResource(R.string.ranobe_artist, series.artists.joinToString(", ")), style = VellumTypography.Caption)
+                Text(stringResource(R.string.ranobe_volumes_count_lang, series.owned, series.volumes.size, ranobeLanguages.firstOrNull { it.first == series.lang }?.second ?: series.lang), style = VellumTypography.Caption, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 VellumProgressIndicator(series.owned / series.volumes.size.coerceAtLeast(1).toFloat())
                 if (series.genres.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(VellumSpacing.S)) {
                     series.genres.forEach { g -> AssistChip({ onGenre(g) }, { Text(g) }, shape = VellumShapes.Pill) }
@@ -312,7 +315,7 @@ private fun SeriesDetail(series: SeriesInfo, onGenre: (String) -> Unit) {
                         alpha = if (v.owned) 1f else 0.55f)
                     if (v.owned) VellumCheckBadge(1f, Modifier.align(Alignment.BottomEnd).padding(6.dp).size(28.dp))
                 }
-                Text("Band ${v.number}", style = VellumTypography.Caption, maxLines = 1)
+                Text(stringResource(R.string.ranobe_volume_n, v.number), style = VellumTypography.Caption, maxLines = 1)
                 if (!v.owned && v.date > today()) Text(dateText(v.date), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary, maxLines = 1)
             }
         }
@@ -334,7 +337,7 @@ private fun VolumeList(
         if (hint != null && volumes.isNotEmpty()) item(key = "hint") { Text(hint, style = VellumTypography.Caption, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         if (byMonth) volumes.groupBy { it.date / 100 }.forEach { (month, list) ->
             stickyHeader(key = "m$month") {
-                val label = parse(month * 100 + 1)?.format(DateTimeFormatter.ofPattern("MMMM yyyy", Locale.GERMANY)) ?: "Termin offen"
+                val label = parse(month * 100 + 1)?.format(DateTimeFormatter.ofPattern("MMMM yyyy", Locale.getDefault())) ?: stringResource(R.string.ranobe_date_tba)
                 Surface(Modifier.fillMaxWidth()) { VellumSectionHeader(label, count = list.size) }
             }
             items(list.distinctBy { it.id }, key = { it.id }) { VolumeCard(it, false, Modifier.animateItem(), null) }
@@ -342,7 +345,7 @@ private fun VolumeList(
             VolumeCard(v, "${v.id}" in pins, Modifier.animateItem(), onPin?.let { pin -> { haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress); pin(v) } })
         }
         if (volumes.isEmpty() && !loading) item {
-            VellumEmptyState(Icons.Default.Star, "Hier gibt es noch nichts", "Verbundene Reihen erscheinen hier, sobald es Neuigkeiten gibt.")
+            VellumEmptyState(Icons.Default.Star, stringResource(R.string.ranobe_empty2_title), stringResource(R.string.ranobe_empty2_message))
         }
     }
 }
@@ -352,6 +355,6 @@ private fun VolumeCard(volume: Volume, pinned: Boolean, modifier: Modifier, onLo
     VellumBookCard(volume.cover, volume.title, modifier, onLongClick = onLongClick) {
         Text(volume.series, style = VellumTypography.Overline, color = MaterialTheme.colorScheme.primary, maxLines = 1, overflow = TextOverflow.Ellipsis)
         VellumChip(dateText(volume.date))
-        if (pinned) VellumChip("★ Gemerkt")
+        if (pinned) VellumChip(stringResource(R.string.ranobe_saved))
     }
 }

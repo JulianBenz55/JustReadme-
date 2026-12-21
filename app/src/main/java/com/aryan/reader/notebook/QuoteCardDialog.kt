@@ -110,7 +110,7 @@ internal fun QuoteCardDialog(
                     }
                 }
                 if (cover != null) {
-                    Text("Unschärfe", style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 8.dp))
+                    Text(stringResource(R.string.quote_card_blur), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 8.dp))
                     Slider(value = blur, onValueChange = { blur = it })
                 }
             }

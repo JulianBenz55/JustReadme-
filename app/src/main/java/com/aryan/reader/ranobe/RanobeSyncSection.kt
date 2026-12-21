@@ -76,6 +76,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
+import androidx.compose.ui.res.stringResource
+import com.aryan.reader.R
 
 /** The RanobeDB card inside the series view settings: connect, language, auto sync, info and manual sync. */
 @Composable
@@ -105,7 +107,7 @@ internal fun RanobeSyncSection(seriesName: String, unsorted: List<RecentFileItem
     fun task(block: suspend () -> Unit) {
         scope.launch {
             busy = true
-            try { block() } catch (e: CancellationException) { throw e } catch (e: Exception) { message = e.message ?: "Fehlgeschlagen" }
+            try { block() } catch (e: CancellationException) { throw e } catch (e: Exception) { message = e.message ?: context.getString(R.string.ranobe_failed) }
             busy = false
         }
     }
@@ -135,20 +137,20 @@ internal fun RanobeSyncSection(seriesName: String, unsorted: List<RecentFileItem
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("RanobeDB", style = MaterialTheme.typography.titleMedium)
             if (seriesId == 0) {
-                Text("Diese Reihe ist noch nicht verbunden.", style = MaterialTheme.typography.bodyMedium)
-                Button({ connecting = true }) { Text("Reihe verbinden") }
+                Text(stringResource(R.string.ranobe_not_linked), style = MaterialTheme.typography.bodyMedium)
+                Button({ connecting = true }) { Text(stringResource(R.string.ranobe_link_series)) }
             } else {
                 Text(title.ifBlank { seriesName }, style = MaterialTheme.typography.titleSmall)
                 Text(
-                    "${volumes.count { it.isRead() }}/${volumes.size} gelesen · ${matches.size} Bände zum Übertragen" +
+                    stringResource(R.string.ranobe_read_summary, volumes.count { it.isRead() }, volumes.size, matches.size) +
                         (seriesStarValue(seriesName, volumes)?.let { " · %.1f ★".format(it) } ?: ""),
                     style = MaterialTheme.typography.bodySmall,
                 )
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Automatisch beim Beenden senden", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                    Text(stringResource(R.string.ranobe_auto_send), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
                     Switch(auto, { auto = it; prefs.edit().putBoolean("auto:$seriesName", it).apply() })
                 }
-                Text("Ich lese auf", style = MaterialTheme.typography.labelLarge)
+                Text(stringResource(R.string.ranobe_i_read_in), style = MaterialTheme.typography.labelLarge)
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     ranobeLanguages.forEach { (code, label) ->
                         FilterChip(lang == code, { lang = code; prefs.edit().putString("lang:$seriesName", code).apply() }, { Text(label) })
@@ -156,11 +158,11 @@ internal fun RanobeSyncSection(seriesName: String, unsorted: List<RecentFileItem
                 }
                 if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
                 if (message.isNotEmpty()) Text(message, color = MaterialTheme.colorScheme.primary)
-                prefs.getString("last:$seriesName", null)?.let { Text("Letzter Auto-Sync: $it", style = MaterialTheme.typography.bodySmall) }
+                prefs.getString("last:$seriesName", null)?.let { Text(stringResource(R.string.ranobe_last_auto, it), style = MaterialTheme.typography.bodySmall) }
                 Button(modifier = Modifier.fillMaxWidth(), enabled = !busy && books.isNotEmpty() && matches.isNotEmpty(), onClick = {
                 task {
                     matches.forEachIndexed { i, (volume, remote) ->
-                        message = "Sende ${i + 1}/${matches.size}"
+                        message = context.getString(R.string.ranobe_sending, i + 1, matches.size)
                         val status = if (volume.isRead()) "Finished" else "Reading"
                         call(token, "/user/book/${remote.id}", entry(status, bookStars(volume.bookId)?.toDouble()))
                     }
@@ -171,32 +173,32 @@ internal fun RanobeSyncSection(seriesName: String, unsorted: List<RecentFileItem
                         .put("langs", JSONArray().put(lang))
                         .put("formats", JSONArray())
                     call(token, "/user/series/$seriesId", body)
-                    message = "Fertig: ${matches.size} Bände und die Reihe übertragen"
+                    message = context.getString(R.string.ranobe_transferred, matches.size)
                 }
-                }) { Text("Synchronisieren") }
+                }) { Text(stringResource(R.string.ranobe_sync_now)) }
                 Text(
-                    "Ersetzt vorhandene Einträge auf der Webseite (Notizen, Daten, Labels).",
+                    stringResource(R.string.ranobe_overwrites_warning),
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error,
                 )
-                TextButton({ showInfo = !showInfo }) { Text(if (showInfo) "Reihen-Infos ausblenden" else "Reihen-Infos anzeigen") }
+                TextButton({ showInfo = !showInfo }) { Text(stringResource(if (showInfo) R.string.ranobe_hide_info else R.string.ranobe_show_info)) }
                 if (showInfo) {
-                    Text(info.ifBlank { "Keine Beschreibung vorhanden." }, style = MaterialTheme.typography.bodySmall, maxLines = 12, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                    Text(info.ifBlank { stringResource(R.string.ranobe_no_description) }, style = MaterialTheme.typography.bodySmall, maxLines = 12, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                     if (tags.isNotEmpty()) Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         tags.take(20).forEach { SuggestionChip({}, { Text(it) }) }
                     }
-                    if (related.isNotEmpty()) Text("Verwandt: " + related.joinToString(", "), style = MaterialTheme.typography.labelMedium)
+                    if (related.isNotEmpty()) Text(stringResource(R.string.ranobe_related, related.joinToString(", ")), style = MaterialTheme.typography.labelMedium)
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     TextButton({ showVolumes = !showVolumes }, Modifier.weight(1f)) {
-                        Text(if (showVolumes) "Zuordnung ausblenden" else "Zuordnung prüfen")
+                        Text(stringResource(if (showVolumes) R.string.ranobe_hide_matching else R.string.ranobe_check_matching))
                     }
                     TextButton(enabled = !busy, onClick = {
                         seriesId = 0; books = emptyList(); message = ""; prefs.edit().remove("series:$seriesName").apply()
-                    }) { Text("Trennen") }
+                    }) { Text(stringResource(R.string.ranobe_disconnect)) }
                 }
                 if (showVolumes) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("Versatz $offset", Modifier.weight(1f))
+                        Text(stringResource(R.string.ranobe_offset, offset), Modifier.weight(1f))
                         listOf(-1 to "−", 1 to "+").forEach { (step, label) ->
                             FilledTonalIconButton(enabled = !busy, onClick = {
                                 offset += step; prefs.edit().putInt("offset:$seriesName", offset).apply()
@@ -213,25 +215,25 @@ internal fun RanobeSyncSection(seriesName: String, unsorted: List<RecentFileItem
 
     if (connecting && seriesId == 0) AlertDialog(
         onDismissRequest = { connecting = false },
-        title = { Text("Reihe verbinden") },
+        title = { Text(stringResource(R.string.ranobe_link_series)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(
                     token, { token = it.trim(); prefs.edit().putString("token", token).apply() },
-                    label = { Text("Token (Webseite → Settings)") }, singleLine = true,
+                    label = { Text(stringResource(R.string.ranobe_token_label)) }, singleLine = true,
                     visualTransformation = PasswordVisualTransformation(),
                 )
                 if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
                 if (message.isNotEmpty()) Text(message, color = MaterialTheme.colorScheme.primary)
                 if (seriesId == 0) {
-                    OutlinedTextField(query, { query = it }, label = { Text("Reihe suchen") }, singleLine = true)
+                    OutlinedTextField(query, { query = it }, label = { Text(stringResource(R.string.ranobe_search_series)) }, singleLine = true)
                     TextButton(enabled = !busy && token.isNotBlank(), onClick = {
                         task {
                             val name = call(token, "/user/me").optString("username")
                             results = call(token, "/series?q=" + URLEncoder.encode(query, "UTF-8")).getJSONArray("series").remotes()
-                            message = "Angemeldet als $name · ${results.size} Treffer"
+                            message = context.getString(R.string.ranobe_signed_in, name, results.size)
                         }
-                    }) { Text("Suchen") }
+                    }) { Text(stringResource(R.string.ranobe_search)) }
                     LazyColumn(Modifier.heightIn(max = 220.dp)) {
                         items(results) { r ->
                             Text(r.title, Modifier.fillMaxWidth().clickable {
@@ -242,7 +244,7 @@ internal fun RanobeSyncSection(seriesName: String, unsorted: List<RecentFileItem
                 }
             }
         },
-        confirmButton = { TextButton({ connecting = false }) { Text("Schließen") } },
+        confirmButton = { TextButton({ connecting = false }) { Text(stringResource(R.string.ranobe_close)) } },
     )
 }
 

@@ -23,13 +23,15 @@ import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
 import java.util.Locale
+import androidx.compose.ui.res.stringResource
+import com.aryan.reader.R
 
 /** Draws the shareable card for the last seven days from the reading statistics. */
 object WeeklyRecapRenderer {
     private const val W = 1080
     private const val H = 1350
 
-    fun render(snapshot: ReadingStatsSnapshot, today: LocalDate = LocalDate.now()): Bitmap {
+    fun render(context: Context, snapshot: ReadingStatsSnapshot, today: LocalDate = LocalDate.now()): Bitmap {
         val days = (6 downTo 0).map { today.minusDays(it.toLong()) }
         val stats = days.map { snapshot.days[it] ?: ReadingDayStat() }
         val minutes = stats.sumOf { it.seconds } / 60
@@ -47,17 +49,17 @@ object WeeklyRecapRenderer {
             paint.typeface = if (bold) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
             canvas.drawText(value, x, y, paint)
         }
-        val formatter = DateTimeFormatter.ofPattern("d. MMM", Locale.GERMANY)
-        text("Meine Lesewoche", 80f, 170f, 78f, bold = true)
+        val formatter = DateTimeFormatter.ofPattern("d. MMM", Locale.getDefault())
+        text(context.getString(R.string.recap_my_week), 80f, 170f, 78f, bold = true)
         text("${days.first().format(formatter)} – ${days.last().format(formatter)}", 80f, 235f, 40f, alpha = 170)
 
         val hours = minutes / 60
-        text(if (hours > 0) "${hours} Std. ${minutes % 60} Min." else "$minutes Min.", 80f, 450f, 120f, bold = true)
-        text("Lesezeit", 80f, 505f, 42f, alpha = 170)
+        text(if (hours > 0) context.getString(R.string.recap_hours_minutes, hours.toInt(), (minutes % 60).toInt()) else context.getString(R.string.recap_minutes, minutes.toInt()), 80f, 450f, 120f, bold = true)
+        text(context.getString(R.string.recap_reading_time), 80f, 505f, 42f, alpha = 170)
         text("$pages", 80f, 680f, 120f, bold = true)
-        text("Seiten gelesen", 80f, 735f, 42f, alpha = 170)
+        text(context.getString(R.string.recap_pages_read), 80f, 735f, 42f, alpha = 170)
         text("$active / 7", 600f, 680f, 120f, bold = true)
-        text("aktive Tage", 600f, 735f, 42f, alpha = 170)
+        text(context.getString(R.string.recap_active_days), 600f, 735f, 42f, alpha = 170)
 
         val top = (stats.maxOfOrNull { it.seconds } ?: 0L).coerceAtLeast(1L)
         days.forEachIndexed { i, day ->
@@ -65,7 +67,7 @@ object WeeklyRecapRenderer {
             val height = 70f + 330f * stats[i].seconds / top
             paint.color = if (stats[i].seconds > 0) 0xFFD1C4E9.toInt() else 0x33FFFFFF
             canvas.drawRoundRect(RectF(x, 1180f - height, x + 100f, 1180f), 28f, 28f, paint)
-            text(day.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.GERMANY), x + 14f, 1235f, 36f, alpha = 200)
+            text(day.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.getDefault()), x + 14f, 1235f, 36f, alpha = 200)
         }
         return bitmap
     }
@@ -74,18 +76,18 @@ object WeeklyRecapRenderer {
 @Composable
 fun WeeklyRecapDialog(snapshot: ReadingStatsSnapshot, onDismiss: () -> Unit) {
     val context: Context = LocalContext.current
-    val card = remember(snapshot) { WeeklyRecapRenderer.render(snapshot) }
+    val card = remember(snapshot) { WeeklyRecapRenderer.render(context, snapshot) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Wochenrückblick") },
+        title = { Text(stringResource(R.string.recap_title)) },
         text = { Image(card.asImageBitmap(), null, Modifier.fillMaxWidth()) },
         confirmButton = {
-            Button({ QuoteCardRenderer.share(context, card, "Wochenrückblick teilen") }) {
+            Button({ QuoteCardRenderer.share(context, card, context.getString(R.string.recap_share_title)) }) {
                 Icon(Icons.Filled.Share, null, Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
-                Text("Teilen")
+                Text(stringResource(R.string.recap_share))
             }
         },
-        dismissButton = { TextButton(onDismiss) { Text("Schließen") } },
+        dismissButton = { TextButton(onDismiss) { Text(stringResource(R.string.ranobe_close)) } },
     )
 }

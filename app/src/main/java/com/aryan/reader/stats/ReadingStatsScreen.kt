@@ -139,7 +139,7 @@ fun ReadingStatsScreen(onBackClick: () -> Unit) {
                 },
                 actions = {
                     IconButton(onClick = { showRecap = true }) {
-                        Icon(Icons.Filled.Share, contentDescription = "Wochenrückblick")
+                        Icon(Icons.Filled.Share, contentDescription = stringResource(R.string.recap_title))
                     }
                 },
             )

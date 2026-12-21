@@ -266,7 +266,7 @@ internal fun CloudFolderSyncSettingsDialog(
             )
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) { Text("Done") }
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.cfs_done)) }
         },
     )
 }
@@ -298,7 +298,7 @@ internal fun CloudFolderSyncSettingsContent(
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Text(
-            "Select the local folders you want to back up to Drive. Their folder structure is preserved on other devices.",
+            stringResource(R.string.cfs_intro),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -308,9 +308,9 @@ internal fun CloudFolderSyncSettingsContent(
             .sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.name })
         if (liveCloudFolders.isNotEmpty()) {
             HorizontalDivider()
-            Text("Folders in Drive", fontWeight = FontWeight.SemiBold)
+            Text(stringResource(R.string.cfs_folders_in_drive), fontWeight = FontWeight.SemiBold)
             Text(
-                "Folders currently stored in Drive. Removing from this device keeps the cloud copy; deleting from Drive removes it everywhere.",
+                stringResource(R.string.cfs_folders_in_drive_desc),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -323,12 +323,12 @@ internal fun CloudFolderSyncSettingsContent(
             }
         }
 
-        Text("Folders", fontWeight = FontWeight.SemiBold)
+        Text(stringResource(R.string.cfs_folders), fontWeight = FontWeight.SemiBold)
         Text(
             if (selectableFolderCount == 0) {
-                "Add folders from the Folders tab, then choose which ones to sync here."
+                stringResource(R.string.cfs_add_folders_hint)
             } else {
-                "$selectedCount of $selectableFolderCount selected"
+                stringResource(R.string.cfs_selected_count, selectedCount, selectableFolderCount)
             },
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -337,9 +337,9 @@ internal fun CloudFolderSyncSettingsContent(
         val unresolvedConflicts = state.conflicts.filter { it.resolution == CloudFolderConflictResolution.DEFER }
         if (unresolvedConflicts.isNotEmpty()) {
             HorizontalDivider()
-            Text("Conflicts needing review", fontWeight = FontWeight.SemiBold)
+            Text(stringResource(R.string.cfs_conflicts), fontWeight = FontWeight.SemiBold)
             Text(
-                "Sync pauses until each changed item has an explicit decision. If the folder changes again, the decision is safely reset.",
+                stringResource(R.string.cfs_conflicts_desc),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -364,7 +364,7 @@ internal fun CloudFolderSyncSettingsContent(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 Text(
-                    "Folders",
+                    stringResource(R.string.cfs_folders),
                     modifier = Modifier.weight(1f),
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -379,7 +379,7 @@ internal fun CloudFolderSyncSettingsContent(
                             )
                         )
                     },
-                ) { Text("Select all") }
+                ) { Text(stringResource(R.string.cfs_select_all)) }
                 TextButton(
                     enabled = selectedCount > 0,
                     onClick = {
@@ -389,7 +389,7 @@ internal fun CloudFolderSyncSettingsContent(
                             )
                         )
                     },
-                ) { Text("Clear all") }
+                ) { Text(stringResource(R.string.cfs_clear_all)) }
             }
 
             folders.forEach { folder ->
@@ -437,14 +437,13 @@ private fun CloudFolderDriveRow(
         ) {
             Column(Modifier.weight(1f)) {
                 Text(
-                    root.name.trim().ifBlank { "Cloud folder" },
+                    root.name.trim().ifBlank { stringResource(R.string.cfs_cloud_folder) },
                     fontWeight = FontWeight.Medium,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
-                    "${root.stats.fileCount.coerceAtLeast(0)} file(s) · " +
-                        formatCloudFolderBytes(root.stats.totalBytes),
+                    stringResource(R.string.cfs_file_count_size, root.stats.fileCount.coerceAtLeast(0), formatCloudFolderBytes(root.stats.totalBytes)),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -453,10 +452,10 @@ private fun CloudFolderDriveRow(
         Row(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            OutlinedButton(onClick = onRemoveFolderLocally) { Text("Remove from this device") }
+            OutlinedButton(onClick = onRemoveFolderLocally) { Text(stringResource(R.string.cfs_remove_local)) }
             TextButton(onClick = onDeleteFolderFromCloud) {
                 Text(
-                    "Delete from Drive",
+                    stringResource(R.string.cfs_delete_drive),
                     color = MaterialTheme.colorScheme.error,
                 )
             }
@@ -478,8 +477,7 @@ private fun CloudFolderConflictRow(
             overflow = TextOverflow.Ellipsis,
         )
         Text(
-            conflict.type.name.replace('_', ' ').lowercase()
-                .replaceFirstChar { it.uppercase() },
+            cloudFolderConflictLabel(conflict.type),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -487,7 +485,7 @@ private fun CloudFolderConflictRow(
             conflict.type == com.aryan.reader.shared.CloudFolderConflictType.UPDATE_VS_DELETE
         ) {
             Text(
-                "Both versions cannot be retained because one side deleted this item. Choose the local version or the cloud update.",
+                stringResource(R.string.cfs_delete_conflict_note),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -497,27 +495,27 @@ private fun CloudFolderConflictRow(
             horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             CloudFolderConflictAction(
-                title = "Local",
+                title = stringResource(R.string.cfs_local),
                 selected = selectedResolution == CloudFolderConflictResolution.KEEP_LOCAL,
                 onClick = { onResolution(CloudFolderConflictResolution.KEEP_LOCAL) },
                 modifier = Modifier.weight(1f),
             )
             CloudFolderConflictAction(
-                title = "Cloud",
+                title = stringResource(R.string.cfs_cloud),
                 selected = selectedResolution == CloudFolderConflictResolution.KEEP_REMOTE,
                 onClick = { onResolution(CloudFolderConflictResolution.KEEP_REMOTE) },
                 modifier = Modifier.weight(1f),
             )
             if (conflict.type.supportsKeepBoth()) {
                 CloudFolderConflictAction(
-                    title = "Both",
+                    title = stringResource(R.string.cfs_both),
                     selected = selectedResolution == CloudFolderConflictResolution.KEEP_BOTH,
                     onClick = { onResolution(CloudFolderConflictResolution.KEEP_BOTH) },
                     modifier = Modifier.weight(1f),
                 )
             }
             CloudFolderConflictAction(
-                title = "Later",
+                title = stringResource(R.string.cfs_later),
                 selected = selectedResolution == CloudFolderConflictResolution.DEFER,
                 onClick = { onResolution(CloudFolderConflictResolution.DEFER) },
                 modifier = Modifier.weight(1f),
@@ -629,40 +627,45 @@ private fun CloudFolderSyncProgressIndicator(progress: com.aryan.reader.shared.C
     }
 }
 
+@Composable
 private fun cloudFolderDisplayError(
     fallback: String,
     progress: com.aryan.reader.shared.CloudFolderSyncProgress?,
 ): String {
     val status = progress?.errorStatus
     return when (status) {
-        "forbidden", "permission_denied" -> "Drive denied access"
-        "unauthorized", "unauthenticated" -> "Drive authorization expired"
-        "quota" -> "Drive quota or rate limit reached"
-        "network", "timeout" -> "Network problem; will retry"
-        "not_found" -> "Drive item was not found"
-        "invalid_data" -> "Drive rejected the folder data"
-        "unsupported" -> "Drive does not support this item"
-        "unknown" -> "Cloud upload failed; will retry"
+        "forbidden", "permission_denied" -> stringResource(R.string.cfs_err_forbidden)
+        "unauthorized", "unauthenticated" -> stringResource(R.string.cfs_err_unauthorized)
+        "quota" -> stringResource(R.string.cfs_err_quota)
+        "network", "timeout" -> stringResource(R.string.cfs_err_network)
+        "not_found" -> stringResource(R.string.cfs_err_not_found)
+        "invalid_data" -> stringResource(R.string.cfs_err_invalid_data)
+        "unsupported" -> stringResource(R.string.cfs_err_unsupported)
+        "unknown" -> stringResource(R.string.cfs_err_unknown)
         else -> fallback
     }
 }
 
+@Composable
 private fun buildCloudFolderRowSummary(folder: CloudFolderSyncFolderOption): String {
     val inventory = when {
-        !folder.isAvailable -> "Needs local folder access"
-        !folder.hasKnownStats -> "Not scanned yet"
-        !folder.scanComplete -> "Scanning…"
-        else -> "${folder.fileCount.coerceAtLeast(0)} files · " +
-            if (folder.sizeKnown) formatCloudFolderBytes(folder.totalBytes) else "size unavailable"
+        !folder.isAvailable -> stringResource(R.string.cfs_needs_access)
+        !folder.hasKnownStats -> stringResource(R.string.cfs_not_scanned)
+        !folder.scanComplete -> stringResource(R.string.cfs_scanning)
+        else -> stringResource(
+            R.string.cfs_files_size,
+            folder.fileCount.coerceAtLeast(0),
+            if (folder.sizeKnown) formatCloudFolderBytes(folder.totalBytes) else stringResource(R.string.cfs_size_unavailable),
+        )
     }
     if (!folder.isRemote) return inventory
     val status = when {
-        !folder.isBoundLocally -> "Available in cloud"
+        !folder.isBoundLocally -> stringResource(R.string.cfs_available_cloud)
         folder.materializationMode == CloudFolderMaterializationMode.CLOUD_ONLY ->
-            "Cloud only on this device"
+            stringResource(R.string.cfs_cloud_only)
         folder.materializationMode == CloudFolderMaterializationMode.KEEP_OFFLINE ->
-            "Downloaded for offline access"
-        else -> "Linked local folder"
+            stringResource(R.string.cfs_offline)
+        else -> stringResource(R.string.cfs_linked_local)
     }
     return "$status · $inventory"
 }
@@ -681,7 +684,7 @@ internal fun CloudFolderIncomingFolderPromptDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Folder available from another device") },
+        title = { Text(stringResource(R.string.cfs_incoming_title)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
@@ -695,23 +698,23 @@ internal fun CloudFolderIncomingFolderPromptDialog(
                     fontWeight = FontWeight.SemiBold,
                 )
                 Text(
-                    "${prompt.fileCount} files · ${formatCloudFolderBytes(prompt.totalBytes)}",
+                    stringResource(R.string.cfs_incoming_files, prompt.fileCount, formatCloudFolderBytes(prompt.totalBytes)),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Text(
-                    "Choose where Vellum should keep this folder. Its folder structure stays intact.",
+                    stringResource(R.string.cfs_incoming_desc),
                     style = MaterialTheme.typography.bodyMedium,
                 )
                 IncomingFolderChoiceButton(
-                    title = "Keep in Vellum",
-                    summary = "Recommended · Download an offline copy to this device.",
+                    title = stringResource(R.string.cfs_keep_title),
+                    summary = stringResource(R.string.cfs_keep_summary),
                     onClick = { onChoice(CloudFolderIncomingChoice.DOWNLOAD_ALL) },
                     primary = true,
                 )
                 IncomingFolderChoiceButton(
-                    title = "Choose device folder",
-                    summary = "Optional · Store the folder in a location you choose.",
+                    title = stringResource(R.string.cfs_choose_title),
+                    summary = stringResource(R.string.cfs_choose_summary),
                     onClick = {
                         onChoice(CloudFolderIncomingChoice.BIND_LOCAL_FOLDER)
                         onBindLocalFolder()
@@ -720,7 +723,7 @@ internal fun CloudFolderIncomingFolderPromptDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) { Text("Not now") }
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.cfs_not_now)) }
         },
     )
 }
@@ -811,3 +814,22 @@ private fun CloudFolderIncomingFolderPromptPreview() {
         }
     }
 }
+
+@Composable
+private fun cloudFolderConflictLabel(type: com.aryan.reader.shared.CloudFolderConflictType): String = stringResource(
+    when (type) {
+        com.aryan.reader.shared.CloudFolderConflictType.INVALID_MANIFEST -> R.string.cfs_conflict_INVALID_MANIFEST
+        com.aryan.reader.shared.CloudFolderConflictType.CONTENT_CHANGED_BOTH -> R.string.cfs_conflict_CONTENT_CHANGED_BOTH
+        com.aryan.reader.shared.CloudFolderConflictType.SIDECAR_CHANGED_BOTH -> R.string.cfs_conflict_SIDECAR_CHANGED_BOTH
+        com.aryan.reader.shared.CloudFolderConflictType.METADATA_CHANGED_BOTH -> R.string.cfs_conflict_METADATA_CHANGED_BOTH
+        com.aryan.reader.shared.CloudFolderConflictType.MOVE_CHANGED_BOTH -> R.string.cfs_conflict_MOVE_CHANGED_BOTH
+        com.aryan.reader.shared.CloudFolderConflictType.DELETE_VS_UPDATE -> R.string.cfs_conflict_DELETE_VS_UPDATE
+        com.aryan.reader.shared.CloudFolderConflictType.UPDATE_VS_DELETE -> R.string.cfs_conflict_UPDATE_VS_DELETE
+        com.aryan.reader.shared.CloudFolderConflictType.TYPE_CHANGED -> R.string.cfs_conflict_TYPE_CHANGED
+        com.aryan.reader.shared.CloudFolderConflictType.PATH_COLLISION -> R.string.cfs_conflict_PATH_COLLISION
+        com.aryan.reader.shared.CloudFolderConflictType.ROOT_METADATA_CHANGED_BOTH -> R.string.cfs_conflict_ROOT_METADATA_CHANGED_BOTH
+        com.aryan.reader.shared.CloudFolderConflictType.ROOT_MISMATCH -> R.string.cfs_conflict_ROOT_MISMATCH
+        com.aryan.reader.shared.CloudFolderConflictType.INVALID_PATH -> R.string.cfs_conflict_INVALID_PATH
+        com.aryan.reader.shared.CloudFolderConflictType.UNAVAILABLE_STATE -> R.string.cfs_conflict_UNAVAILABLE_STATE
+    },
+)

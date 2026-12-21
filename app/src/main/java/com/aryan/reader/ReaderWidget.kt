@@ -43,6 +43,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import com.aryan.reader.R
 
 private class WidgetData(
     val title: String,
@@ -72,11 +73,11 @@ private fun loadData(context: Context): WidgetData {
     val time = goal.type == ReadingGoalType.TIME
     val done = if (time) ((today?.seconds ?: 0L) / 60).toInt() else today?.pages ?: 0
     return WidgetData(
-        title = book.getString("title", null) ?: "Noch kein Buch geöffnet",
+        title = book.getString("title", null) ?: context.getString(R.string.widget_no_book),
         author = book.getString("author", "").orEmpty(),
         progress = book.getInt("progress", 0),
         cover = loadCover(book.getString("cover", null)),
-        goalText = if (goal.isActive) "Tagesziel  $done / ${goal.target} " + if (time) "Min." else "Seiten" else "Kein Tagesziel gesetzt",
+        goalText = if (goal.isActive) context.getString(if (time) R.string.widget_goal_minutes else R.string.widget_goal_pages, done, goal.target) else context.getString(R.string.widget_no_goal),
         goalProgress = if (goal.isActive) (done / goal.target.toFloat()).coerceIn(0f, 1f) else 0f,
     )
 }
@@ -84,7 +85,7 @@ private fun loadData(context: Context): WidgetData {
 /** Home screen widget in Glance: a continue-reading card with cover, like the start screen, plus today's goal. */
 class ReaderWidget : GlanceAppWidget() {
     override suspend fun provideGlance(context: Context, id: GlanceId) {
-        val data = runCatching { loadData(context) }.getOrDefault(WidgetData("Buch öffnen", "", 0, null, "", 0f))
+        val data = runCatching { loadData(context) }.getOrDefault(WidgetData(context.getString(R.string.widget_open_book), "", 0, null, "", 0f))
         val launch = context.packageManager.getLaunchIntentForPackage(context.packageName)
         provideContent {
             GlanceTheme {
@@ -106,7 +107,7 @@ class ReaderWidget : GlanceAppWidget() {
                     }
                     Spacer(GlanceModifier.width(14.dp))
                     Column(GlanceModifier.fillMaxHeight().defaultWeight()) {
-                        Text("WEITERLESEN", style = TextStyle(color = GlanceTheme.colors.primary, fontSize = 11.sp, fontWeight = FontWeight.Bold))
+                        Text(context.getString(R.string.widget_continue), style = TextStyle(color = GlanceTheme.colors.primary, fontSize = 11.sp, fontWeight = FontWeight.Bold))
                         Text(
                             data.title,
                             maxLines = 2,
@@ -116,7 +117,7 @@ class ReaderWidget : GlanceAppWidget() {
                             Text(data.author, maxLines = 1, style = TextStyle(color = GlanceTheme.colors.onPrimaryContainer, fontSize = 12.sp))
                         }
                         Spacer(GlanceModifier.defaultWeight())
-                        Text("${data.progress} % gelesen", style = TextStyle(color = GlanceTheme.colors.onPrimaryContainer, fontSize = 11.sp))
+                        Text(context.getString(R.string.widget_percent_read, data.progress), style = TextStyle(color = GlanceTheme.colors.onPrimaryContainer, fontSize = 11.sp))
                         Spacer(GlanceModifier.height(3.dp))
                         LinearProgressIndicator(
                             progress = data.progress / 100f,

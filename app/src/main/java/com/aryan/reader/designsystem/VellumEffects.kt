@@ -34,6 +34,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import java.io.File
+import androidx.compose.ui.res.stringResource
+import com.aryan.reader.R
 
 // Animated pieces of the finished-book screen and the star ratings.
 
@@ -59,11 +61,12 @@ fun VellumPartialStars(value: Float, modifier: Modifier = Modifier, starSize: an
 /** Small star pill that sits on a cover corner; [halfStars] is 1..10. */
 @Composable
 fun VellumStarBadge(halfStars: Int, modifier: Modifier = Modifier) {
+    val description = stringResource(R.string.rating_stars_short, formatStars(halfStars))
     Row(
         modifier.padding(3.dp).background(VellumColors.CoverBadge, CircleShape).padding(horizontal = 5.dp, vertical = 1.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        StarGlyph(Modifier.semantics { contentDescription = "${formatStars(halfStars)} Sterne" }, size = 11.dp, half = halfStars % 2 == 1)
+        StarGlyph(Modifier.semantics { contentDescription = description }, size = 11.dp, half = halfStars % 2 == 1)
         Text(formatStars(halfStars), Modifier.padding(start = 3.dp), Color.White, style = MaterialTheme.typography.labelSmall)
     }
 }

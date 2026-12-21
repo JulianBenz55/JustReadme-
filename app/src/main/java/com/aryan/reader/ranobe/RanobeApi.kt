@@ -80,7 +80,7 @@ import org.json.JSONObject
 /** Talks to the RanobeDB API and matches your volumes with the site's volumes. */
 private const val BASE = "https://ranobedb.org/api/v0"
 
-internal class RanobeHttpException(val code: Int, path: String) : RuntimeException("Fehler $code bei $path")
+internal class RanobeHttpException(val code: Int, path: String) : RuntimeException("HTTP $code · $path")
 
 internal class RemoteVolume(val id: Int, val title: String, val number: Int, val special: Boolean)
 

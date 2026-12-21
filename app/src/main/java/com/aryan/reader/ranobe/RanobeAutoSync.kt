@@ -76,6 +76,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
+import com.aryan.reader.R
 
 /** Quietly sends a finished volume to RanobeDB; does nothing unless the series is linked and auto sync is on. */
 internal object RanobeAutoSync {
@@ -89,15 +90,15 @@ internal object RanobeAutoSync {
         if (name.isEmpty() || seriesId == 0 || token.isBlank() || !prefs.getBoolean("auto:$name", false)) return
         scope.launch {
             val result = try {
-                val number = book.seriesIndex?.toInt() ?: error("Band ohne Nummer")
+                val number = book.seriesIndex?.toInt() ?: error(context.getString(R.string.ranobe_volume_no_number))
                 val books = parseVolumes(call(token, "/series/$seriesId").getJSONObject("series").getJSONArray("books"))
-                val remote = matchVolume(books, name, number, prefs.getInt("offset:$name", 0)) ?: error("Band $number nicht auf RanobeDB gefunden")
+                val remote = matchVolume(books, name, number, prefs.getInt("offset:$name", 0)) ?: error(context.getString(R.string.ranobe_volume_not_found, number))
                 call(token, "/user/book/${remote.id}", entry("Finished", bookStars(book.bookId)?.toDouble()))
-                "✓ Band $number gesendet"
+                context.getString(R.string.ranobe_sent_volume, number)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                "Fehler: ${e.message}"
+                context.getString(R.string.ranobe_error, e.message ?: "")
             }
             prefs.edit().putString("last:$name", result).apply()
         }
