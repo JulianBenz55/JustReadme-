@@ -1,5 +1,9 @@
 package com.aryan.reader.ranobe
 
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.flow.MutableStateFlow
+import java.security.MessageDigest
+import java.io.IOException
 import android.content.Context
 import android.content.SharedPreferences
 import androidx.activity.compose.BackHandler
@@ -142,131 +146,41 @@ internal object RanobeSnapshot {
     }
 }
 
-/** Returns the saved answer while it is young enough; asks the site otherwise and falls back to the saved one when offline. */
-internal suspend fun cached(cache: JSONObject, key: String, maxAge: Long, network: Boolean, load: suspend () -> JSONObject): JSONObject? {
-    val old = cache.optJSONObject(key)
-    if (old != null && (!network || System.currentTimeMillis() - old.getLong("at") < maxAge)) return old
-    if (!network) return null
-    return try {
-        load().put("at", System.currentTimeMillis()).also { cache.put(key, it) }
-    } catch (e: CancellationException) {
-        throw e
-    } catch (e: Exception) {
-        old ?: throw e
-    }
-}
-
 internal fun names(array: JSONArray?, role: String): List<String> = (0 until (array?.length() ?: 0)).map { array!!.getJSONObject(it) }
     .filter { it.optString("role_type") == role }
     .map { it.optString("romaji").ifBlank { it.optString("name") } }
     .distinct()
 
-/**
- * Compares the saved data with the site and only loads what is out of date: series older than [maxAge],
- * volumes without a known date, and upcoming dates. Volumes already released are never asked again.
- * With [network] = false it only reads the saved data, so the screen can show it at once.
- * [initial] stays on screen until a series has been replaced, nothing disappears while loading.
- */
-internal suspend fun hubLoader(
-    context: Context,
-    initial: Hub,
-    maxAge: Long,
-    network: Boolean,
-    onOffline: () -> Unit,
-    update: (Hub) -> Unit,
-) {
+/** Builds the screen data from the saved records only: no network, so it is instant and works offline. */
+internal fun buildHub(context: Context): Hub {
     val prefs = context.getSharedPreferences("ranobedb", Context.MODE_PRIVATE)
-    val file = File(context.filesDir, "ranobedb_cache.json")
-    val cache = withContext(Dispatchers.IO) { runCatching { JSONObject(file.readText()) }.getOrDefault(JSONObject()) }
-    val token = prefs.getString("token", "").orEmpty()
-    val infos = LinkedHashMap<String, SeriesInfo>().also { map -> initial.series.forEach { map[it.name] = it } }
-    var offline = false
-    fun publish() {
-        val list = infos.values.sortedBy { it.title.lowercase() }
-        fun pick(test: (VolumeInfo) -> Boolean) = list.flatMap { s ->
-            s.volumes.filter(test).map { Volume(it.remoteId, s.title, it.title, it.date, it.remoteCover) }
-        }
-        update(Hub(list, pick { it.date > today() }, pick { it.date in 1..today() }))
-    }
-    try {
-        linkedSeries(prefs).forEach { (name, seriesId) ->
-            val lang = prefs.getString("lang:$name", "en") ?: "en"
-            val offset = prefs.getInt("offset:$name", 0)
-            val ownedJson = runCatching { JSONArray(prefs.getString("owned:$name", "[]")) }.getOrDefault(JSONArray())
-            val ownedCovers = (0 until ownedJson.length()).associate { ownedJson.getJSONObject(it).let { o -> o.getInt("n") to o.optString("c") } }
-            val series = try {
-                cached(cache, "s2:$seriesId", maxAge, network) {
-                    val remote = call(token, "/series/$seriesId").getJSONObject("series")
-                    JSONObject().put("title", remote.optString("title"))
-                        .put("books", remote.getJSONArray("books"))
-                        .put("authors", JSONArray(names(remote.optJSONArray("staff"), "author")))
-                        .put("artists", JSONArray(names(remote.optJSONArray("staff"), "artist")))
-                        .put("genres", JSONArray((0 until (remote.optJSONArray("tags")?.length() ?: 0)).map { remote.getJSONArray("tags").getJSONObject(it) }
-                            .filter { it.optString("ttype") == "genre" }.map { it.optString("name") }))
-                }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                offline = true
-                null
-            } ?: return@forEach
-            val all = parseVolumes(series.getJSONArray("books"))
-            val group = all.filter { it.special == isSpecialName(name) }.ifEmpty { all }
-            val volumes = mutableListOf<VolumeInfo>()
-            for ((position, v) in group.withIndex()) {
-                val owned = ownedCovers.containsKey(v.number - offset)
-                var date = 0
-                var cover: String? = null
-                if (!owned) {
-                    val old = cache.optJSONObject("b${v.id}")
-                    val released = old?.optJSONObject("dates")?.optInt(lang, 0)?.let { it in 1..today() } == true
-                    val book = if (released) old else try {
-                        cached(cache, "b${v.id}", maxAge, network) {
-                            val remote = call(token, "/book/${v.id}").getJSONObject("book")
-                            val releases = remote.getJSONArray("releases")
-                            val dates = JSONObject()
-                            (0 until releases.length()).map { releases.getJSONObject(it) }.filter { it.optString("format") == "digital" }.forEach {
-                                val code = it.optString("lang")
-                                val d = it.optInt("release_date")
-                                if (d > 0 && (!dates.has(code) || d < dates.getInt(code))) dates.put(code, d)
-                            }
-                            JSONObject().put("title", remote.optString("title")).put("dates", dates)
-                                .put("cover", remote.optJSONObject("image")?.optString("filename").orEmpty())
-                        }
-                    } catch (e: CancellationException) {
-                        throw e
-                    } catch (e: Exception) {
-                        offline = true
-                        null
-                    }
-                    if (book != null) {
-                        date = book.getJSONObject("dates").optInt(lang, 0)
-                        cover = book.optString("cover").ifEmpty { null }?.let { "https://images.ranobedb.org/$it" }
-                    }
-                }
-                volumes += VolumeInfo(v.number, v.id, v.title, ownedCovers[v.number - offset]?.ifEmpty { null }, cover, owned, date)
-                if (network && position % 6 == 5) publish()
-            }
-            infos[name] = SeriesInfo(
-                name, series.getString("title"),
-                series.getJSONArray("authors").let { a -> (0 until a.length()).map { a.getString(it) } },
-                series.getJSONArray("artists").let { a -> (0 until a.length()).map { a.getString(it) } },
-                series.getJSONArray("genres").let { a -> (0 until a.length()).map { a.getString(it) } },
-                volumes.toList(), ownedCovers.values.firstOrNull { it.isNotEmpty() }, lang,
+    val list = linkedSeries(prefs).mapNotNull { (name, seriesId) ->
+        val series = RanobeStore.get(context, "s2:$seriesId") ?: return@mapNotNull null
+        val lang = prefs.getString("lang:$name", "en") ?: "en"
+        val offset = prefs.getInt("offset:$name", 0)
+        val ownedJson = runCatching { JSONArray(prefs.getString("owned:$name", "[]")) }.getOrDefault(JSONArray())
+        val ownedCovers = (0 until ownedJson.length()).associate { ownedJson.getJSONObject(it).let { o -> o.getInt("n") to o.optString("c") } }
+        val all = parseVolumes(series.getJSONArray("books"))
+        val volumes = all.filter { it.special == isSpecialName(name) }.ifEmpty { all }.map { v ->
+            val owned = ownedCovers.containsKey(v.number - offset)
+            val book = if (owned) null else RanobeStore.get(context, "b${v.id}")
+            VolumeInfo(
+                v.number, v.id, v.title, ownedCovers[v.number - offset]?.ifEmpty { null },
+                book?.optString("cover")?.ifEmpty { null }?.let { "https://images.ranobedb.org/$it" },
+                owned, book?.optJSONObject("dates")?.optInt(lang, 0) ?: 0,
             )
-            publish()
         }
-        if (network && !offline) prefs.edit().putLong("hub_updated", System.currentTimeMillis()).apply()
-        if (offline) onOffline()
-    } finally {
-        if (network) runCatching { file.writeText(cache.toString()) }
-    }
+        fun strings(key: String) = series.getJSONArray(key).let { a -> (0 until a.length()).map { a.getString(it) } }
+        SeriesInfo(name, series.getString("title"), strings("authors"), strings("artists"), strings("genres"), volumes, ownedCovers.values.firstOrNull { it.isNotEmpty() }, lang)
+    }.sortedBy { it.title.lowercase() }
+    fun pick(test: (VolumeInfo) -> Boolean) = list.flatMap { s -> s.volumes.filter(test).map { Volume(it.remoteId, s.title, it.title, it.date, it.remoteCover) } }
+    return Hub(list, pick { it.date > today() }, pick { it.date in 1..today() })
 }
 
 /** Refreshes the cache twice a day in the background, so the area is current when you open it. */
 class RanobeRefreshWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result = try {
-        hubLoader(applicationContext, Hub(), 12 * HOUR, true, {}) {}
+        RanobeSyncEngine.sync(applicationContext, 12 * HOUR) {}
         Result.success()
     } catch (e: CancellationException) {
         throw e

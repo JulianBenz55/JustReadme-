@@ -140,22 +140,23 @@ private fun HubScreen(prefs: SharedPreferences, onClose: () -> Unit) {
     var genre by rememberSaveable { mutableStateOf<String?>(null) }
     var round by remember { mutableStateOf(0) }
     var loading by remember { mutableStateOf(true) }
-    var offline by remember { mutableStateOf(false) }
+    var report by remember { mutableStateOf<SyncReport?>(null) }
+    var busy by remember { mutableStateOf(false) }
     var updated by remember { mutableStateOf(prefs.getLong("hub_updated", 0L)) }
     var tick by remember { mutableStateOf(0) }
     LaunchedEffect(round) {
+        // 1. The saved data is shown at once and stays on screen during the whole sync.
+        hub = buildHub(context)
         loading = true
-        offline = false
-        try {
-            // First the saved data, at once; then only what is out of date is loaded from the site.
-            if (round == 0) hubLoader(context, hub, Long.MAX_VALUE, false, {}) { hub = it }
-            hubLoader(context, hub, if (round > 0) 30 * 60 * 1000L else 12 * HOUR, true, { offline = true }) { hub = it }
-            updated = prefs.getLong("hub_updated", 0L)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            offline = true
+        busy = false
+        var shown = -1
+        val result = RanobeSyncEngine.sync(context, if (round > 0) 30 * 60 * 1000L else 12 * HOUR) { r ->
+            report = r
+            // 2. Only when something really changed is the screen data rebuilt from the saved records.
+            if (r.changes != shown) { shown = r.changes; hub = buildHub(context) }
         }
+        if (result == null) busy = true
+        updated = prefs.getLong("hub_updated", 0L)
         loading = false
     }
     // A new volume stays in "Neu" for 24 hours after it first showed up, unless you pinned it.
@@ -204,9 +205,28 @@ private fun HubScreen(prefs: SharedPreferences, onClose: () -> Unit) {
         ) { padding ->
             Column(Modifier.padding(padding)) {
                 if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
-                androidx.compose.animation.AnimatedVisibility(offline) {
-                    Surface(Modifier.padding(horizontal = VellumSpacing.L, vertical = VellumSpacing.S), shape = VellumShapes.Pill, color = MaterialTheme.colorScheme.tertiaryContainer) {
-                        Text("Offline – gespeicherte Daten werden angezeigt", Modifier.padding(horizontal = VellumSpacing.M, vertical = VellumSpacing.S), style = VellumTypography.Caption)
+                androidx.compose.animation.AnimatedVisibility(report != null || busy) {
+                    Surface(
+                        Modifier.padding(horizontal = VellumSpacing.L, vertical = VellumSpacing.S).clickable { report = null; busy = false },
+                        shape = VellumShapes.Large,
+                        color = if (report?.offline == true || busy) MaterialTheme.colorScheme.tertiaryContainer else MaterialTheme.colorScheme.secondaryContainer,
+                    ) {
+                        val r = report
+                        Column(Modifier.padding(horizontal = VellumSpacing.L, vertical = VellumSpacing.M)) {
+                            Text(
+                                when {
+                                    busy -> "Eine Synchronisierung läuft bereits"
+                                    loading -> "Synchronisierung läuft …"
+                                    r?.offline == true -> "Offline – gespeicherte Daten werden angezeigt"
+                                    else -> "Synchronisierung abgeschlossen"
+                                },
+                                style = VellumTypography.CardTitle,
+                            )
+                            if (r != null) Text(
+                                "${r.new} neu · ${r.changed} aktualisiert · ${r.unchanged} unverändert · ${r.deleted} gelöscht" + if (r.failed > 0) " · ${r.failed} fehlgeschlagen" else "",
+                                style = VellumTypography.Caption,
+                            )
+                        }
                     }
                 }
                 PullToRefreshBox(isRefreshing = loading && round > 0, onRefresh = { round++ }, modifier = Modifier.weight(1f)) {

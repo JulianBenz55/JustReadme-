@@ -80,6 +80,8 @@ import org.json.JSONObject
 /** Talks to the RanobeDB API and matches your volumes with the site's volumes. */
 private const val BASE = "https://ranobedb.org/api/v0"
 
+internal class RanobeHttpException(val code: Int, path: String) : RuntimeException("Fehler $code bei $path")
+
 internal class RemoteVolume(val id: Int, val title: String, val number: Int, val special: Boolean)
 
 internal val specialTitle = Regex("(?i)\\b(SP|side stor(y|ies)|spin-?off|short stor(y|ies)|anthology|gaiden|fan ?book|guide ?book|special)\\b")
@@ -121,7 +123,7 @@ internal suspend fun call(token: String, path: String, body: JSONObject? = null)
             connection.outputStream.use { it.write(body.toString().toByteArray()) }
         }
         val code = connection.responseCode
-        if (code !in 200..299) error("Fehler $code bei $path")
+        if (code !in 200..299) throw RanobeHttpException(code, path)
         JSONObject(connection.inputStream.bufferedReader().use { it.readText() })
     } finally {
         connection.disconnect()
