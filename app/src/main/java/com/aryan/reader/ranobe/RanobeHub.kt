@@ -313,7 +313,6 @@ private fun SeriesDetail(series: SeriesInfo, onGenre: (String) -> Unit) {
 }
 
 @OptIn(ExperimentalFoundationApi::class)
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun VolumeList(
     volumes: List<Volume>,
