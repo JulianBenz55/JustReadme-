@@ -192,10 +192,10 @@ private fun FinishedContent(
     var rating by remember { mutableIntStateOf(existing?.rating ?: 0) }
     LaunchedEffect(rating) {
         kotlinx.coroutines.delay(1200) // waits for the last tap on the stars
-        RanobeAutoSync.volumeFinished(context, book)
+        com.aryan.reader.ranobe.RanobeAutoSync.volumeFinished(context, book)
     }
     // Leaving the screen early cancels the delay above, so send once more on the way out.
-    DisposableEffect(Unit) { onDispose { RanobeAutoSync.volumeFinished(context, book) } }
+    DisposableEffect(Unit) { onDispose { com.aryan.reader.ranobe.RanobeAutoSync.volumeFinished(context, book) } }
     var note by remember { mutableStateOf(existing?.text.orEmpty()) }
     var noteOpen by remember { mutableStateOf(!existing?.text.isNullOrBlank()) }
     var reviewId by remember { mutableStateOf(existing?.id) }

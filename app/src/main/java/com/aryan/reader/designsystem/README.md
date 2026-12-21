@@ -37,3 +37,8 @@ The components were moved here **unchanged** from the screens that first used th
 - Take colours from the theme, sizes from `VellumSpacing`/`VellumShapes`, motion from `VellumMotion`.
 - Reduce motion: screens skip these animations when the app's animation setting is off.
 - New reusable piece? Add it here with a short note in this list.
+
+## Code layout (what lives where)
+- `designsystem/` – tokens, cards, effects. No business logic.
+- `ranobe/` – everything about RanobeDB (see its README).
+- Next steps for the module split, one at a time with a green build in between: `core:common`, `core:files`, then the `feature:` modules.

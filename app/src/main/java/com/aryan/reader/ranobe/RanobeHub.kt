@@ -1,10 +1,12 @@
-package com.aryan.reader
+package com.aryan.reader.ranobe
 
 import android.content.Context
 import android.content.SharedPreferences
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
@@ -12,14 +14,16 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items as gridItems
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Close
@@ -33,8 +37,13 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.path
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -47,186 +56,28 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import coil.compose.AsyncImage
+import com.aryan.reader.bookStars
 import com.aryan.reader.data.RecentFileItem
 import com.aryan.reader.designsystem.*
+import com.aryan.reader.seriesStarValue
 import java.io.File
+import java.net.HttpURLConnection
+import java.net.URL
+import java.net.URLEncoder
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
 import java.util.Locale
 import java.util.concurrent.TimeUnit
+import kotlin.math.roundToInt
+import kotlinx.coroutines.*
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 
-internal val ranobeLanguages = listOf("en" to "Englisch", "de" to "Deutsch", "ja" to "Japanisch", "fr" to "Französisch", "es" to "Spanisch")
-
-private const val HOUR = 60 * 60 * 1000L
-
-// ---------------------------------------------------------------- data
-
-private class VolumeInfo(
-    val number: Int,
-    val remoteId: Int,
-    val title: String,
-    val ownedCover: String?,
-    val remoteCover: String?,
-    val owned: Boolean,
-    val date: Int,
-)
-
-private class SeriesInfo(
-    val name: String,
-    val title: String,
-    val authors: List<String>,
-    val artists: List<String>,
-    val genres: List<String>,
-    val volumes: List<VolumeInfo>,
-    val cover: String?,
-    val lang: String,
-) {
-    val owned get() = volumes.count { it.owned }
-    val next get() = volumes.filter { it.date > today() }.minOfOrNull { it.date }
-}
-
-private class Volume(val id: Int, val series: String, val title: String, val date: Int, val cover: String?)
-
-private class Hub(
-    val series: List<SeriesInfo> = emptyList(),
-    val upcoming: List<Volume> = emptyList(),
-    val fresh: List<Volume> = emptyList(),
-)
-
-private fun today() = LocalDate.now().format(DateTimeFormatter.BASIC_ISO_DATE).toInt()
-
-private fun linkedSeries(prefs: SharedPreferences) = prefs.all.filterKeys { it.startsWith("series:") }
-    .mapNotNull { (key, id) -> (id as? Int)?.let { key.removePrefix("series:") to it } }
-    .sortedBy { it.first.lowercase() }
-
-/** The app saves which volumes you own, so the background worker can work without the library. */
-internal object RanobeSnapshot {
-    fun save(context: Context, library: List<RecentFileItem>) {
-        val prefs = context.getSharedPreferences("ranobedb", Context.MODE_PRIVATE)
-        val linked = linkedSeries(prefs)
-        if (linked.isEmpty()) return
-        val edit = prefs.edit()
-        linked.forEach { (name, _) ->
-            val local = library.filter { it.seriesName?.trim() == name }.sortedBy { it.seriesIndex ?: Double.MAX_VALUE }
-            val array = JSONArray()
-            local.forEachIndexed { i, book ->
-                array.put(JSONObject().put("n", book.seriesIndex?.toInt() ?: (i + 1)).put("c", book.coverImagePath.orEmpty()))
-            }
-            edit.putString("owned:$name", array.toString())
-        }
-        edit.apply()
-    }
-}
-
-private suspend fun cached(cache: JSONObject, key: String, force: Boolean, maxAge: Long, load: suspend () -> JSONObject): JSONObject {
-    val old = cache.optJSONObject(key)
-    if (old != null && !force && System.currentTimeMillis() - old.getLong("at") < maxAge) return old
-    return load().put("at", System.currentTimeMillis()).also { cache.put(key, it) }
-}
-
-private fun names(array: JSONArray?, role: String): List<String> = (0 until (array?.length() ?: 0)).map { array!!.getJSONObject(it) }
-    .filter { it.optString("role_type") == role }
-    .map { it.optString("romaji").ifBlank { it.optString("name") } }
-    .distinct()
-
-private suspend fun hubLoader(context: Context, force: Boolean, maxAge: Long, update: (Hub) -> Unit) {
-    val prefs = context.getSharedPreferences("ranobedb", Context.MODE_PRIVATE)
-    val file = File(context.filesDir, "ranobedb_cache.json")
-    val cache = withContext(Dispatchers.IO) { runCatching { JSONObject(file.readText()) }.getOrDefault(JSONObject()) }
-    val token = prefs.getString("token", "").orEmpty()
-    var hub = Hub()
-    try {
-        linkedSeries(prefs).forEach { (name, seriesId) ->
-            val lang = prefs.getString("lang:$name", "en") ?: "en"
-            val offset = prefs.getInt("offset:$name", 0)
-            val ownedJson = runCatching { JSONArray(prefs.getString("owned:$name", "[]")) }.getOrDefault(JSONArray())
-            val ownedCovers = (0 until ownedJson.length()).associate { ownedJson.getJSONObject(it).let { o -> o.getInt("n") to o.optString("c") } }
-            val series = cached(cache, "s2:$seriesId", force, maxAge) {
-                val remote = call(token, "/series/$seriesId").getJSONObject("series")
-                JSONObject().put("title", remote.optString("title"))
-                    .put("books", remote.getJSONArray("books"))
-                    .put("authors", JSONArray(names(remote.optJSONArray("staff"), "author")))
-                    .put("artists", JSONArray(names(remote.optJSONArray("staff"), "artist")))
-                    .put("genres", JSONArray((0 until (remote.optJSONArray("tags")?.length() ?: 0)).map { remote.getJSONArray("tags").getJSONObject(it) }
-                        .filter { it.optString("ttype") == "genre" }.map { it.optString("name") }))
-            }
-            val all = parseVolumes(series.getJSONArray("books"))
-            val group = all.filter { it.special == isSpecialName(name) }.ifEmpty { all }
-            val volumes = mutableListOf<VolumeInfo>()
-            for (v in group) {
-                val localNumber = v.number - offset
-                val owned = ownedCovers.containsKey(localNumber)
-                var date = 0
-                var cover: String? = null
-                if (!owned) {
-                    val old = cache.optJSONObject("b${v.id}")
-                    val done = old?.optJSONObject("dates")?.optInt(lang, 0)?.let { it in 1..today() } == true
-                    val book = if (done && !force) old!! else cached(cache, "b${v.id}", force, maxAge) {
-                        val remote = call(token, "/book/${v.id}").getJSONObject("book")
-                        val releases = remote.getJSONArray("releases")
-                        val dates = JSONObject()
-                        (0 until releases.length()).map { releases.getJSONObject(it) }.filter { it.optString("format") == "digital" }.forEach {
-                            val code = it.optString("lang")
-                            val d = it.optInt("release_date")
-                            if (d > 0 && (!dates.has(code) || d < dates.getInt(code))) dates.put(code, d)
-                        }
-                        JSONObject().put("title", remote.optString("title")).put("dates", dates)
-                            .put("cover", remote.optJSONObject("image")?.optString("filename").orEmpty())
-                    }
-                    date = book.getJSONObject("dates").optInt(lang, 0)
-                    cover = book.optString("cover").ifEmpty { null }?.let { "https://images.ranobedb.org/$it" }
-                }
-                volumes += VolumeInfo(v.number, v.id, v.title, ownedCovers[localNumber]?.ifEmpty { null }, cover, owned, date)
-                val info = SeriesInfo(
-                    name, series.getString("title"),
-                    series.getJSONArray("authors").let { a -> (0 until a.length()).map { a.getString(it) } },
-                    series.getJSONArray("artists").let { a -> (0 until a.length()).map { a.getString(it) } },
-                    series.getJSONArray("genres").let { a -> (0 until a.length()).map { a.getString(it) } },
-                    volumes.toList(), ownedCovers.values.firstOrNull { it.isNotEmpty() }, lang,
-                )
-                hub = Hub(
-                    hub.series.filter { it.name != name } + info,
-                    hub.series.filter { it.name != name }.flatMap { s -> s.volumes.filter { it.date > today() }.map { Volume(it.remoteId, s.title, it.title, it.date, it.remoteCover) } } +
-                        volumes.filter { it.date > today() }.map { Volume(it.remoteId, info.title, it.title, it.date, it.remoteCover) },
-                    hub.series.filter { it.name != name }.flatMap { s -> s.volumes.filter { it.date in 1..today() }.map { Volume(it.remoteId, s.title, it.title, it.date, it.remoteCover) } } +
-                        volumes.filter { it.date in 1..today() }.map { Volume(it.remoteId, info.title, it.title, it.date, it.remoteCover) },
-                )
-                if (!owned) update(hub)
-            }
-            update(hub)
-        }
-        prefs.edit().putLong("hub_updated", System.currentTimeMillis()).apply()
-    } finally {
-        runCatching { file.writeText(cache.toString()) }
-    }
-}
-
-/** Refreshes the cache twice a day in the background, so the area is current when you open it. */
-class RanobeRefreshWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
-    override suspend fun doWork(): Result = try {
-        hubLoader(applicationContext, force = false, maxAge = 12 * HOUR) {}
-        Result.success()
-    } catch (e: CancellationException) {
-        throw e
-    } catch (e: Exception) {
-        Result.retry()
-    }
-}
-
-private fun schedule(context: Context) {
-    val request = PeriodicWorkRequestBuilder<RanobeRefreshWorker>(12, TimeUnit.HOURS)
-        .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
-        .build()
-    WorkManager.getInstance(context).enqueueUniquePeriodicWork("ranobedb_refresh", ExistingPeriodicWorkPolicy.KEEP, request)
-}
-
-// ---------------------------------------------------------------- drawer + screen
+// The RanobeDB area: drawer entry, navigation and the screens.
 
 @Composable
 internal fun RanobeDrawerEntry(library: List<RecentFileItem>) {
@@ -289,21 +140,36 @@ private fun HubScreen(prefs: SharedPreferences, onClose: () -> Unit) {
     var genre by rememberSaveable { mutableStateOf<String?>(null) }
     var round by remember { mutableStateOf(0) }
     var loading by remember { mutableStateOf(true) }
-    var error by remember { mutableStateOf("") }
+    var offline by remember { mutableStateOf(false) }
     var updated by remember { mutableStateOf(prefs.getLong("hub_updated", 0L)) }
+    var tick by remember { mutableStateOf(0) }
     LaunchedEffect(round) {
         loading = true
-        error = ""
+        offline = false
         try {
-            // Shows the saved data straight away; the network is only used where the cache is older than 12 hours.
-            hubLoader(context, force = round > 0, maxAge = 12 * HOUR) { hub = it }
+            // First the saved data, at once; then only what is out of date is loaded from the site.
+            if (round == 0) hubLoader(context, hub, Long.MAX_VALUE, false, {}) { hub = it }
+            hubLoader(context, hub, if (round > 0) 30 * 60 * 1000L else 12 * HOUR, true, { offline = true }) { hub = it }
             updated = prefs.getLong("hub_updated", 0L)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            error = e.message ?: "Laden fehlgeschlagen"
+            offline = true
         }
         loading = false
+    }
+    // A new volume stays in "Neu" for 24 hours after it first showed up, unless you pinned it.
+    LaunchedEffect(hub) {
+        val edit = prefs.edit()
+        hub.fresh.forEach { if (!prefs.contains("seen:${it.id}")) edit.putLong("seen:${it.id}", System.currentTimeMillis()) }
+        edit.apply()
+        tick++
+    }
+    val pins = remember(tick) { prefs.getStringSet("pins", emptySet()).orEmpty().toSet() }
+    val fresh = remember(hub, tick) {
+        val now = System.currentTimeMillis()
+        hub.fresh.filter { "${it.id}" in pins || now - prefs.getLong("seen:${it.id}", now) < 24 * HOUR }
+            .sortedWith(compareByDescending<Volume> { "${it.id}" in pins }.thenByDescending { it.date })
     }
     val back = { if (genre != null) genre = null else if (detail != null) detail = null else onClose() }
     Dialog(onDismissRequest = back, properties = DialogProperties(usePlatformDefaultWidth = false)) {
@@ -338,7 +204,11 @@ private fun HubScreen(prefs: SharedPreferences, onClose: () -> Unit) {
         ) { padding ->
             Column(Modifier.padding(padding)) {
                 if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
-                if (error.isNotEmpty()) Text(error, Modifier.padding(VellumSpacing.L), color = MaterialTheme.colorScheme.error)
+                androidx.compose.animation.AnimatedVisibility(offline) {
+                    Surface(Modifier.padding(horizontal = VellumSpacing.L, vertical = VellumSpacing.S), shape = VellumShapes.Pill, color = MaterialTheme.colorScheme.tertiaryContainer) {
+                        Text("Offline – gespeicherte Daten werden angezeigt", Modifier.padding(horizontal = VellumSpacing.M, vertical = VellumSpacing.S), style = VellumTypography.Caption)
+                    }
+                }
                 PullToRefreshBox(isRefreshing = loading && round > 0, onRefresh = { round++ }, modifier = Modifier.weight(1f)) {
                     AnimatedContent(
                         targetState = Triple(page, detail, genre),
@@ -354,7 +224,12 @@ private fun HubScreen(prefs: SharedPreferences, onClose: () -> Unit) {
                             d != null -> hub.series.firstOrNull { it.name == d }?.let { SeriesDetail(it) { genre = it } }
                             p == 0 -> SeriesList(hub.series, loading) { detail = it }
                             p == 1 -> VolumeList(hub.upcoming.sortedBy { it.date }, loading, byMonth = true)
-                            else -> VolumeList(hub.fresh.sortedByDescending { it.date }, loading, byMonth = false)
+                            else -> VolumeList(fresh, loading, byMonth = false, pins = pins, hint = "Neue Bände verschwinden nach 24 Stunden. Halte einen Band gedrückt, um ihn zu merken.") { v ->
+                                val set = prefs.getStringSet("pins", emptySet()).orEmpty().toMutableSet()
+                                if (!set.add("${v.id}")) set.remove("${v.id}")
+                                prefs.edit().putStringSet("pins", set).apply()
+                                tick++
+                            }
                         }
                     }
                 }
@@ -418,16 +293,28 @@ private fun SeriesDetail(series: SeriesInfo, onGenre: (String) -> Unit) {
 }
 
 @OptIn(ExperimentalFoundationApi::class)
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun VolumeList(volumes: List<Volume>, loading: Boolean, byMonth: Boolean) {
+private fun VolumeList(
+    volumes: List<Volume>,
+    loading: Boolean,
+    byMonth: Boolean,
+    pins: Set<String> = emptySet(),
+    hint: String? = null,
+    onPin: ((Volume) -> Unit)? = null,
+) {
+    val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(VellumSpacing.L), verticalArrangement = Arrangement.spacedBy(VellumSpacing.M)) {
+        if (hint != null && volumes.isNotEmpty()) item(key = "hint") { Text(hint, style = VellumTypography.Caption, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         if (byMonth) volumes.groupBy { it.date / 100 }.forEach { (month, list) ->
             stickyHeader(key = "m$month") {
                 val label = parse(month * 100 + 1)?.format(DateTimeFormatter.ofPattern("MMMM yyyy", Locale.GERMANY)) ?: "Termin offen"
                 Surface(Modifier.fillMaxWidth()) { VellumSectionHeader(label, count = list.size) }
             }
-            items(list.distinctBy { it.id }, key = { it.id }) { VolumeCard(it, Modifier.animateItem()) }
-        } else items(volumes.distinctBy { it.id }, key = { it.id }) { VolumeCard(it, Modifier.animateItem()) }
+            items(list.distinctBy { it.id }, key = { it.id }) { VolumeCard(it, false, Modifier.animateItem(), null) }
+        } else items(volumes.distinctBy { it.id }, key = { it.id }) { v ->
+            VolumeCard(v, "${v.id}" in pins, Modifier.animateItem(), onPin?.let { pin -> { haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress); pin(v) } })
+        }
         if (volumes.isEmpty() && !loading) item {
             VellumEmptyState(Icons.Default.Star, "Hier gibt es noch nichts", "Verbundene Reihen erscheinen hier, sobald es Neuigkeiten gibt.")
         }
@@ -435,9 +322,10 @@ private fun VolumeList(volumes: List<Volume>, loading: Boolean, byMonth: Boolean
 }
 
 @Composable
-private fun VolumeCard(volume: Volume, modifier: Modifier) {
-    VellumBookCard(volume.cover, volume.title, modifier) {
+private fun VolumeCard(volume: Volume, pinned: Boolean, modifier: Modifier, onLongClick: (() -> Unit)?) {
+    VellumBookCard(volume.cover, volume.title, modifier, onLongClick = onLongClick) {
         Text(volume.series, style = VellumTypography.Overline, color = MaterialTheme.colorScheme.primary, maxLines = 1, overflow = TextOverflow.Ellipsis)
         VellumChip(dateText(volume.date))
+        if (pinned) VellumChip("★ Gemerkt")
     }
 }

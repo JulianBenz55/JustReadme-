@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -66,12 +67,14 @@ fun VellumProgressIndicator(progress: Float, modifier: Modifier = Modifier, heig
 }
 
 /** Cover on the left, text on the right; springs in when it first appears. [cover] is a file path, URL or null. */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 fun VellumBookCard(
     cover: Any?,
     title: String,
     modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null,
+    onLongClick: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit = {},
 ) {
     var shown by rememberSaveable { mutableStateOf(false) }
@@ -92,7 +95,12 @@ fun VellumBookCard(
             }
         }
     }
-    if (onClick == null) ElevatedCard(shape = VellumShapes.ExtraLarge, modifier = modifier.fillMaxWidth()) { body() }
+    if (onLongClick != null) ElevatedCard(
+        shape = VellumShapes.ExtraLarge,
+        modifier = modifier.fillMaxWidth().clip(VellumShapes.ExtraLarge)
+            .combinedClickable(onClick = { onClick?.invoke() }, onLongClick = onLongClick),
+    ) { body() }
+    else if (onClick == null) ElevatedCard(shape = VellumShapes.ExtraLarge, modifier = modifier.fillMaxWidth()) { body() }
     else ElevatedCard(onClick, shape = VellumShapes.ExtraLarge, modifier = modifier.fillMaxWidth()) { body() }
 }
 

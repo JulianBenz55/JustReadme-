@@ -388,7 +388,7 @@ internal fun SeriesShelfScreen(
         }
     }
     if (showSettings) SeriesViewSettingsSheet(showList = false, showDetail = true, onDismiss = { showSettings = false }) {
-        RanobeSyncSection(shelf.name, volumes)
+        com.aryan.reader.ranobe.RanobeSyncSection(shelf.name, volumes)
     }
 }
 

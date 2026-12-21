@@ -1,4 +1,4 @@
-package com.aryan.reader
+package com.aryan.reader.ranobe
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
