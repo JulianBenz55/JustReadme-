@@ -1700,6 +1700,15 @@ private fun UnifiedLibraryDrawer(
             )
             com.aryan.reader.ranobe.RanobeDrawerEntry(library)
 
+            HorizontalDivider(modifier = Modifier.padding(horizontal = 20.dp, vertical = 16.dp))
+            Text(
+                stringResource(R.string.shoutout_section),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(start = 28.dp, bottom = 8.dp)
+            )
+            ShoutoutDrawerEntry()
+
             Spacer(modifier = Modifier.height(16.dp))
             }
         }

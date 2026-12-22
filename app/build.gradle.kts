@@ -61,7 +61,7 @@ android {
     compileSdkMinor = 0
 
     defaultConfig {
-        applicationId = "com.aryan.reader"
+        applicationId = "com.julian.vellum"
         minSdk = 26
         targetSdk = 36
         versionCode = 64
@@ -94,7 +94,6 @@ android {
     productFlavors {
         create("oss") {
             dimension = "version"
-            applicationIdSuffix = ".oss"
             versionNameSuffix = "-oss"
             buildConfigField("String", "AI_WORKER_URL", "\"\"")
             buildConfigField("String", "VERIFIER_WORKER_URL", "\"\"")
