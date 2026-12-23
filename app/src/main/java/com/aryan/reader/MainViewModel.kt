@@ -47,6 +47,7 @@ import androidx.core.net.toUri
 import androidx.credentials.exceptions.GetCredentialCancellationException
 import androidx.credentials.exceptions.NoCredentialException
 import androidx.documentfile.provider.DocumentFile
+import com.aryan.reader.webimport.WebClipRepair
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.media3.common.util.UnstableApi
@@ -1916,6 +1917,11 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     init {
+        // Heal library rows whose private file went missing, so they open again without a restart.
+        viewModelScope.launch(Dispatchers.IO) {
+            runCatching { WebClipRepair.repairAll(appContext) }
+                .onFailure { Timber.e(it, "Library file repair failed") }
+        }
         Timber.d("ViewModel instance created.")
 
         // A file read to the end closes its reader tab once the user leaves the book.
@@ -3232,6 +3238,73 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
             )
             else -> AnnotationExportDocument(title, item.type, emptyList())
         }
+    }
+
+    /**
+     * Saves copies of the original files of [items] into the folder [treeUri] the user picked.
+     * Works for one or many books; a name that already exists gets " (2)", " (3)" … and a book whose
+     * file is gone is repaired first (book folder / web clip) before it counts as failed.
+     */
+    fun saveOriginalFilesToFolder(items: List<RecentFileItem>, treeUri: Uri) {
+        viewModelScope.launch {
+            _internalState.update {
+                it.copy(isLoading = true, bannerMessage = BannerMessage(appContext.getString(R.string.banner_saving_original_file)))
+            }
+            var saved = 0
+            var lastError: String? = null
+            try {
+                withContext(Dispatchers.IO) {
+                    val folder = DocumentFile.fromTreeUri(appContext, treeUri)
+                        ?: error("Could not open the chosen folder.")
+                    items.forEach { item ->
+                        try {
+                            var source = item.uriString?.toUri() ?: error("No file")
+                            WebClipRepair.repairIfMissing(appContext, item.bookId, source)?.let { source = it }
+                            val wanted = item.suggestedOriginalFileName()
+                            val name = uniqueNameIn(folder, wanted)
+                            val extension = name.substringAfterLast('.', "").lowercase()
+                            val mime = android.webkit.MimeTypeMap.getSingleton()
+                                .getMimeTypeFromExtension(extension) ?: "application/octet-stream"
+                            val target = folder.createFile(mime, name) ?: error("Could not create $name")
+                            try {
+                                copyUriBytes(source, target.uri)
+                            } catch (e: Exception) {
+                                target.delete()
+                                throw e
+                            }
+                            // Some providers append ".bin" for unknown types: put the real name back.
+                            if (target.name != name) target.renameTo(name)
+                            saved++
+                        } catch (e: Exception) {
+                            Timber.e(e, "Could not save a copy of ${item.bookId}")
+                            lastError = e.localizedMessage ?: e.message
+                        }
+                    }
+                }
+                if (saved == items.size) {
+                    showBanner(appContext.getString(R.string.banner_copies_saved, saved, items.size))
+                } else {
+                    showBanner(
+                        appContext.getString(R.string.banner_copies_saved_partial, saved, items.size, lastError.orEmpty()),
+                        isError = saved == 0,
+                    )
+                }
+            } catch (e: Exception) {
+                Timber.e(e, "Failed to save copies")
+                showBanner(appContext.getString(R.string.error_saving_file, e.localizedMessage ?: e.message.orEmpty()), isError = true)
+            } finally {
+                _internalState.update { it.copy(isLoading = false) }
+            }
+        }
+    }
+
+    private fun uniqueNameIn(folder: DocumentFile, wanted: String): String {
+        if (folder.findFile(wanted) == null) return wanted
+        val base = wanted.substringBeforeLast('.', wanted)
+        val extension = wanted.substringAfterLast('.', "").let { if (it.isEmpty()) "" else ".$it" }
+        var n = 2
+        while (folder.findFile("$base ($n)$extension") != null) n++
+        return "$base ($n)$extension"
     }
 
     fun saveOriginalFile(sourceUri: Uri, destUri: Uri) {
@@ -8422,10 +8495,14 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
     ) {
         val loadStart = System.currentTimeMillis()
         Timber.tag("FileOpenPerf").d("[$bookId] loadEpub START")
+        val requestedUri = uri
         viewModelScope.launch {
             if (!_internalState.value.isLoading) {
                 _internalState.update { it.copy(isLoading = true, errorMessage = null) }
             }
+            // A library row can point at a private file that is gone (lost file, wrong path prefix,
+            // restore without book files). Re-link it from the book folder or a stored web clip first.
+            val uri = WebClipRepair.repairIfMissing(appContext, bookId, requestedUri) ?: requestedUri
             Timber.d("Starting EPUB parsing for URI: $uri")
             try {
                 val preloaded = preloadedEpub?.takeIf { it.first == bookId }?.second

@@ -111,14 +111,15 @@ fun SharedSelectionToolbar(
                             onClick = { showMore = false; action() },
                         )
                     }
+                    // Saving a copy works for one or many selected books.
+                    onSave?.let { action ->
+                        DropdownMenuItem(
+                            text = { Text(labels.save) },
+                            leadingIcon = { Icon(Icons.Default.Save, contentDescription = null) },
+                            onClick = { showMore = false; action() },
+                        )
+                    }
                     if (single) {
-                        onSave?.let { action ->
-                            DropdownMenuItem(
-                                text = { Text(labels.save) },
-                                leadingIcon = { Icon(Icons.Default.Save, contentDescription = null) },
-                                onClick = { showMore = false; action() },
-                            )
-                        }
                         onShare?.let { action ->
                             DropdownMenuItem(
                                 text = { Text(labels.share) },

@@ -277,24 +277,8 @@ internal object AndroidBackupRestoreCoordinator {
      * not carry. If the backup brought the clip along (`web_clips/<book id>.epub`), copy it back
      * into the book folder and point the library row at it. Returns how many rows were fixed.
      */
-    private suspend fun relinkWebClips(context: Context): Int {
-        if (!com.aryan.reader.webimport.WebClipStore.dir(context).isDirectory) return 0
-        val database = AppDatabase.getDatabase(context)
-        val importer = com.aryan.reader.BookImporter(context)
-        val now = System.currentTimeMillis()
-        var relinked = 0
-        database.recentFileDao().getAllFiles().filterNot { it.isDeleted }.forEach { entity ->
-            if (!isMissingExcludedPrivateFile(context.filesDir, entity.uriString)) return@forEach
-            val restored = com.aryan.reader.webimport.WebClipStore.restoreIntoBooks(
-                context,
-                entity.bookId,
-                importer::createBookFile,
-            ) ?: return@forEach
-            database.recentFileDao().updateBookUri(entity.bookId, Uri.fromFile(restored).toString(), now)
-            relinked++
-        }
-        return relinked
-    }
+    private suspend fun relinkWebClips(context: Context): Int =
+        com.aryan.reader.webimport.WebClipRepair.repairAll(context)
 
     private fun reflowRepair(filesDir: File, entity: RecentFileEntity): Repair.UpdateUri? {
         val expected = AndroidBookArtifactPaths.reflowFile(filesDir, entity.bookId.removeSuffix("_reflow"))

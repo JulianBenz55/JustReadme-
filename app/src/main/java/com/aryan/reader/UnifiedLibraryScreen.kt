@@ -222,7 +222,7 @@ fun UnifiedLibraryScreen(
     var showPermanentDeleteConfirmation by rememberSaveable { mutableStateOf(false) }
     var showSelectedBookInfo by rememberSaveable { mutableStateOf(false) }
     var selectedBookForInfo by remember { mutableStateOf<RecentFileItem?>(null) }
-    var pendingSaveOriginalItem by remember { mutableStateOf<RecentFileItem?>(null) }
+    var pendingSaveOriginalItems by remember { mutableStateOf<List<RecentFileItem>>(emptyList()) }
     var pendingAnnotationExportText by remember { mutableStateOf<String?>(null) }
     var showAnnotationExportFormatDialogFor by remember { mutableStateOf<RecentFileItem?>(null) }
     var showAudiobookAddSheet by rememberSaveable { mutableStateOf(false) }
@@ -348,12 +348,12 @@ fun UnifiedLibraryScreen(
         } }
     }
     val saveOriginalLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.CreateDocument("application/octet-stream")
-    ) { destination ->
-        val item = pendingSaveOriginalItem
-        pendingSaveOriginalItem = null
-        if (destination != null && item?.uriString != null) {
-            viewModel.saveOriginalFile(item.uriString.toUri(), destination)
+        ActivityResultContracts.OpenDocumentTree()
+    ) { folder ->
+        val items = pendingSaveOriginalItems
+        pendingSaveOriginalItems = emptyList()
+        if (folder != null && items.isNotEmpty()) {
+            viewModel.saveOriginalFilesToFolder(items, folder)
         }
     }
     val saveMarkdownAnnotationsLauncher = rememberLauncherForActivityResult(
@@ -758,14 +758,15 @@ fun UnifiedLibraryScreen(
                         onAddToShelfClick = { viewModel.openAddSelectedToShelf(selectedItems.map { it.bookId }.toSet()) },
                         onPinClick = { viewModel.togglePinForContextualItems(isHome = false) },
                         onSelectAllClick = viewModel::selectAllLibraryFiles,
-                        onSaveClick = selectedItems.singleOrNull()
-                            ?.takeIf { it.canExportOriginalFile() }
-                            ?.let { item ->
+                        onSaveClick = selectedItems
+                            .filter { it.canExportOriginalFile() }
+                            .takeIf { it.isNotEmpty() }
+                            ?.let { exportable ->
                                 {
-                                    pendingSaveOriginalItem = item
+                                    pendingSaveOriginalItems = exportable
                                     launchDocumentPicker(
-                                        onUnavailable = { pendingSaveOriginalItem = null }
-                                    ) { saveOriginalLauncher.launch(item.suggestedOriginalFileName()) }
+                                        onUnavailable = { pendingSaveOriginalItems = emptyList() }
+                                    ) { saveOriginalLauncher.launch(null) }
                                 }
                             },
                         onShareClick = selectedItems.singleOrNull()

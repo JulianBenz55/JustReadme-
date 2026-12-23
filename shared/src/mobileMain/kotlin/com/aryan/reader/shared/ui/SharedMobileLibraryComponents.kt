@@ -447,12 +447,12 @@ fun SharedMobileContextualActionBar(
                         Icon(Icons.Default.Info, contentDescription = labels.info)
                     }
                 }
-                if (selectedItemCount == 1) {
-                    onSave?.let { action ->
-                        IconButton(onClick = action) {
-                            Icon(Icons.Default.Save, contentDescription = labels.save)
-                        }
+                onSave?.let { action ->
+                    IconButton(onClick = action) {
+                        Icon(Icons.Default.Save, contentDescription = labels.save)
                     }
+                }
+                if (selectedItemCount == 1) {
                     onShare?.let { action ->
                         IconButton(onClick = action) {
                             Icon(Icons.Default.Share, contentDescription = labels.share)
@@ -518,14 +518,14 @@ internal fun SharedMobileCompactSelectionActions(
                     onClick = { showMore = false; action() },
                 )
             }
+            onSave?.let { action ->
+                DropdownMenuItem(
+                    text = { Text(labels.save) },
+                    leadingIcon = { Icon(Icons.Default.Save, contentDescription = null) },
+                    onClick = { showMore = false; action() },
+                )
+            }
             if (selectedItemCount == 1) {
-                onSave?.let { action ->
-                    DropdownMenuItem(
-                        text = { Text(labels.save) },
-                        leadingIcon = { Icon(Icons.Default.Save, contentDescription = null) },
-                        onClick = { showMore = false; action() },
-                    )
-                }
                 onShare?.let { action ->
                     DropdownMenuItem(
                         text = { Text(labels.share) },

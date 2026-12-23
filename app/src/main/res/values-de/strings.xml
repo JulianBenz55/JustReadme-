@@ -2729,4 +2729,6 @@
     <string name="shoutout_link_sponsors">GitHub Sponsors</string>
     <string name="shoutout_link_patreon">Patreon</string>
     <string name="shoutout_footer">Danke an alle, die offene Software bauen und teilen.</string>
+    <string name="banner_copies_saved">%1$d von %2$d Dateien im Ordner gespeichert.</string>
+    <string name="banner_copies_saved_partial">%1$d von %2$d Dateien gespeichert. %3$s</string>
 </resources>
