@@ -56,6 +56,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -66,6 +67,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -92,6 +94,7 @@ fun SharedAndroidUnifiedTopBar(
 ) {
     val focusManager = LocalFocusManager.current
     val focusRequester = remember { FocusRequester() }
+    val keyboard = LocalSoftwareKeyboardController.current
     var searchFocused by remember { mutableStateOf(false) }
     val canSearch = searchQuery != null && !showingShelf
     // Die Suche ist "offen", solange sie den Fokus hat oder Text enthält.
@@ -114,6 +117,9 @@ fun SharedAndroidUnifiedTopBar(
                 }
             }
             if (searchQuery != null && !showingShelf) {
+                // A field that leaves the screen while focused does not reliably report the lost focus.
+                // Without this reset the search stays "open" and the cross has nothing left to clear.
+                DisposableEffect(Unit) { onDispose { searchFocused = false } }
                 OutlinedTextField(
                     value = searchQuery,
                     onValueChange = onSearchQueryChange,
@@ -142,7 +148,10 @@ fun SharedAndroidUnifiedTopBar(
                             IconButton(
                                 onClick = {
                                     if (searchQuery.isNotEmpty()) onSearchQueryChange("")
-                                    focusManager.clearFocus()
+                                    // Close even if no focus change is reported (stale focus flag).
+                                    searchFocused = false
+                                    focusManager.clearFocus(force = true)
+                                    keyboard?.hide()
                                 },
                                 modifier = Modifier.graphicsLayer { rotationZ = turn },
                             ) {

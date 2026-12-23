@@ -24,6 +24,7 @@ import android.net.Uri
 import android.util.LruCache
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -411,7 +412,9 @@ internal fun AuthorShelfHeader(shelf: Shelf, onPickPhoto: () -> Unit, modifier: 
     ) {
         androidx.compose.foundation.layout.Box(
             Modifier
-                .size(64.dp)
+                .size(72.dp)
+                .border(2.dp, MaterialTheme.colorScheme.primary, CircleShape)
+                .padding(4.dp)
                 .clip(CircleShape)
                 .background(MaterialTheme.colorScheme.surfaceContainerHigh)
                 .clickable { onPickPhoto() },

@@ -21,12 +21,13 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -40,8 +41,13 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.automirrored.filled.LibraryBooks
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -95,11 +101,39 @@ internal fun ShelfHomeOverview(
 
     if (authors.isEmpty() && series.isEmpty() && ownShelves.isEmpty() && deviceFolders.isEmpty() && notebookCounts.first == 0) {
         Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Text(
-                text = stringResource(R.string.unified_library_no_shelves),
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            val pop = remember { Animatable(0.6f) }
+            LaunchedEffect(Unit) {
+                pop.animateTo(1f, spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessLow))
+            }
+            Column(
+                Modifier.padding(32.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                Box(
+                    Modifier
+                        .size(96.dp)
+                        .graphicsLayer {
+                            scaleX = pop.value
+                            scaleY = pop.value
+                        }
+                        .background(MaterialTheme.colorScheme.primaryContainer, CircleShape),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        Icons.AutoMirrored.Filled.LibraryBooks,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                        modifier = Modifier.size(44.dp),
+                    )
+                }
+                Text(
+                    text = stringResource(R.string.unified_library_no_shelves),
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                )
+            }
         }
         return
     }
@@ -125,6 +159,7 @@ internal fun ShelfHomeOverview(
             SectionHeader(
                 title = stringResource(R.string.sv_authors),
                 onAll = authorsRoot?.let { { onShelfSelected(it) } },
+                count = authors.size,
                 modifier = Modifier.entrance(section, played, "h_authors"),
             )
             ShelfRow(authors, played, "a") { shelf, modifier -> AuthorTile(shelf, { onShelfSelected(shelf) }, modifier) }
@@ -134,6 +169,7 @@ internal fun ShelfHomeOverview(
             SectionHeader(
                 title = stringResource(R.string.sv_series),
                 onAll = seriesRoot?.let { { onShelfSelected(it) } },
+                count = series.size,
                 modifier = Modifier.entrance(section, played, "h_series"),
             )
             ShelfRow(series, played, "s") { shelf, modifier -> SeriesTile(shelf, { onShelfSelected(shelf) }, modifier) }
@@ -155,7 +191,8 @@ internal fun ShelfHomeOverview(
 // ----------------------------------------------------------------------------------------- building blocks
 
 @Composable
-private fun SectionHeader(title: String, onAll: (() -> Unit)?, modifier: Modifier = Modifier) {
+private fun SectionHeader(title: String, onAll: (() -> Unit)?, modifier: Modifier = Modifier, count: Int? = null) {
+    val scheme = MaterialTheme.colorScheme
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -164,20 +201,43 @@ private fun SectionHeader(title: String, onAll: (() -> Unit)?, modifier: Modifie
     ) {
         Text(
             text = title,
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.SemiBold,
-            modifier = Modifier.weight(1f),
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.Bold,
         )
-        if (onAll != null) {
+        if (count != null) {
             Text(
-                text = stringResource(R.string.sv_all),
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.primary,
+                text = count.toString(),
+                style = MaterialTheme.typography.labelMedium,
+                color = scheme.onSecondaryContainer,
                 modifier = Modifier
-                    .clip(RoundedCornerShape(8.dp))
-                    .clickable(onClick = onAll)
-                    .padding(horizontal = 8.dp, vertical = 4.dp),
+                    .padding(start = 8.dp)
+                    .background(scheme.secondaryContainer, CircleShape)
+                    .padding(horizontal = 8.dp, vertical = 2.dp),
             )
+        }
+        Spacer(Modifier.weight(1f))
+        if (onAll != null) {
+            Row(
+                modifier = Modifier
+                    .minimumInteractiveComponentSize()
+                    .pressableTile(onClick = onAll, shape = CircleShape, pressedScale = 0.9f)
+                    .background(scheme.primaryContainer)
+                    .padding(start = 16.dp, end = 12.dp, top = 8.dp, bottom = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Text(
+                    text = stringResource(R.string.sv_all),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = scheme.onPrimaryContainer,
+                )
+                Icon(
+                    Icons.AutoMirrored.Filled.ArrowForward,
+                    contentDescription = null,
+                    tint = scheme.onPrimaryContainer,
+                    modifier = Modifier.size(16.dp),
+                )
+            }
         }
     }
 }
@@ -225,17 +285,33 @@ private fun TileLabels(title: String, subtitle: String, center: Boolean, modifie
 
 // ------------------------------------------------------------------------------------------------ tiles
 
+private val TileShape = RoundedCornerShape(20.dp)
+
+/** Tonal card behind a shelf tile; apply after [pressableTile] so the ripple stays on the card. */
+@Composable
+private fun Modifier.tileCard(): Modifier = background(MaterialTheme.colorScheme.surfaceContainerLow, TileShape)
+
 @Composable
 internal fun AuthorTile(shelf: Shelf, onClick: () -> Unit, modifier: Modifier = Modifier, cellWidth: androidx.compose.ui.unit.Dp? = null) {
-    val w = cellWidth ?: 96.dp
+    val w = cellWidth ?: 108.dp
+    val scheme = MaterialTheme.colorScheme
     Column(
         modifier = modifier
             .width(w)
-            .pressableTile(onClick = onClick, shape = RoundedCornerShape(16.dp))
-            .padding(6.dp),
+            .pressableTile(onClick = onClick, shape = TileShape)
+            .tileCard()
+            .border(1.5.dp, scheme.primary.copy(alpha = 0.45f), TileShape)
+            .padding(8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Box(Modifier.size(w - 12.dp).clip(CircleShape)) { AuthorShelfPreview(shelf) }
+        // Picture with its own ring: coloured line, small gap, then the photo or covers.
+        Box(
+            Modifier
+                .size(w - 16.dp)
+                .border(2.dp, scheme.primary, CircleShape)
+                .padding(4.dp)
+                .clip(CircleShape),
+        ) { AuthorShelfPreview(shelf) }
         TileLabels(
             title = shelf.name,
             subtitle = pluralStringResource(R.plurals.book_count, shelf.bookCount, shelf.bookCount),
@@ -273,7 +349,8 @@ internal fun SeriesTile(shelf: Shelf, onClick: () -> Unit, modifier: Modifier = 
     Column(
         modifier = modifier
             .width(108.dp * f)
-            .pressableTile(onClick = onClick, shape = RoundedCornerShape(16.dp))
+            .pressableTile(onClick = onClick, shape = TileShape)
+            .tileCard()
             .padding(6.dp),
     ) {
         Box(Modifier.width(96.dp * f).height(100.dp * f)) {
@@ -308,7 +385,8 @@ internal fun CollageTile(shelf: Shelf, onClick: () -> Unit, modifier: Modifier =
     Column(
         modifier = modifier
             .width(w)
-            .pressableTile(onClick = onClick, shape = RoundedCornerShape(16.dp))
+            .pressableTile(onClick = onClick, shape = TileShape)
+            .tileCard()
             .padding(6.dp),
     ) {
         Box(Modifier.size(w - 12.dp)) { FolderCoverCollage(shelf) }
@@ -325,7 +403,8 @@ internal fun FolderTile(shelf: Shelf, onClick: () -> Unit, modifier: Modifier = 
     Column(
         modifier = modifier
             .width(108.dp * f)
-            .pressableTile(onClick = onClick, shape = RoundedCornerShape(16.dp))
+            .pressableTile(onClick = onClick, shape = TileShape)
+            .tileCard()
             .padding(6.dp),
     ) {
         Box(Modifier.width(96.dp * f).height(80.dp * f)) {
