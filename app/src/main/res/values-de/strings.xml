@@ -2736,4 +2736,11 @@
     <string name="home_filter_sort">Sortierung</string>
     <string name="home_filter_more">Weitere Filter</string>
     <string name="home_filter_done">Fertig</string>
+    <string name="sv_settings_drawer">Seitenleiste</string>
+    <string name="sv_opt_in_drawer">„Reihen“ in der Seitenleiste anzeigen</string>
+    <string name="feedback_own_heading">Schreib mir</string>
+    <string name="feedback_own_desc">Vellum ist mein eigenes Projekt. Fehler gefunden, eine Idee oder willst du mir einfach etwas sagen? Schreib mir.</string>
+    <string name="feedback_own_issue">GitHub Issue</string>
+    <string name="feedback_own_issue_desc">Fehler melden oder eine Funktion vorschlagen.</string>
+    <string name="feedback_own_email">E-Mail</string>
 </resources>

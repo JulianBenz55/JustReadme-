@@ -59,6 +59,7 @@ import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Tag
 import androidx.compose.material.icons.outlined.AccountCircle
@@ -606,6 +607,16 @@ fun UnifiedLibraryScreen(
                 tags = uiState.allTags,
                 tagCounts = tagCounts,
                 selectedTagId = selectedTagId,
+                seriesSelected = section == UnifiedLibrarySection.SHELVES && selectedShelfId == SMART_SERIES_ID,
+                onSeriesSelected = {
+                    selectedShelfId = SMART_SERIES_ID
+                    selectedTagId = null
+                    showTrackingSettings = false
+                    scope.launch {
+                        drawerState.close()
+                        viewModel.setUnifiedLibrarySection(UnifiedLibrarySection.SHELVES.persistedValue)
+                    }
+                },
                 onTagSelected = { tagId ->
                     selectedShelfId = null
                     selectedTagId = tagId
@@ -1563,6 +1574,8 @@ private fun UnifiedLibraryDrawer(
     tags: List<com.aryan.reader.data.TagEntity>,
     tagCounts: Map<String, Int>,
     selectedTagId: String?,
+    seriesSelected: Boolean,
+    onSeriesSelected: () -> Unit,
     onTagSelected: (String) -> Unit,
     onSectionSelected: (UnifiedLibrarySection) -> Unit,
     onThemeClick: () -> Unit,
@@ -1625,11 +1638,21 @@ private fun UnifiedLibraryDrawer(
                         currentSection == destination.section,
                         { Icon(Icons.AutoMirrored.Filled.VolumeUp, null) },
                     ) { onSectionSelected(destination.section) }
-                    MobileUnifiedLibraryDrawerDestination.SHELVES -> UnifiedLibraryDestination(
-                        stringResource(R.string.tab_shelves),
-                        currentSection == destination.section,
-                        { Icon(Icons.AutoMirrored.Filled.LibraryBooks, null) },
-                    ) { onSectionSelected(destination.section) }
+                    MobileUnifiedLibraryDrawerDestination.SHELVES -> {
+                        UnifiedLibraryDestination(
+                            stringResource(R.string.tab_shelves),
+                            currentSection == destination.section && !seriesSelected,
+                            { Icon(Icons.AutoMirrored.Filled.LibraryBooks, null) },
+                        ) { onSectionSelected(destination.section) }
+                        androidx.compose.animation.AnimatedVisibility(visible = SeriesViewPrefs.showInDrawer) {
+                            UnifiedLibraryDestination(
+                                stringResource(R.string.smart_list_series),
+                                seriesSelected,
+                                { Icon(Icons.Default.Bookmark, null) },
+                                onSeriesSelected,
+                            )
+                        }
+                    }
                     MobileUnifiedLibraryDrawerDestination.TAGS -> {
                         UnifiedLibraryDestination(
                             stringResource(R.string.section_tags),
@@ -1700,15 +1723,6 @@ private fun UnifiedLibraryDrawer(
                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 2.dp),
             )
             com.aryan.reader.ranobe.RanobeDrawerEntry(library)
-
-            HorizontalDivider(modifier = Modifier.padding(horizontal = 20.dp, vertical = 16.dp))
-            Text(
-                stringResource(R.string.shoutout_section),
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(start = 28.dp, bottom = 8.dp)
-            )
-            ShoutoutDrawerEntry()
 
             Spacer(modifier = Modifier.height(16.dp))
             }

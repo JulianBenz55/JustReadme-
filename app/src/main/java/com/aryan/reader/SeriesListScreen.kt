@@ -521,6 +521,8 @@ internal fun SeriesViewSettingsSheet(showList: Boolean, showDetail: Boolean, onD
             Text(stringResource(R.string.sv_settings), style = MaterialTheme.typography.titleLarge)
             extra()
             if (showList) {
+                SettingsHeading(stringResource(R.string.sv_settings_drawer))
+                SettingSwitch(stringResource(R.string.sv_opt_in_drawer), SeriesViewPrefs.showInDrawer, SeriesViewPrefs::updateShowInDrawer)
                 SettingsHeading(stringResource(R.string.sv_settings_list))
                 SettingSwitch(stringResource(R.string.sv_opt_bars), SeriesViewPrefs.listShowBars, SeriesViewPrefs::updateListShowBars)
                 SettingSwitch(stringResource(R.string.sv_opt_cover_strip), SeriesViewPrefs.listShowCoverStrip, SeriesViewPrefs::updateListShowCoverStrip)

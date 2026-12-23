@@ -3401,4 +3401,11 @@
     <string name="home_filter_sort">Sort</string>
     <string name="home_filter_more">More filters</string>
     <string name="home_filter_done">Done</string>
+    <string name="sv_settings_drawer">Side bar</string>
+    <string name="sv_opt_in_drawer">Show “Series” in the side bar</string>
+    <string name="feedback_own_heading">Write to me</string>
+    <string name="feedback_own_desc">Vellum is my own project. Found a bug, have an idea or just want to tell me something? Write to me.</string>
+    <string name="feedback_own_issue">GitHub issue</string>
+    <string name="feedback_own_issue_desc">Report a bug or suggest a feature.</string>
+    <string name="feedback_own_email">E-Mail</string>
 </resources>

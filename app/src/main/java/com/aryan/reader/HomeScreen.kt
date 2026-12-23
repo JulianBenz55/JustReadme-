@@ -40,6 +40,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Cloud
@@ -188,6 +189,8 @@ internal fun AppDrawerContent(
 
     ModalDrawerSheet {
         Column(modifier = Modifier.fillMaxHeight()) {
+            // Everything above the legal links scrolls, so small screens and large fonts cut nothing off.
+            Column(modifier = Modifier.weight(1f).verticalScroll(rememberScrollState())) {
             if (!isOss) {
                 if (uiState.currentUser != null) {
                     // Signed-in: Show user info at the top
@@ -406,6 +409,8 @@ internal fun AppDrawerContent(
                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
             )
 
+            ShoutoutDrawerEntry()
+
             if (!isOss) {
                 if (uiState.currentUser != null) {
                     NavigationDrawerItem(
@@ -418,7 +423,7 @@ internal fun AppDrawerContent(
                 }
             }
 
-            Spacer(modifier = Modifier.weight(1f))
+            }
 
             // legal links
             run {

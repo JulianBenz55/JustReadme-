@@ -332,7 +332,8 @@ internal fun UnifiedLibraryHome(
     val context = androidx.compose.ui.platform.LocalContext.current
     com.aryan.reader.shared.ui.SharedAndroidUnifiedLibraryHome(
         books = books,
-        continueReading = continueReading.takeIf { filter == UnifiedLibraryFilter.ALL && query.isBlank() },
+        // The card stays on every filter (All, Reading, New, Finished); only a search hides it.
+        continueReading = continueReading.takeIf { query.isBlank() },
         filter = filter,
         sortLabel = stringResource(sortOrder.labelRes),
         advancedFilterCount = advancedFilterCount,

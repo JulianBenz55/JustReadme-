@@ -1,5 +1,9 @@
 package com.aryan.reader
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -11,16 +15,14 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.LibraryBooks
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.PlayArrow
@@ -38,6 +40,8 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -45,6 +49,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -53,12 +58,13 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import kotlinx.coroutines.delay
 import com.aryan.reader.designsystem.VellumShapes
 import com.aryan.reader.designsystem.VellumSpacing
 import com.aryan.reader.designsystem.VellumTypography
 import com.aryan.reader.ranobe.RanobeLogo
 
-// "Shoutout": projects that Vellum builds on or uses. Opened from the library drawer.
+// "Shoutout": projects that Vellum builds on or uses. Opened from the account drawer.
 
 private class ShoutoutLink(
     val label: String,
@@ -88,7 +94,7 @@ internal fun ShoutoutDrawerEntry() {
             unselectedIconColor = MaterialTheme.colorScheme.tertiary,
             unselectedTextColor = MaterialTheme.colorScheme.onTertiaryContainer,
         ),
-        modifier = Modifier.padding(horizontal = 12.dp, vertical = 2.dp),
+        modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
     )
     if (open) ShoutoutScreen { open = false }
 }
@@ -105,7 +111,8 @@ private fun ShoutoutScreen(onClose: () -> Unit) {
             name = "Episteme",
             tagline = stringResource(R.string.shoutout_episteme_tagline),
             body = stringResource(R.string.shoutout_episteme_body),
-            logo = { Icon(Icons.AutoMirrored.Filled.LibraryBooks, null, Modifier.size(32.dp), tint = MaterialTheme.colorScheme.onSecondaryContainer) },
+            // The logo lives in res/drawable-nodpi/logo_episteme.png.
+            logo = { Image(painterResource(R.drawable.logo_episteme), null, Modifier.size(60.dp)) },
             discover = listOf(
                 ShoutoutLink(github.label, "https://github.com/Aryan-Raj3112/episteme", github.icon),
                 ShoutoutLink(stringResource(R.string.shoutout_link_play), "https://play.google.com/store/apps/details?id=com.aryan.reader") { m -> Icon(Icons.Default.PlayArrow, null, m) },
@@ -130,7 +137,7 @@ private fun ShoutoutScreen(onClose: () -> Unit) {
         ),
     )
 
-    Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+    Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         Scaffold(
             modifier = Modifier.fillMaxSize(),
             containerColor = MaterialTheme.colorScheme.surface,
@@ -155,12 +162,14 @@ private fun ShoutoutScreen(onClose: () -> Unit) {
             },
         ) { padding ->
             LazyColumn(
-                modifier = Modifier.padding(padding).navigationBarsPadding(),
+                modifier = Modifier.fillMaxSize().padding(padding),
                 contentPadding = PaddingValues(horizontal = VellumSpacing.L, vertical = VellumSpacing.S),
                 verticalArrangement = Arrangement.spacedBy(VellumSpacing.L),
             ) {
-                item { ShoutoutIntro() }
-                items(projects) { project -> ShoutoutCard(project) { url -> uriHandler.openUri(url) } }
+                item { Entrance(0) { ShoutoutIntro() } }
+                itemsIndexed(projects) { index, project ->
+                    Entrance(index + 1) { ShoutoutCard(project) { url -> uriHandler.openUri(url) } }
+                }
                 item {
                     Text(
                         stringResource(R.string.shoutout_footer),
@@ -173,6 +182,26 @@ private fun ShoutoutScreen(onClose: () -> Unit) {
             }
         }
     }
+}
+
+/** Cards float in one after the other on a soft spring. */
+@Composable
+private fun Entrance(position: Int, content: @Composable () -> Unit) {
+    var played by rememberSaveable { mutableStateOf(false) }
+    val progress = remember { Animatable(if (played) 1f else 0f) }
+    LaunchedEffect(Unit) {
+        if (!played) {
+            delay(position * 90L)
+            progress.animateTo(1f, spring(Spring.DampingRatioLowBouncy, Spring.StiffnessLow))
+            played = true
+        }
+    }
+    Box(
+        Modifier.graphicsLayer {
+            alpha = progress.value.coerceIn(0f, 1f)
+            translationY = (1f - progress.value) * 48.dp.toPx()
+        },
+    ) { content() }
 }
 
 @Composable
