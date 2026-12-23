@@ -93,6 +93,6 @@ class AndroidTaskRecentsManifestContractTest {
         ?.replace("\${applicationId}", APPLICATION_ID)
 
     private companion object {
-        const val APPLICATION_ID = "com.julian.vellum"
+        const val APPLICATION_ID = "com.aryan.reader"
     }
 }

@@ -222,7 +222,7 @@ fun UnifiedLibraryScreen(
     var showPermanentDeleteConfirmation by rememberSaveable { mutableStateOf(false) }
     var showSelectedBookInfo by rememberSaveable { mutableStateOf(false) }
     var selectedBookForInfo by remember { mutableStateOf<RecentFileItem?>(null) }
-    var pendingSaveOriginalItem by remember { mutableStateOf<RecentFileItem?>(null) }
+    var pendingSaveOriginalItems by remember { mutableStateOf<List<RecentFileItem>>(emptyList()) }
     var pendingAnnotationExportText by remember { mutableStateOf<String?>(null) }
     var showAnnotationExportFormatDialogFor by remember { mutableStateOf<RecentFileItem?>(null) }
     var showAudiobookAddSheet by rememberSaveable { mutableStateOf(false) }
@@ -347,13 +347,14 @@ fun UnifiedLibraryScreen(
             viewModel.showBanner("Imported $imported audiobook${if (imported == 1) "" else "s"}${if (failed > 0) "; $failed failed" else ""}", isError = imported == 0)
         } }
     }
+    // One folder picker for one or many books: the copies are written into the chosen folder.
     val saveOriginalLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.CreateDocument("application/octet-stream")
-    ) { destination ->
-        val item = pendingSaveOriginalItem
-        pendingSaveOriginalItem = null
-        if (destination != null && item?.uriString != null) {
-            viewModel.saveOriginalFile(item.uriString.toUri(), destination)
+        ActivityResultContracts.OpenDocumentTree()
+    ) { folder ->
+        val items = pendingSaveOriginalItems
+        pendingSaveOriginalItems = emptyList()
+        if (folder != null && items.isNotEmpty()) {
+            viewModel.saveOriginalFilesToFolder(items, folder)
         }
     }
     val saveMarkdownAnnotationsLauncher = rememberLauncherForActivityResult(
@@ -758,14 +759,15 @@ fun UnifiedLibraryScreen(
                         onAddToShelfClick = { viewModel.openAddSelectedToShelf(selectedItems.map { it.bookId }.toSet()) },
                         onPinClick = { viewModel.togglePinForContextualItems(isHome = false) },
                         onSelectAllClick = viewModel::selectAllLibraryFiles,
-                        onSaveClick = selectedItems.singleOrNull()
-                            ?.takeIf { it.canExportOriginalFile() }
-                            ?.let { item ->
+                        onSaveClick = selectedItems
+                            .filter { it.canExportOriginalFile() }
+                            .takeIf { it.isNotEmpty() }
+                            ?.let { exportable ->
                                 {
-                                    pendingSaveOriginalItem = item
+                                    pendingSaveOriginalItems = exportable
                                     launchDocumentPicker(
-                                        onUnavailable = { pendingSaveOriginalItem = null }
-                                    ) { saveOriginalLauncher.launch(item.suggestedOriginalFileName()) }
+                                        onUnavailable = { pendingSaveOriginalItems = emptyList() }
+                                    ) { saveOriginalLauncher.launch(null) }
                                 }
                             },
                         onShareClick = selectedItems.singleOrNull()
@@ -1699,15 +1701,6 @@ private fun UnifiedLibraryDrawer(
                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 2.dp),
             )
             com.aryan.reader.ranobe.RanobeDrawerEntry(library)
-
-            HorizontalDivider(modifier = Modifier.padding(horizontal = 20.dp, vertical = 16.dp))
-            Text(
-                stringResource(R.string.shoutout_section),
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(start = 28.dp, bottom = 8.dp)
-            )
-            ShoutoutDrawerEntry()
 
             Spacer(modifier = Modifier.height(16.dp))
             }

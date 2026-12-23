@@ -3374,24 +3374,6 @@
     <string name="cfs_not_now">Not now</string>
     <string name="cfs_conflict_INVALID_PATH">Invalid path</string>
     <string name="cfs_conflict_UNAVAILABLE_STATE">State unavailable</string>
-
-    <!-- Shoutout -->
-    <string name="shoutout_title">Shoutout</string>
-    <string name="shoutout_section">Community</string>
-    <string name="shoutout_subtitle">Projects that make Vellum possible</string>
-    <string name="shoutout_back">Back</string>
-    <string name="shoutout_intro_title">Built on great work</string>
-    <string name="shoutout_intro_body">These open projects are part of Vellum. If you enjoy the app, pay them a visit and support the people behind them.</string>
-    <string name="shoutout_episteme_tagline">The foundation</string>
-    <string name="shoutout_episteme_body">Vellum is built on Episteme by Aryan Raj, a fast and customizable open-source reader. The reading engine, supported formats and many translations come from this project.</string>
-    <string name="shoutout_ranobedb_tagline">Light novel database</string>
-    <string name="shoutout_ranobedb_body">Release dates, covers and series details in the RanobeDB area are provided by RanobeDB, an open database for light novels.</string>
-    <string name="shoutout_discover">Discover</string>
-    <string name="shoutout_support">Support</string>
-    <string name="shoutout_link_github">GitHub</string>
-    <string name="shoutout_link_play">Google Play</string>
-    <string name="shoutout_link_website">Website</string>
-    <string name="shoutout_link_sponsors">GitHub Sponsors</string>
-    <string name="shoutout_link_patreon">Patreon</string>
-    <string name="shoutout_footer">Thank you to everyone who builds and shares open software.</string>
+    <string name="banner_copies_saved">Saved %1$d of %2$d files to the folder.</string>
+    <string name="banner_copies_saved_partial">Saved %1$d of %2$d files. %3$s</string>
 </resources>

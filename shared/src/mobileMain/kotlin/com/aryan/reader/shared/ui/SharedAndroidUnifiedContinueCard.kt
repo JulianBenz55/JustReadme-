@@ -17,7 +17,13 @@
  */
 package com.aryan.reader.shared.ui
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -37,12 +43,18 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -50,6 +62,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 
 @Composable
 fun SharedAndroidUnifiedContinueCard(
@@ -69,37 +82,82 @@ fun SharedAndroidUnifiedContinueCard(
 ) {
     val shape = RoundedCornerShape(28.dp)
     val isRtl = cardLayoutDirection == LayoutDirection.Rtl
+    val themeColor = MaterialTheme.colorScheme.primary
+    val onTheme = MaterialTheme.colorScheme.onPrimary
+    // Colours glide when the cover (or the chosen theme) changes.
+    val animSpec = tween<Color>(durationMillis = 600)
+    val leftColor by animateColorAsState(coverTone, animSpec, label = "continueCoverTone")
+    val rightColor by animateColorAsState(themeColor, animSpec, label = "continueThemeTone")
+    val textColor by animateColorAsState(onTheme, animSpec, label = "continueTextTone")
+    // Entrance: the card fades/slides in and the progress bar fills up.
+    var entered by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { entered = true }
+    val enter by animateFloatAsState(
+        if (entered) 1f else 0f,
+        tween(520, easing = FastOutSlowInEasing),
+        label = "continueEnter",
+    )
+    val shownProgress by animateFloatAsState(
+        if (entered) progressPercent.coerceIn(0f, 100f) / 100f else 0f,
+        tween(900, delayMillis = 150, easing = FastOutSlowInEasing),
+        label = "continueProgress",
+    )
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val pressScale by animateFloatAsState(if (pressed) 0.98f else 1f, tween(120), label = "continuePress")
     Surface(
         modifier = modifier
             .fillMaxWidth()
-            .height(178.dp)
+            .height(196.dp)
+            .graphicsLayer {
+                alpha = enter
+                translationY = (1f - enter) * 16.dp.toPx()
+                scaleX = pressScale
+                scaleY = pressScale
+            }
             .clip(shape)
             .testTag("UnifiedLibraryContinueReading")
-            .combinedClickable(onClick = onClick, onLongClick = {}),
-        color = MaterialTheme.colorScheme.inverseSurface,
-        contentColor = MaterialTheme.colorScheme.inverseOnSurface,
-        shadowElevation = 5.dp,
+            .combinedClickable(
+                interactionSource = interaction,
+                indication = null,
+                onClick = onClick,
+                onLongClick = {},
+            ),
+        color = rightColor,
+        contentColor = textColor,
+        shadowElevation = 6.dp,
     ) {
         CompositionLocalProvider(LocalLayoutDirection provides cardLayoutDirection) {
-            // The first two stops come from the actual cover image. A soft
-            // fade into inverseSurface keeps the text area readable while
-            // preserving the book's visual identity.
+            // Two colours only: the cover tone owns the first third, the
+            // theme colour the remaining two thirds, joined by a long soft
+            // blend instead of a hard edge.
+            val stops = arrayOf(
+                0f to leftColor,
+                0.30f to leftColor,
+                0.36f to lerp(leftColor, rightColor, 0.25f),
+                0.50f to lerp(leftColor, rightColor, 0.65f),
+                0.64f to rightColor,
+                1f to rightColor,
+            )
             val backgroundBrush = if (isRtl) {
                 Brush.horizontalGradient(
-                    0f to MaterialTheme.colorScheme.inverseSurface,
-                    0.30f to coverAccentTone.copy(alpha = 0.24f),
-                    0.66f to coverAccentTone.copy(alpha = 0.66f),
-                    1f to coverTone.copy(alpha = 0.82f),
+                    *stops.map { (1f - it.first) to it.second }.reversed().toTypedArray()
                 )
             } else {
-                Brush.horizontalGradient(
-                    0f to coverTone.copy(alpha = 0.82f),
-                    0.34f to coverAccentTone.copy(alpha = 0.66f),
-                    0.70f to coverAccentTone.copy(alpha = 0.24f),
-                    1f to MaterialTheme.colorScheme.inverseSurface,
-                )
+                Brush.horizontalGradient(*stops)
             }
-            Box(Modifier.background(backgroundBrush)) {
+            Box(
+                Modifier
+                    .background(backgroundBrush)
+                    // Soft top light for depth.
+                    .background(
+                        Brush.verticalGradient(
+                            0f to Color.White.copy(alpha = 0.10f),
+                            0.55f to Color.Transparent,
+                            1f to Color.Black.copy(alpha = 0.10f),
+                        )
+                    )
+            ) {
                 Row(
                     Modifier.fillMaxSize().padding(start = 16.dp, end = 18.dp),
                     horizontalArrangement = Arrangement.spacedBy(16.dp),
@@ -107,7 +165,7 @@ fun SharedAndroidUnifiedContinueCard(
                 ) {
                     Box(
                         Modifier
-                            .width(94.dp)
+                            .width(100.dp)
                             .fillMaxHeight()
                             .testTag("UnifiedLibraryContinueReadingCover")
                     ) { cover(Modifier.align(Alignment.CenterStart)) }
@@ -120,8 +178,9 @@ fun SharedAndroidUnifiedContinueCard(
                         Text(
                             sectionLabel.uppercase(),
                             modifier = Modifier.fillMaxWidth(),
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.Bold,
+                            style = MaterialTheme.typography.labelMedium.copy(letterSpacing = 1.6.sp),
+                            fontWeight = FontWeight.SemiBold,
+                            color = textColor.copy(alpha = 0.68f),
                             textAlign = TextAlign.Start,
                         )
                         Text(
@@ -129,7 +188,7 @@ fun SharedAndroidUnifiedContinueCard(
                             modifier = Modifier.fillMaxWidth(),
                             style = MaterialTheme.typography.titleLarge,
                             fontWeight = FontWeight.Bold,
-                            maxLines = 1,
+                            maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
                             textAlign = TextAlign.Start,
                         )
@@ -139,7 +198,7 @@ fun SharedAndroidUnifiedContinueCard(
                             style = MaterialTheme.typography.bodySmall,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
-                            color = MaterialTheme.colorScheme.inverseOnSurface.copy(alpha = 0.72f),
+                            color = textColor.copy(alpha = 0.72f),
                             textAlign = TextAlign.Start,
                         )
                         Row(
@@ -152,7 +211,7 @@ fun SharedAndroidUnifiedContinueCard(
                                 Text(
                                     it,
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.inverseOnSurface.copy(alpha = 0.66f),
+                                    color = textColor.copy(alpha = 0.66f),
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                     textAlign = TextAlign.Start,
@@ -164,16 +223,17 @@ fun SharedAndroidUnifiedContinueCard(
                             progressLabel,
                             modifier = Modifier.fillMaxWidth(),
                             style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.inverseOnSurface.copy(alpha = 0.82f),
+                            color = textColor.copy(alpha = 0.82f),
                             textAlign = TextAlign.Start,
                         )
                         Spacer(Modifier.height(6.dp))
                         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                             LinearProgressIndicator(
-                                progress = { progressPercent.coerceIn(0f, 100f) / 100f },
+                                progress = { shownProgress },
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .height(6.dp)
+                                    .clip(RoundedCornerShape(3.dp))
                                     .testTag("UnifiedLibraryContinueReadingProgress")
                                     .then(
                                         if (isRtl) {
@@ -182,8 +242,8 @@ fun SharedAndroidUnifiedContinueCard(
                                             Modifier
                                         }
                                     ),
-                                color = MaterialTheme.colorScheme.inverseOnSurface,
-                                trackColor = MaterialTheme.colorScheme.inverseOnSurface.copy(alpha = 0.25f),
+                                color = textColor,
+                                trackColor = textColor.copy(alpha = 0.25f),
                             )
                         }
                     }

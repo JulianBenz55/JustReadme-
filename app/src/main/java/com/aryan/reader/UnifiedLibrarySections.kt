@@ -186,7 +186,7 @@ internal fun UnifiedContinueReadingCard(item: RecentFileItem, onClick: () -> Uni
                     ThemedBookCover(
                         item = item,
                 modifier = coverModifier
-                            .size(94.dp, 146.dp)
+                            .size(100.dp, 154.dp)
                             .clip(ContinueReadingCoverShape),
                         contentDescription = item.displayName,
                 contentScale = ContentScale.Crop,
