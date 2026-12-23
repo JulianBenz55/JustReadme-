@@ -108,7 +108,7 @@ import kotlinx.coroutines.launch
  * Zurück-Pfeil kommen aus UnifiedLibraryTopBar.
  */
 
-private const val FINISHED_PERCENT = 99.5f
+internal const val FINISHED_PERCENT = 99.5f
 
 internal enum class VolumeState { FINISHED, READING, UNREAD }
 
@@ -693,12 +693,6 @@ private fun VolumeRow(
                         progress = { progress.value },
                         modifier = Modifier.weight(1f).height(4.dp).clip(CircleShape),
                         trackColor = scheme.surfaceContainerHighest,
-                    )
-                    Text(
-                        text = "${book.percentRead().toInt()} %",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = scheme.onSurfaceVariant,
-                        modifier = Modifier.padding(start = 8.dp),
                     )
                 }
 

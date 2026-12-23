@@ -1520,9 +1520,9 @@
     <string name="unified_library_continue_reading">Weiterlesen</string>
     <string name="unified_library_your_books">Ihre Bücher</string>
     <string name="unified_library_all">Alle</string>
-    <string name="unified_library_reading">Begonnen</string>
-    <string name="unified_library_finished">Gelesen</string>
-    <string name="unified_library_unread">Ungelesen</string>
+    <string name="unified_library_reading">Lese</string>
+    <string name="unified_library_finished">Fertig</string>
+    <string name="unified_library_unread">Neu</string>
     <string name="unified_library_no_books">Keine Bücher in dieser Ansicht</string>
     <string name="unified_library_browse_all">Durchsuche alle Bücher</string>
     <string name="unified_library_drawer_title">Ihre Bibliothek</string>
@@ -2731,4 +2731,9 @@
     <string name="shoutout_footer">Danke an alle, die offene Software bauen und teilen.</string>
     <string name="banner_copies_saved">%1$d von %2$d Dateien im Ordner gespeichert.</string>
     <string name="banner_copies_saved_partial">%1$d von %2$d Dateien gespeichert. %3$s</string>
+    <string name="home_filter_sheet_title">Bibliotheksfilter</string>
+    <string name="home_filter_books_per_row">Bücher pro Reihe</string>
+    <string name="home_filter_sort">Sortierung</string>
+    <string name="home_filter_more">Weitere Filter</string>
+    <string name="home_filter_done">Fertig</string>
 </resources>

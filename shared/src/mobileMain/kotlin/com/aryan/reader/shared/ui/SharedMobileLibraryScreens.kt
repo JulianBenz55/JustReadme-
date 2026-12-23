@@ -564,7 +564,7 @@ fun SharedMobileUnifiedLibraryScreen(
                                     title = book.cardTitle(LocalUsePdfFileNameAsDisplayName.current),
                                     author = book.cardAuthor(),
                                     progressPercent = progress,
-                                    progressLabel = readerString("progress_complete", "%1\$d%% complete", progress.roundToInt()),
+                                    progressLabel = "",
                                     sourceLabel = book.sourceFolder?.let { readerString("source_local_folder", "· Local folder") },
                                     coverTone = sharedMobileFileTypeColor(book.type),
                                     cardLayoutDirection = LocalLayoutDirection.current,

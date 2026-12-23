@@ -491,7 +491,13 @@ internal fun BookOverviewScreen(
                                 Column(Modifier.padding(16.dp)) {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         Text(
-                                            if (percent > 0f) "${percent.toInt()} %" else stringResource(R.string.overview_not_started),
+                                            stringResource(
+                                                when {
+                                                    percent >= FINISHED_PERCENT -> R.string.sv_read
+                                                    percent > 0f -> R.string.unified_library_reading
+                                                    else -> R.string.overview_not_started
+                                                },
+                                            ),
                                             style = MaterialTheme.typography.titleMedium,
                                             color = MaterialTheme.colorScheme.primary,
                                             fontWeight = FontWeight.Bold,

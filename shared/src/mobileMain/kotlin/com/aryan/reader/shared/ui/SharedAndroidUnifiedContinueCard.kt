@@ -219,14 +219,16 @@ fun SharedAndroidUnifiedContinueCard(
                             }
                         }
                         Spacer(Modifier.height(10.dp))
-                        Text(
-                            progressLabel,
-                            modifier = Modifier.fillMaxWidth(),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = textColor.copy(alpha = 0.82f),
-                            textAlign = TextAlign.Start,
-                        )
-                        Spacer(Modifier.height(6.dp))
+                        if (progressLabel.isNotEmpty()) {
+                            Text(
+                                progressLabel,
+                                modifier = Modifier.fillMaxWidth(),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = textColor.copy(alpha = 0.82f),
+                                textAlign = TextAlign.Start,
+                            )
+                            Spacer(Modifier.height(6.dp))
+                        }
                         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                             LinearProgressIndicator(
                                 progress = { shownProgress },

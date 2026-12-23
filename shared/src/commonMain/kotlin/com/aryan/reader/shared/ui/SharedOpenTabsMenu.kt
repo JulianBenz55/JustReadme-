@@ -658,7 +658,7 @@ private fun SharedOpenTab.positionLabel(
         pageNumber != null -> pageLabel(pageNumber)
         else -> null
     }
-    val percent = progressPercent?.takeIf { it > 0 }?.let(percentLabel)
+    val percent = progressPercent?.takeIf { it > 0 }?.let(percentLabel)?.takeIf { it.isNotEmpty() }
     return listOfNotNull(position, percent)
         .takeIf { it.isNotEmpty() }
         ?.joinToString(" · ")

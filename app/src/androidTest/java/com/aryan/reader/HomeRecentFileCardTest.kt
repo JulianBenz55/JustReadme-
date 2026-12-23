@@ -43,7 +43,6 @@ class HomeRecentFileCardTest {
         composeTestRule.onNodeWithTag("HomeRecentFileCard_home_unavailable_epub").assertIsDisplayed()
         composeTestRule.onNodeWithText("Unavailable Field Guide").assertIsDisplayed()
         composeTestRule.onNodeWithText("Casey Example").assertIsDisplayed()
-        composeTestRule.onNodeWithText("42%").assertIsDisplayed()
         composeTestRule.onAllNodesWithContentDescription(text(R.string.not_available_locally))[0]
             .assertIsDisplayed()
     }

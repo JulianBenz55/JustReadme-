@@ -18,6 +18,29 @@
 
 package com.aryan.reader.shared.ui
 
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -80,8 +103,14 @@ data class SharedAndroidUnifiedHomeStrings(
     /** Menu label for "N books per row". */
     val booksPerRow: (Int) -> String = { "$it" },
     val viewOptions: String = "",
+    val filterSheetTitle: String = "Library filter",
+    val booksPerRowTitle: String = "Books per row",
+    val sortTitle: String = "Sort",
+    val moreFilters: String = "More filters",
+    val done: String = "Done",
 )
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun <T> SharedAndroidUnifiedLibraryHome(
     books: List<T>,
@@ -125,89 +154,65 @@ fun <T> SharedAndroidUnifiedLibraryHome(
         }
 
         item(key = "home_filters", span = fullWidth) {
-            LazyRow(
-                modifier = Modifier.fillMaxWidth(),
+            var sheetOpen by remember { mutableStateOf(false) }
+            val turn by animateFloatAsState(
+                if (sheetOpen) 180f else 0f,
+                spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessLow),
+                label = "filterTurn",
+            )
+            Row(
+                Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                contentPadding = PaddingValues(horizontal = 2.dp),
             ) {
-                items(MobileUnifiedLibraryFilter.entries) { option ->
-                    FilterChip(
-                        selected = filter == option,
-                        onClick = { onFilterChange(option) },
-                        label = {
-                            Text(strings.filterLabels.getValue(option))
-                        },
-                    )
+                SlidingSegments(
+                    options = HomeFilterOrder,
+                    selected = filter,
+                    label = { strings.filterLabels.getValue(it) },
+                    onSelect = onFilterChange,
+                    modifier = Modifier.weight(1f),
+                )
+                BadgedBox(badge = { if (advancedFilterCount > 0) Badge { Text(advancedFilterCount.toString()) } }) {
+                    FilledTonalIconButton(onClick = { sheetOpen = true }, modifier = Modifier.size(48.dp)) {
+                        Icon(
+                            Icons.Default.FilterList,
+                            contentDescription = strings.filterBooks,
+                            modifier = Modifier.graphicsLayer { rotationZ = turn },
+                        )
+                    }
                 }
-
-                item {
-                    AssistChip(
-                        onClick = onControls,
-                        label = { Text(sortLabel) },
-                    )
-                }
-
-                item {
-                    BadgedBox(
-                        badge = {
-                            if (advancedFilterCount > 0) {
-                                Badge {
-                                    Text(advancedFilterCount.toString())
-                                }
-                            }
-                        },
+            }
+            if (sheetOpen) {
+                ModalBottomSheet(onDismissRequest = { sheetOpen = false }) {
+                    Column(
+                        Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(bottom = 24.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        IconButton(onClick = onAdvancedFilters) {
-                            Icon(
-                                Icons.Default.FilterList,
-                                contentDescription = strings.filterBooks,
-                            )
-                        }
-                    }
-                }
-
-                item {
-                    var viewMenuOpen by remember {
-                        mutableStateOf(false)
-                    }
-
-                    Box {
-                        IconButton(onClick = { viewMenuOpen = true }) {
-                            LibraryGridViewIcon(
-                                contentDescription = strings.viewOptions.ifEmpty {
-                                    strings.gridView
-                                },
-                            )
-                        }
-
-                        DropdownMenu(
-                            expanded = viewMenuOpen,
-                            onDismissRequest = {
-                                viewMenuOpen = false
+                        Text(strings.filterSheetTitle, style = MaterialTheme.typography.headlineSmall)
+                        Text(strings.booksPerRowTitle, style = MaterialTheme.typography.labelLarge)
+                        SlidingSegments(
+                            options = (LibraryColumnsMin..LibraryColumnsMax).toList(),
+                            selected = columns,
+                            label = { it.toString() },
+                            description = strings.booksPerRow,
+                            onSelect = {
+                                onColumnsChange?.invoke(it)
+                                onListViewChange(false)
                             },
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        Text(strings.sortTitle, style = MaterialTheme.typography.labelLarge)
+                        AssistChip(onClick = { sheetOpen = false; onControls() }, label = { Text(sortLabel) })
+                        OutlinedButton(
+                            onClick = { sheetOpen = false; onAdvancedFilters() },
+                            modifier = Modifier.fillMaxWidth(),
                         ) {
-                            for (count in LibraryColumnsMin..LibraryColumnsMax) {
-                                DropdownMenuItem(
-                                    text = {
-                                        Text(strings.booksPerRow(count))
-                                    },
-                                    leadingIcon = {
-                                        if (count == columns) {
-                                            Icon(
-                                                Icons.Default.Check,
-                                                contentDescription = null,
-                                            )
-                                        }
-                                    },
-                                    onClick = {
-                                        viewMenuOpen = false
-                                        onColumnsChange?.invoke(count)
-                                        onListViewChange(false)
-                                    },
-                                )
-                            }
+                            Text(
+                                if (advancedFilterCount > 0) "${strings.moreFilters} ($advancedFilterCount)"
+                                else strings.moreFilters,
+                            )
                         }
+                        Button(onClick = { sheetOpen = false }, modifier = Modifier.fillMaxWidth()) { Text(strings.done) }
                     }
                 }
             }
@@ -228,10 +233,82 @@ fun <T> SharedAndroidUnifiedLibraryHome(
         } else {
             // The old list view is replaced by the "1 per row" card of the grid.
             items(books, key = itemKey, contentType = { BookGridContentType }) {
-                bookCard(it)
+                // Beim Filtern, Sortieren und Spaltenwechsel gleiten die Bücher federnd an ihren Platz.
+                Box(
+                    Modifier.animateItem(
+                        fadeInSpec = tween(300),
+                        placementSpec = spring(Spring.DampingRatioLowBouncy, Spring.StiffnessMediumLow),
+                        fadeOutSpec = tween(150),
+                    ),
+                ) { bookCard(it) }
             }
         }
     }
+    }
+}
+
+private val HomeFilterOrder = listOf(
+    MobileUnifiedLibraryFilter.ALL,
+    MobileUnifiedLibraryFilter.READING,
+    MobileUnifiedLibraryFilter.UNREAD,
+    MobileUnifiedLibraryFilter.FINISHED,
+)
+
+/** Segmentleiste, deren Markierung federnd zur Auswahl gleitet. */
+@Composable
+private fun <V> SlidingSegments(
+    options: List<V>,
+    selected: V,
+    label: (V) -> String,
+    onSelect: (V) -> Unit,
+    modifier: Modifier = Modifier,
+    description: ((V) -> String)? = null,
+) {
+    BoxWithConstraints(
+        modifier
+            .height(48.dp)
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh, CircleShape)
+            .padding(4.dp),
+    ) {
+        val segment = maxWidth / options.size
+        val position by animateDpAsState(
+            segment * options.indexOf(selected).coerceAtLeast(0),
+            spring(Spring.DampingRatioLowBouncy, Spring.StiffnessMediumLow),
+            label = "segmentPosition",
+        )
+        Box(
+            Modifier
+                .offset { IntOffset(position.roundToPx(), 0) }
+                .width(segment)
+                .fillMaxHeight()
+                .background(MaterialTheme.colorScheme.primaryContainer, CircleShape),
+        )
+        Row(Modifier.fillMaxSize()) {
+            options.forEach { option ->
+                val active = option == selected
+                Box(
+                    Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .clip(CircleShape)
+                        .selectable(selected = active, role = Role.Tab, onClick = { onSelect(option) })
+                        .then(
+                            if (description == null) Modifier
+                            else Modifier.semantics { contentDescription = description(option) },
+                        ),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        label(option),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = if (active) MaterialTheme.colorScheme.onPrimaryContainer
+                        else MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+        }
     }
 }
 
@@ -338,61 +415,5 @@ fun <T> SharedAndroidUnifiedLibrarySearch(
             }
             }
         }
-    }
-}
-
-/**
- * Small four-cell grid icon drawn with Compose Canvas.
- * This avoids depending on the optional material-icons-extended artifact
- * just for the GridView vector icon.
- */
-@Composable
-private fun LibraryGridViewIcon(contentDescription: String) {
-    val iconColor = MaterialTheme.colorScheme.onSurface
-
-    Canvas(
-        modifier = Modifier
-            .size(20.dp)
-            .semantics {
-                this.contentDescription = contentDescription
-            },
-    ) {
-        val gap = size.width * 0.12f
-        val cellSize = (size.width - gap) / 2f
-        val corner = CornerRadius(
-            size.width * 0.08f,
-            size.width * 0.08f,
-        )
-
-        drawRoundRect(
-            color = iconColor,
-            topLeft = Offset.Zero,
-            size = Size(cellSize, cellSize),
-            cornerRadius = corner,
-        )
-
-        drawRoundRect(
-            color = iconColor,
-            topLeft = Offset(cellSize + gap, 0f),
-            size = Size(cellSize, cellSize),
-            cornerRadius = corner,
-        )
-
-        drawRoundRect(
-            color = iconColor,
-            topLeft = Offset(0f, cellSize + gap),
-            size = Size(cellSize, cellSize),
-            cornerRadius = corner,
-        )
-
-        drawRoundRect(
-            color = iconColor,
-            topLeft = Offset(
-                cellSize + gap,
-                cellSize + gap,
-            ),
-            size = Size(cellSize, cellSize),
-            cornerRadius = corner,
-        )
     }
 }

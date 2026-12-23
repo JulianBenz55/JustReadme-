@@ -186,6 +186,8 @@ fun SharedAndroidHomeRecentCard(
     modifier: Modifier = Modifier,
     /** Tapping the title (instead of the cover) runs this; the rest of the card keeps [onClick]. */
     onTitleClick: (() -> Unit)? = null,
+    /** Stern-Plakette unten links auf dem Cover. */
+    ratingBadge: @Composable () -> Unit = {},
 ) {
     val appearMemory = LocalCardAppearMemory.current
     val appearPlan = remember(bookId) {
@@ -251,6 +253,7 @@ fun SharedAndroidHomeRecentCard(
                 fileTypeBadge = fileTypeBadge,
                 onTitleClick = onTitleClick,
                 onTitleLongClick = onLongClick,
+                ratingBadge = ratingBadge,
             )
         } else {
             GridBookCard(
@@ -269,6 +272,7 @@ fun SharedAndroidHomeRecentCard(
                 fileTypeBadge = fileTypeBadge,
                 onTitleClick = onTitleClick,
                 onTitleLongClick = onLongClick,
+                ratingBadge = ratingBadge,
             )
         }
     }
@@ -291,6 +295,7 @@ private fun GridBookCard(
     fileTypeBadge: @Composable (compact: Boolean) -> Unit,
     onTitleClick: (() -> Unit)?,
     onTitleLongClick: () -> Unit,
+    ratingBadge: @Composable () -> Unit,
 ) {
     val coverShape = RoundedCornerShape(14.dp)
     Column(Modifier.fillMaxWidth()) {
@@ -309,11 +314,17 @@ private fun GridBookCard(
                     Modifier.fillMaxSize().background(CoverScrim),
                 )
             }
-            if (showStatusBadges) statusBadges(Modifier.align(Alignment.TopStart).padding(6.dp))
-            Box(Modifier.align(Alignment.BottomEnd).padding(6.dp)) { fileTypeBadge(true) }
+            Box(Modifier.align(Alignment.TopStart).padding(6.dp)) { fileTypeBadge(true) }
+            if (showStatusBadges) statusBadges(Modifier.align(Alignment.TopEnd).padding(6.dp))
+            Box(Modifier.align(Alignment.BottomStart).padding(3.dp)) { ratingBadge() }
+            if (isFinished(progressPercent)) FinishedCheck(Modifier.align(Alignment.BottomEnd).padding(6.dp))
             CoverStateOverlays(isAvailable, isDownloading, isSelected, unavailableDescription, selectedDescription)
         }
-        Spacer(Modifier.height(8.dp))
+        // Fester Platz, damit alle Karten einer Zeile gleich hoch sind.
+        Box(Modifier.fillMaxWidth().padding(top = 6.dp).height(4.dp)) {
+            if (progressPercent != null && !isFinished(progressPercent)) ReadingBar(progressPercent)
+        }
+        Spacer(Modifier.height(6.dp))
         Text(
             title,
             style = MaterialTheme.typography.bodyMedium,
@@ -327,13 +338,12 @@ private fun GridBookCard(
                 .titleTapTarget(onTitleClick, onTitleLongClick)
                 .padding(horizontal = 2.dp, vertical = 2.dp),
         )
-        val secondLine = progressPercent?.let { "$it %" } ?: author.trim()
+        val secondLine = author.trim()
         if (secondLine.isNotEmpty()) {
             Text(
                 secondLine,
                 style = MaterialTheme.typography.bodySmall,
-                color = if (progressPercent != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                fontWeight = if (progressPercent != null) FontWeight.Medium else FontWeight.Normal,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp),
@@ -360,6 +370,7 @@ private fun WideBookCard(
     fileTypeBadge: @Composable (compact: Boolean) -> Unit,
     onTitleClick: (() -> Unit)?,
     onTitleLongClick: () -> Unit,
+    ratingBadge: @Composable () -> Unit,
 ) {
     val coverShape = RoundedCornerShape(10.dp)
     val progress by animateFloatAsState(
@@ -395,6 +406,8 @@ private fun WideBookCard(
                     )
                 }
                 if (showStatusBadges) statusBadges(Modifier.align(Alignment.TopStart).padding(4.dp))
+                Box(Modifier.align(Alignment.BottomStart).padding(3.dp)) { ratingBadge() }
+                if (isFinished(progressPercent)) FinishedCheck(Modifier.align(Alignment.BottomEnd).padding(6.dp))
                 CoverStateOverlays(isAvailable, isDownloading, isSelected, unavailableDescription, selectedDescription)
             }
             Column(
@@ -423,18 +436,12 @@ private fun WideBookCard(
                     }
                 }
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    if (progressPercent != null) {
+                    if (progressPercent != null && !isFinished(progressPercent)) {
                         LinearProgressIndicator(
                             progress = { progress },
                             modifier = Modifier.weight(1f).height(6.dp).clip(CircleShape),
                             color = MaterialTheme.colorScheme.primary,
                             trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                        )
-                        Text(
-                            "$progressPercent %",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.primary,
-                            fontWeight = FontWeight.Bold,
                         )
                     } else {
                         Spacer(Modifier.weight(1f))
@@ -444,6 +451,54 @@ private fun WideBookCard(
             }
         }
     }
+}
+
+/** Ab diesem Fortschritt gilt ein Buch als gelesen (wie in der Reihenansicht). */
+private fun isFinished(percent: Int?): Boolean = percent != null && percent >= FinishedFromPercent
+
+private const val FinishedFromPercent = 100
+
+/** Fortschrittsbalken, der beim Erscheinen federnd voll läuft. */
+@Composable
+private fun ReadingBar(percent: Int) {
+    var started by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { started = true }
+    val progress by animateFloatAsState(
+        if (started) percent / 100f else 0f,
+        tween(durationMillis = 900, delayMillis = 150),
+        label = "readingBar",
+    )
+    LinearProgressIndicator(
+        progress = { progress },
+        modifier = Modifier.fillMaxWidth().height(4.dp).clip(CircleShape),
+        trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+    )
+}
+
+/** Haken unten rechts, der federnd aufploppt. */
+@Composable
+private fun FinishedCheck(modifier: Modifier) {
+    var started by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { started = true }
+    val pop by animateFloatAsState(
+        if (started) 1f else 0f,
+        spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessLow),
+        label = "finishedCheck",
+    )
+    Icon(
+        Icons.Default.Check,
+        contentDescription = null,
+        tint = MaterialTheme.colorScheme.onPrimary,
+        modifier = modifier
+            .graphicsLayer {
+                scaleX = pop
+                scaleY = pop
+                rotationZ = (1f - pop) * -120f
+            }
+            .size(22.dp)
+            .background(MaterialTheme.colorScheme.primary, CircleShape)
+            .padding(3.dp),
+    )
 }
 
 /**

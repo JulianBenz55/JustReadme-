@@ -1,5 +1,7 @@
 package com.aryan.reader.designsystem
 
+import androidx.compose.foundation.border
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.*
@@ -63,11 +65,21 @@ fun VellumPartialStars(value: Float, modifier: Modifier = Modifier, starSize: an
 fun VellumStarBadge(halfStars: Int, modifier: Modifier = Modifier) {
     val description = stringResource(R.string.rating_stars_short, formatStars(halfStars))
     Row(
-        modifier.padding(3.dp).background(VellumColors.CoverBadge, CircleShape).padding(horizontal = 5.dp, vertical = 1.dp),
+        modifier
+            .padding(3.dp)
+            .background(VellumColors.CoverBadge, RoundedCornerShape(10.dp))
+            .border(1.dp, VellumColors.Rating.copy(alpha = 0.55f), RoundedCornerShape(10.dp))
+            .padding(horizontal = 7.dp, vertical = 3.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        StarGlyph(Modifier.semantics { contentDescription = description }, size = 11.dp, half = halfStars % 2 == 1)
-        Text(formatStars(halfStars), Modifier.padding(start = 3.dp), Color.White, style = MaterialTheme.typography.labelSmall)
+        StarGlyph(Modifier.semantics { contentDescription = description }, size = 14.dp, half = halfStars % 2 == 1)
+        Text(
+            formatStars(halfStars),
+            Modifier.padding(start = 4.dp),
+            Color.White,
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.Bold,
+        )
     }
 }
 

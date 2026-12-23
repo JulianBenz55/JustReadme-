@@ -115,7 +115,9 @@ fun RecentFileCard(
     usePdfFileNameAsDisplayName: Boolean = false,
     onTitleClick: (() -> Unit)? = null,
 ) {
-    val progressPercent = item.progressPercentage?.takeIf { it > 0f }?.coerceIn(0f, 100f)?.toInt()
+    val progressPercent = item.progressPercentage?.takeIf { it > 0f }?.coerceIn(0f, 100f)
+        // Gleiche Schwelle wie in der Reihenansicht: ab hier zählt das Buch als gelesen.
+        ?.let { if (it >= FINISHED_PERCENT) 100 else it.toInt() }
     val authorText = item.author?.takeIf { it.isNotBlank() && !it.equals("Unknown", ignoreCase = true) } ?: " "
     com.aryan.reader.shared.ui.SharedAndroidHomeRecentCard(
         bookId = item.bookId,
@@ -133,6 +135,7 @@ fun RecentFileCard(
         onLongClick = onLongClick,
         onTitleClick = onTitleClick,
         modifier = modifier,
+        ratingBadge = { StarBadge(item.bookId) },
         cover = { coverModifier ->
                 ThemedBookCover(
                     item = item,

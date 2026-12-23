@@ -3396,4 +3396,9 @@
     <string name="shoutout_footer">Thank you to everyone who builds and shares open software.</string>
     <string name="banner_copies_saved">Saved %1$d of %2$d files to the folder.</string>
     <string name="banner_copies_saved_partial">Saved %1$d of %2$d files. %3$s</string>
+    <string name="home_filter_sheet_title">Library filter</string>
+    <string name="home_filter_books_per_row">Books per row</string>
+    <string name="home_filter_sort">Sort</string>
+    <string name="home_filter_more">More filters</string>
+    <string name="home_filter_done">Done</string>
 </resources>

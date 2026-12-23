@@ -520,11 +520,6 @@ private fun AudiobookContinueCard(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Text(
-                        text = "${(item.progress * 100).toInt()}%",
-                        style = MaterialTheme.typography.labelSmall
-                    )
-
-                    Text(
                         text = item.remaining,
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,

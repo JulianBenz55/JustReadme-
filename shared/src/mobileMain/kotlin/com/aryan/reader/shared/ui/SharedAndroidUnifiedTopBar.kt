@@ -17,6 +17,24 @@
  */
 package com.aryan.reader.shared.ui
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterExitState
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -75,15 +93,25 @@ fun SharedAndroidUnifiedTopBar(
     val focusManager = LocalFocusManager.current
     val focusRequester = remember { FocusRequester() }
     var searchFocused by remember { mutableStateOf(false) }
+    val canSearch = searchQuery != null && !showingShelf
+    // Die Suche ist "offen", solange sie den Fokus hat oder Text enthält.
+    val searchOpen = canSearch && (searchFocused || !searchQuery.isNullOrEmpty())
+    val fieldColor by animateColorAsState(
+        if (searchOpen) MaterialTheme.colorScheme.surfaceContainerHigh else Color.Transparent,
+        tween(350),
+        label = "searchFieldColor",
+    )
     Surface(shadowElevation = 1.dp, modifier = modifier.fillMaxWidth()) {
         Row(
             Modifier.fillMaxWidth().statusBarsPadding().height(64.dp).padding(horizontal = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            if (showingShelf) {
-                IconButton(onClick = onBackFromShelf) { Icon(Icons.AutoMirrored.Filled.ArrowBack, backToShelvesDescription) }
-            } else {
-                IconButton(onClick = onMenu) { Icon(Icons.Default.Menu, drawerDescription) }
+            SearchNeighbor(visible = !searchOpen, towardsStart = true) {
+                if (showingShelf) {
+                    IconButton(onClick = onBackFromShelf) { Icon(Icons.AutoMirrored.Filled.ArrowBack, backToShelvesDescription) }
+                } else {
+                    IconButton(onClick = onMenu) { Icon(Icons.Default.Menu, drawerDescription) }
+                }
             }
             if (searchQuery != null && !showingShelf) {
                 OutlinedTextField(
@@ -94,14 +122,30 @@ fun SharedAndroidUnifiedTopBar(
                         .onFocusChanged { searchFocused = it.isFocused }
                         .testTag("UnifiedLibrarySearch"),
                     shape = CircleShape,
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedContainerColor = fieldColor,
+                        unfocusedContainerColor = fieldColor,
+                    ),
                     placeholder = { Text(searchPlaceholder, maxLines = 1) },
                     leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
                     trailingIcon = {
-                        if (searchQuery.isNotEmpty() || searchFocused) {
-                            IconButton(onClick = {
-                                if (searchQuery.isNotEmpty()) onSearchQueryChange("")
-                                focusManager.clearFocus()
-                            }) {
+                        // Voll qualifiziert, sonst greift die RowScope-Variante der äußeren Zeile.
+                        androidx.compose.animation.AnimatedVisibility(
+                            visible = searchOpen,
+                            enter = scaleIn(spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessLow)) + fadeIn(),
+                            exit = scaleOut() + fadeOut(),
+                        ) {
+                            val turn by transition.animateFloat(
+                                transitionSpec = { spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessLow) },
+                                label = "closeTurn",
+                            ) { if (it == EnterExitState.Visible) 0f else -180f }
+                            IconButton(
+                                onClick = {
+                                    if (searchQuery.isNotEmpty()) onSearchQueryChange("")
+                                    focusManager.clearFocus()
+                                },
+                                modifier = Modifier.graphicsLayer { rotationZ = turn },
+                            ) {
                                 Icon(Icons.Default.Close, clearSearchDescription)
                             }
                         }
@@ -122,8 +166,31 @@ fun SharedAndroidUnifiedTopBar(
             } else {
                 Spacer(Modifier.weight(1f))
             }
-            trailingActions()
-            IconButton(onClick = onAccount, modifier = Modifier.testTag("UnifiedLibraryProfile")) { accountAvatar() }
+            SearchNeighbor(visible = !searchOpen, towardsStart = false) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    trailingActions()
+                    IconButton(onClick = onAccount, modifier = Modifier.testTag("UnifiedLibraryProfile")) { accountAvatar() }
+                }
+            }
         }
+    }
+}
+
+/** Ein Element neben der Suche: wird federnd weggedrückt (schrumpft, dreht sich) und kommt genauso zurück. */
+@Composable
+private fun RowScope.SearchNeighbor(visible: Boolean, towardsStart: Boolean, content: @Composable () -> Unit) {
+    val edge = if (towardsStart) Alignment.End else Alignment.Start
+    AnimatedVisibility(
+        visible = visible,
+        enter = expandHorizontally(spring(Spring.DampingRatioLowBouncy, Spring.StiffnessMediumLow), expandFrom = edge, clip = false) +
+            scaleIn(spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessLow), initialScale = 0.2f) + fadeIn(tween(250)),
+        exit = shrinkHorizontally(spring(Spring.DampingRatioNoBouncy, Spring.StiffnessMediumLow), shrinkTowards = edge, clip = false) +
+            scaleOut(tween(220), targetScale = 0.2f) + fadeOut(tween(160)),
+    ) {
+        val turn by transition.animateFloat(
+            transitionSpec = { spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessLow) },
+            label = "neighborTurn",
+        ) { if (it == EnterExitState.Visible) 0f else if (towardsStart) -90f else 90f }
+        Box(Modifier.graphicsLayer { rotationZ = turn }) { content() }
     }
 }
