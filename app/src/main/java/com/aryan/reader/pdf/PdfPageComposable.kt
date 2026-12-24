@@ -3195,7 +3195,7 @@ internal fun PdfPageComposable(
                             }
                             val zoomChange = event.calculateZoom()
 
-                            if (scale > 1f) {
+                            if (scale > PDF_SWIPE_ZOOM_TOLERANCE) {
                                 if (mode == 0) {
                                     if (pointerCount == 1) {
                                         accumulatedPan += panChange

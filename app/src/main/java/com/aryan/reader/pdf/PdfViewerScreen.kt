@@ -3938,6 +3938,15 @@ private fun PdfViewerScreenContent(
         ocrUsedForCurrentPageTts = false
     }
 
+    // Zoom left over from vertical scrolling must not carry into paged mode, where it blocks swiping.
+    LaunchedEffect(displayMode) {
+        if (displayMode == DisplayMode.PAGINATION && !isScrollLocked) {
+            currentActiveScale = 1f
+            currentActiveOffset = Offset.Zero
+            currentPageScale = 1f
+        }
+    }
+
     LaunchedEffect(resetZoomTrigger) {
         if (
             resetZoomTrigger != 0L &&
@@ -7555,7 +7564,7 @@ private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.PdfViewer
                             // the realistic page turn is enabled.
                             val pageTurnTouchYState = remember { mutableStateOf<Float?>(null) }
                             val paginationUserScrollEnabled =
-                                (currentPageScale == 1f || (isScrollLocked && displayMode == DisplayMode.PAGINATION)) &&
+                                (currentPageScale <= PDF_SWIPE_ZOOM_TOLERANCE || (isScrollLocked && displayMode == DisplayMode.PAGINATION)) &&
                                     !isTtsPlayingOrLoading &&
                                     !searchState.isSearchActive &&
                                     !isPageSliderVisible &&
@@ -11802,7 +11811,7 @@ private fun PdfViewerPaginationPage(
                                         accumulatedZoom *= zoomChange
                                         accumulatedPan += panChange
 
-                                        if (gestureScale > 1f) {
+                                        if (gestureScale > PDF_SWIPE_ZOOM_TOLERANCE) {
                                             if (mode == 0) {
                                                 mode = if (pointerCount > 1 && abs(accumulatedZoom - 1f) > 0.025f) {
                                                     Timber.tag(PDF_ONE_HAND_ZOOM_TRACE_TAG).d(

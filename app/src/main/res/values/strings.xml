@@ -3419,4 +3419,5 @@
     <string name="widget_goal_done">Goal reached!</string>
     <string name="widget_today_line_min">%1$d / %2$d min today</string>
     <string name="widget_today_line_pages">%1$d / %2$d pages today</string>
+    <string name="reader_preparing_chapter">Preparing chapter…</string>
 </resources>

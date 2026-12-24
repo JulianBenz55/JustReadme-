@@ -82,7 +82,18 @@ object FinishedBooksRegistry {
     fun add(bookId: String) { ids.add(bookId) }
     fun remove(bookId: String) { ids.remove(bookId) }
     operator fun contains(bookId: String): Boolean = bookId in ids
-    fun effective(bookId: String, progress: Float): Float = if (bookId in ids) 100f else progress
+    /**
+     * Keeps a finished book at 100 % against late saves close to the end. A position far from the end
+     * means the reader went back on purpose, so it is stored and the book is no longer held at 100 %.
+     */
+    fun effective(bookId: String, progress: Float): Float {
+        if (bookId !in ids) return progress
+        if (progress >= KEEP_FINISHED_FROM) return 100f
+        ids.remove(bookId)
+        return progress
+    }
+
+    private const val KEEP_FINISHED_FROM = 50f
 }
 
 object ReaderEnd {

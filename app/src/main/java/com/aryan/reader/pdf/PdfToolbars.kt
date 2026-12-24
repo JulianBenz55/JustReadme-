@@ -51,6 +51,15 @@ import com.aryan.reader.SearchTopBar
 import com.aryan.reader.TooltipIconButton
 import com.aryan.reader.areReaderAiFeaturesEnabled
 import com.aryan.reader.cardTitle
+import com.aryan.reader.epubreader.ReaderMenuChoiceRow
+import com.aryan.reader.epubreader.ReaderMenuExpandRow
+import com.aryan.reader.epubreader.ReaderMenuGroup
+import com.aryan.reader.epubreader.ReaderMenuIcon
+import com.aryan.reader.epubreader.ReaderMenuNavRow
+import com.aryan.reader.epubreader.ReaderMenuRow
+import com.aryan.reader.epubreader.ReaderMenuSubList
+import com.aryan.reader.epubreader.ReaderMenuToggleRow
+import com.aryan.reader.epubreader.ReaderOverflowPopup
 import com.aryan.reader.epubreader.SystemUiMode
 import kotlin.collections.isNotEmpty
 
@@ -381,8 +390,9 @@ internal fun PdfTopBar(
                                 Icon(Icons.Default.MoreVert, contentDescription = stringResource(R.string.tooltip_more_options))
                             }
 
-                            com.aryan.reader.shared.ui.SharedReaderOverflowMenu(
-                                state = overflowMenuState,
+                            ReaderOverflowPopup(
+                                expanded = showMoreMenu,
+                                onDismiss = overflowMenuState::dismiss,
                             ) {
                                 val hiddenToolbarTools = toolOrder.filter { isPdfToolbarPlacementTool(it) && hiddenTools.contains(it.name) }
                                 val showTtsVoiceSettings = !hiddenTools.contains(PdfReaderTool.TTS_SETTINGS.name)
@@ -410,30 +420,22 @@ internal fun PdfTopBar(
                                         add(insertAt, PdfOverflowMenuSection.TTS_SETTINGS)
                                     }
                                 }
-                                com.aryan.reader.shared.ui.SharedReaderOverflowSectionList(
-                                    sections = pdfOverflowSections,
-                                ) { section ->
+                                val close = { showMoreMenu = false }
+                                val renderSection: @Composable (PdfOverflowMenuSection) -> Unit = { section ->
                                     when (section) {
-                                        PdfOverflowMenuSection.CUSTOMIZE_TOOLBAR -> {
-                                            DropdownMenuItem(
-                                                text = { Text(stringResource(R.string.title_customize_toolbar)) },
-                                                onClick = { showMoreMenu = false; onShowCustomizeTools() },
-                                                leadingIcon = { Icon(Icons.Default.Settings, contentDescription = stringResource(R.string.title_customize_toolbar), modifier = Modifier.size(20.dp)) }
-                                            )
-                                        }
+                                        PdfOverflowMenuSection.CUSTOMIZE_TOOLBAR -> ReaderMenuNavRow(
+                                            icon = { ReaderMenuIcon(Icons.Default.Settings) },
+                                            title = stringResource(R.string.title_customize_toolbar),
+                                            onClick = { close(); onShowCustomizeTools() },
+                                        )
                                         PdfOverflowMenuSection.HIDDEN_TOOLS -> {
-                                            DropdownMenuItem(
-                                                text = { Text(stringResource(R.string.toolbar_hidden_tools_menu)) },
-                                                onClick = { showHiddenToolsExpanded = !showHiddenToolsExpanded },
-                                                trailingIcon = {
-                                                    Icon(
-                                                        Icons.Default.ArrowDropDown,
-                                                        contentDescription = null,
-                                                        modifier = Modifier.rotate(if (showHiddenToolsExpanded) 180f else 0f)
-                                                    )
-                                                }
+                                            ReaderMenuExpandRow(
+                                                icon = { ReaderMenuIcon(Icons.Default.VisibilityOff) },
+                                                title = stringResource(R.string.toolbar_hidden_tools_menu),
+                                                expanded = showHiddenToolsExpanded,
+                                                onToggle = { showHiddenToolsExpanded = !showHiddenToolsExpanded },
                                             )
-                                            if (showHiddenToolsExpanded) {
+                                            ReaderMenuSubList(visible = showHiddenToolsExpanded) {
                                                 hiddenToolbarTools.forEach { tool ->
                                                     HiddenPdfToolMenuItem(
                                                         tool = tool,
@@ -460,242 +462,234 @@ internal fun PdfTopBar(
                                                         onShowAiHub = onShowAiHub,
                                                         onToggleEditMode = onToggleEditMode,
                                                         onToggleTts = onToggleTts,
-                                                        onShowScreenOrientation = onShowScreenOrientation
+                                                        onShowScreenOrientation = onShowScreenOrientation,
                                                     )
                                                 }
                                             }
                                         }
-                                        PdfOverflowMenuSection.FILE_INFO -> {
-                                            DropdownMenuItem(
-                                                text = { Text(stringResource(R.string.file_information)) },
-                                                onClick = { showMoreMenu = false; onShowFileInfo() },
-                                                leadingIcon = { Icon(Icons.Default.Info, contentDescription = null, modifier = Modifier.size(20.dp)) }
-                                            )
-                                        }
-                                        PdfOverflowMenuSection.OCR_LANGUAGE -> {
-                                            DropdownMenuItem(
-                                                text = { Text(stringResource(R.string.menu_ocr_language)) },
-                                                onClick = { showMoreMenu = false; onShowOcrLanguage() }
-                                            )
-                                        }
-                                        PdfOverflowMenuSection.VISUAL_OPTIONS -> {
-                                            DropdownMenuItem(
-                                                text = { Text(stringResource(R.string.menu_visual_options)) },
-                                                onClick = { showMoreMenu = false; onShowVisualOptions() },
-                                                leadingIcon = { Icon(Icons.Default.Visibility, contentDescription = null, modifier = Modifier.size(20.dp)) }
-                                            )
-                                        }
+                                        PdfOverflowMenuSection.OCR_LANGUAGE -> ReaderMenuNavRow(
+                                            icon = { ReaderMenuIcon(Icons.Default.Search) },
+                                            title = stringResource(R.string.menu_ocr_language),
+                                            onClick = { close(); onShowOcrLanguage() },
+                                        )
+                                        PdfOverflowMenuSection.VISUAL_OPTIONS -> ReaderMenuNavRow(
+                                            icon = { ReaderMenuIcon(Icons.Default.Visibility) },
+                                            title = stringResource(R.string.menu_visual_options),
+                                            onClick = { close(); onShowVisualOptions() },
+                                        )
                                         PdfOverflowMenuSection.READING_MODE -> {
-                                            DropdownMenuItem(
-                                                text = { Text(stringResource(R.string.menu_change_reading_mode)) },
-                                                onClick = { showReadingModeExpanded = !showReadingModeExpanded },
-                                                trailingIcon = {
-                                                    Icon(
-                                                        Icons.Default.ArrowDropDown,
-                                                        contentDescription = null,
-                                                        modifier = Modifier.rotate(if (showReadingModeExpanded) 180f else 0f)
-                                                    )
-                                                }
+                                            ReaderMenuExpandRow(
+                                                icon = { ReaderMenuIcon(Icons.Default.Book) },
+                                                title = stringResource(R.string.menu_change_reading_mode),
+                                                chip = stringResource(
+                                                    when {
+                                                        displayMode == DisplayMode.VERTICAL_SCROLL -> R.string.rmenu_mode_scroll
+                                                        isRightToLeftPagination -> R.string.rmenu_mode_pages_rtl
+                                                        else -> R.string.rmenu_mode_pages
+                                                    }
+                                                ),
+                                                expanded = showReadingModeExpanded,
+                                                onToggle = { showReadingModeExpanded = !showReadingModeExpanded },
                                             )
-                                            if (showReadingModeExpanded) {
-                                                DropdownMenuItem(
-                                                    text = { Text(stringResource(R.string.menu_reading_mode_vertical)) },
+                                            ReaderMenuSubList(visible = showReadingModeExpanded) {
+                                                ReaderMenuChoiceRow(
+                                                    title = stringResource(R.string.menu_reading_mode_vertical),
                                                     enabled = !isTtsSessionActive,
-                                                    onClick = { onChangeDisplayMode(DisplayMode.VERTICAL_SCROLL); showMoreMenu = false },
-                                                    trailingIcon = { if (displayMode == DisplayMode.VERTICAL_SCROLL) Icon(Icons.Filled.Check, contentDescription = stringResource(R.string.content_desc_selected)) }
+                                                    selected = displayMode == DisplayMode.VERTICAL_SCROLL,
+                                                    onClick = { onChangeDisplayMode(DisplayMode.VERTICAL_SCROLL); close() },
                                                 )
-                                                DropdownMenuItem(
-                                                    text = { Text(stringResource(R.string.menu_reading_mode_paginated)) },
+                                                ReaderMenuChoiceRow(
+                                                    title = stringResource(R.string.menu_reading_mode_paginated),
                                                     enabled = !isTtsSessionActive,
+                                                    selected = displayMode == DisplayMode.PAGINATION && !isRightToLeftPagination,
                                                     onClick = {
                                                         onSetRightToLeftPagination(false)
                                                         onChangeDisplayMode(DisplayMode.PAGINATION)
-                                                        showMoreMenu = false
+                                                        close()
                                                     },
-                                                    trailingIcon = {
-                                                        if (displayMode == DisplayMode.PAGINATION && !isRightToLeftPagination) {
-                                                            Icon(Icons.Filled.Check, contentDescription = stringResource(R.string.content_desc_selected))
-                                                        }
-                                                    }
                                                 )
-                                                DropdownMenuItem(
-                                                    text = { Text(stringResource(R.string.menu_right_to_left_pagination)) },
+                                                ReaderMenuChoiceRow(
+                                                    title = stringResource(R.string.menu_right_to_left_pagination),
                                                     enabled = !isTtsSessionActive,
+                                                    selected = displayMode == DisplayMode.PAGINATION && isRightToLeftPagination,
                                                     onClick = {
                                                         onSetRightToLeftPagination(true)
                                                         onChangeDisplayMode(DisplayMode.PAGINATION)
-                                                        showMoreMenu = false
+                                                        close()
                                                     },
-                                                    trailingIcon = {
-                                                        if (displayMode == DisplayMode.PAGINATION && isRightToLeftPagination) {
-                                                            Icon(Icons.Filled.Check, contentDescription = stringResource(R.string.content_desc_selected))
-                                                        }
-                                                    }
                                                 )
                                             }
                                         }
-                                        PdfOverflowMenuSection.TAP_TO_TURN -> {
-                                            DropdownMenuItem(
-                                                text = { Text(stringResource(R.string.menu_tap_to_turn_pages)) },
-                                                enabled = displayMode == DisplayMode.PAGINATION,
-                                                onClick = {
-                                                    onToggleTapToNavigate()
-                                                    showMoreMenu = false
-                                                },
-                                                trailingIcon = {
-                                                    if (tapToNavigateEnabled) {
-                                                        Icon(
-                                                            Icons.Filled.Check,
-                                                            contentDescription = stringResource(R.string.content_desc_enabled)
-                                                        )
-                                                    }
-                                                }
-                                            )
-                                        }
-                                        PdfOverflowMenuSection.PAGE_TURN_ANIM -> {
-                                            DropdownMenuItem(
-                                                text = { Text(stringResource(R.string.menu_realistic_page_turns)) },
-                                                enabled = displayMode == DisplayMode.PAGINATION,
-                                                onClick = {
-                                                    onTogglePageTurnAnimation()
-                                                    showMoreMenu = false
-                                                },
-                                                trailingIcon = {
-                                                    if (pageTurnAnimationEnabled) {
-                                                        Icon(
-                                                            Icons.Filled.Check,
-                                                            contentDescription = stringResource(R.string.content_desc_enabled)
-                                                        )
-                                                    }
-                                                }
-                                            )
-                                        }
-                                        PdfOverflowMenuSection.KEEP_SCREEN_ON -> {
-                                            DropdownMenuItem(
-                                                text = { Text(stringResource(R.string.menu_keep_screen_on)) },
-                                                onClick = { onToggleKeepScreenOn(); showMoreMenu = false },
-                                                trailingIcon = { if (isKeepScreenOn) Icon(Icons.Filled.Check, contentDescription = stringResource(R.string.content_desc_selected)) }
-                                            )
-                                        }
-                                        PdfOverflowMenuSection.AUTO_SCROLL -> {
-                                            DropdownMenuItem(
-                                                text = { Text(stringResource(R.string.menu_auto_scroll)) },
-                                                enabled = !isTtsSessionActive && displayMode == DisplayMode.VERTICAL_SCROLL,
-                                                onClick = { showMoreMenu = false; onStartAutoScroll() }
-                                            )
-                                        }
+                                        PdfOverflowMenuSection.TAP_TO_TURN -> ReaderMenuToggleRow(
+                                            icon = { ReaderMenuIcon(Icons.Default.TouchApp) },
+                                            title = stringResource(R.string.menu_tap_to_turn_pages),
+                                            checked = tapToNavigateEnabled,
+                                            enabled = displayMode == DisplayMode.PAGINATION,
+                                            onCheckedChange = { onToggleTapToNavigate() },
+                                        )
+                                        PdfOverflowMenuSection.PAGE_TURN_ANIM -> ReaderMenuToggleRow(
+                                            icon = { ReaderMenuIcon(Icons.Default.SwapHoriz) },
+                                            title = stringResource(R.string.menu_realistic_page_turns),
+                                            checked = pageTurnAnimationEnabled,
+                                            enabled = displayMode == DisplayMode.PAGINATION,
+                                            onCheckedChange = { onTogglePageTurnAnimation() },
+                                        )
+                                        PdfOverflowMenuSection.KEEP_SCREEN_ON -> ReaderMenuToggleRow(
+                                            icon = { ReaderMenuIcon(Icons.Default.Smartphone) },
+                                            title = stringResource(R.string.menu_keep_screen_on),
+                                            checked = isKeepScreenOn,
+                                            onCheckedChange = { onToggleKeepScreenOn() },
+                                        )
+                                        PdfOverflowMenuSection.AUTO_SCROLL -> ReaderMenuRow(
+                                            icon = { ReaderMenuIcon(Icons.Default.KeyboardArrowDown) },
+                                            title = stringResource(R.string.menu_auto_scroll),
+                                            enabled = !isTtsSessionActive && displayMode == DisplayMode.VERTICAL_SCROLL,
+                                            onClick = { close(); onStartAutoScroll() },
+                                        )
                                         PdfOverflowMenuSection.TTS_SETTINGS -> {
-                                            DropdownMenuItem(
-                                                text = {
-                                                    Text(
-                                                        stringResource(
-                                                            if (isTtsSessionActive) R.string.menu_tts_stop else R.string.menu_tts_start
+                                            ReaderMenuRow(
+                                                icon = {
+                                                    ReaderMenuIcon(
+                                                        painterResource(
+                                                            id = if (isTtsSessionActive) R.drawable.close else R.drawable.text_to_speech
                                                         )
                                                     )
                                                 },
-                                                onClick = { showMoreMenu = false; onToggleTts() },
-                                                leadingIcon = {
-                                                    Icon(
-                                                        painter = if (isTtsSessionActive) painterResource(id = R.drawable.close) else painterResource(id = R.drawable.text_to_speech),
-                                                        contentDescription = null,
-                                                        modifier = Modifier.size(20.dp),
-                                                        tint = if (isTtsSessionActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
-                                                    )
-                                                }
+                                                title = stringResource(
+                                                    if (isTtsSessionActive) R.string.menu_tts_stop else R.string.menu_tts_start
+                                                ),
+                                                onClick = { close(); onToggleTts() },
                                             )
-                                            if (showTtsVoiceSettings || showTtsReplacements) DropdownMenuItem(
-                                                text = { Text(stringResource(R.string.menu_tts_settings)) },
-                                                onClick = { showTtsSettingsExpanded = !showTtsSettingsExpanded },
-                                                leadingIcon = { Icon(Icons.Default.GraphicEq, contentDescription = null, modifier = Modifier.size(20.dp)) },
-                                                trailingIcon = {
-                                                    Icon(
-                                                        Icons.Default.ArrowDropDown,
-                                                        contentDescription = null,
-                                                        modifier = Modifier.rotate(if (showTtsSettingsExpanded) 180f else 0f)
-                                                    )
-                                                }
-                                            )
-                                            if (showTtsSettingsExpanded) {
-                                                if (showTtsVoiceSettings) {
-                                                    DropdownMenuItem(
-                                                        text = { Text(stringResource(R.string.menu_tts_voice_settings)) },
-                                                        enabled = !isTtsSessionActive,
-                                                        onClick = { showMoreMenu = false; onShowTtsSettings() },
-                                                        leadingIcon = { Icon(Icons.Default.GraphicEq, contentDescription = null, modifier = Modifier.size(20.dp)) }
-                                                    )
-                                                }
-                                                if (showTtsReplacements) {
-                                                    DropdownMenuItem(
-                                                        text = { Text(stringResource(R.string.menu_tts_word_replacements)) },
-                                                        onClick = { showMoreMenu = false; onShowTtsReplacements() },
-                                                        leadingIcon = { Icon(Icons.Default.GraphicEq, contentDescription = null, modifier = Modifier.size(20.dp)) }
-                                                    )
+                                            if (showTtsVoiceSettings || showTtsReplacements) {
+                                                ReaderMenuExpandRow(
+                                                    icon = { ReaderMenuIcon(Icons.Default.GraphicEq) },
+                                                    title = stringResource(R.string.menu_tts_settings),
+                                                    expanded = showTtsSettingsExpanded,
+                                                    onToggle = { showTtsSettingsExpanded = !showTtsSettingsExpanded },
+                                                )
+                                                ReaderMenuSubList(visible = showTtsSettingsExpanded) {
+                                                    if (showTtsVoiceSettings) {
+                                                        ReaderMenuChoiceRow(
+                                                            title = stringResource(R.string.menu_tts_voice_settings),
+                                                            enabled = !isTtsSessionActive,
+                                                            selected = false,
+                                                            onClick = { close(); onShowTtsSettings() },
+                                                        )
+                                                    }
+                                                    if (showTtsReplacements) {
+                                                        ReaderMenuChoiceRow(
+                                                            title = stringResource(R.string.menu_tts_word_replacements),
+                                                            selected = false,
+                                                            onClick = { close(); onShowTtsReplacements() },
+                                                        )
+                                                    }
                                                 }
                                             }
                                         }
-                                        PdfOverflowMenuSection.BOOKMARK -> {
-                                            DropdownMenuItem(
-                                                text = { Text(if (isBookmarked) stringResource(R.string.menu_remove_bookmark) else stringResource(R.string.menu_bookmark_this_page)) },
-                                                onClick = { showMoreMenu = false; onToggleBookmark() }
-                                            )
-                                        }
+                                        PdfOverflowMenuSection.BOOKMARK -> ReaderMenuRow(
+                                            icon = {
+                                                ReaderMenuIcon(if (isBookmarked) Icons.Default.Bookmark else Icons.Default.BookmarkBorder)
+                                            },
+                                            title = stringResource(
+                                                if (isBookmarked) R.string.menu_remove_bookmark else R.string.menu_bookmark_this_page
+                                            ),
+                                            onClick = { close(); onToggleBookmark() },
+                                        )
                                         PdfOverflowMenuSection.PAGE_MANAGEMENT -> {
-                                            DropdownMenuItem(
-                                                text = { Text(stringResource(R.string.menu_insert_blank_page)) },
-                                                onClick = { showMoreMenu = false; onInsertPage() }
+                                            ReaderMenuRow(
+                                                icon = { ReaderMenuIcon(Icons.Default.Add) },
+                                                title = stringResource(R.string.menu_insert_blank_page),
+                                                onClick = { close(); onInsertPage() },
                                             )
                                             if (canDeletePage) {
-                                                DropdownMenuItem(
-                                                    text = { Text(stringResource(R.string.menu_delete_page)) },
-                                                    onClick = { showMoreMenu = false; onDeletePage() },
-                                                    colors = MenuDefaults.itemColors(textColor = MaterialTheme.colorScheme.error)
+                                                ReaderMenuRow(
+                                                    icon = { ReaderMenuIcon(Icons.Default.Delete, tint = MaterialTheme.colorScheme.error) },
+                                                    title = stringResource(R.string.menu_delete_page),
+                                                    onClick = { close(); onDeletePage() },
                                                 )
                                             }
                                         }
-                                        PdfOverflowMenuSection.REFLOW -> {
-                                            DropdownMenuItem(
-                                                text = { Text(when { isReflowingThisBook -> stringResource(R.string.generating_text_view); hasReflowFile -> stringResource(R.string.action_open_text_view); else -> stringResource(R.string.action_generate_text_view) }) },
-                                                enabled = isPdfDocumentLoaded && !isReflowingThisBook,
-                                                onClick = { showMoreMenu = false; onReflowAction() },
-                                                leadingIcon = { Icon(painterResource(id = R.drawable.format_size), contentDescription = null, modifier = Modifier.size(20.dp)) }
-                                            )
-                                        }
-                                        PdfOverflowMenuSection.FILE_ACTIONS -> {
-                                            DropdownMenuItem(
-                                                text = { Text(stringResource(R.string.menu_share_save_print)) },
-                                                onClick = { showFileActionsExpanded = !showFileActionsExpanded },
-                                                leadingIcon = { Icon(Icons.Default.Share, contentDescription = null) },
-                                                trailingIcon = {
-                                                    Icon(
-                                                        Icons.Default.ArrowDropDown,
-                                                        contentDescription = null,
-                                                        modifier = Modifier.rotate(if (showFileActionsExpanded) 180f else 0f)
-                                                    )
+                                        PdfOverflowMenuSection.REFLOW -> ReaderMenuRow(
+                                            icon = { ReaderMenuIcon(painterResource(id = R.drawable.format_size)) },
+                                            title = stringResource(
+                                                when {
+                                                    isReflowingThisBook -> R.string.generating_text_view
+                                                    hasReflowFile -> R.string.action_open_text_view
+                                                    else -> R.string.action_generate_text_view
                                                 }
+                                            ),
+                                            enabled = isPdfDocumentLoaded && !isReflowingThisBook,
+                                            onClick = { close(); onReflowAction() },
+                                        )
+                                        PdfOverflowMenuSection.FILE_ACTIONS -> {
+                                            ReaderMenuExpandRow(
+                                                icon = { ReaderMenuIcon(Icons.Default.Share) },
+                                                title = stringResource(R.string.menu_share_save_print),
+                                                expanded = showFileActionsExpanded,
+                                                onToggle = { showFileActionsExpanded = !showFileActionsExpanded },
                                             )
-                                            if (showFileActionsExpanded) {
+                                            ReaderMenuSubList(visible = showFileActionsExpanded) {
                                                 if (showShareAction) {
-                                                    DropdownMenuItem(
-                                                        text = { Text(stringResource(R.string.action_share)) },
-                                                        onClick = { showMoreMenu = false; onShare() },
-                                                        leadingIcon = { Icon(Icons.Default.Share, contentDescription = null) }
+                                                    ReaderMenuChoiceRow(
+                                                        title = stringResource(R.string.action_share),
+                                                        selected = false,
+                                                        onClick = { close(); onShare() },
                                                     )
                                                 }
                                                 if (showSaveCopyAction) {
-                                                    DropdownMenuItem(
-                                                        text = { Text(stringResource(R.string.action_save_copy_to_device)) },
-                                                        onClick = { showMoreMenu = false; onSaveCopy() },
-                                                        leadingIcon = { Icon(Icons.Default.Save, contentDescription = null) }
+                                                    ReaderMenuChoiceRow(
+                                                        title = stringResource(R.string.action_save_copy_to_device),
+                                                        selected = false,
+                                                        onClick = { close(); onSaveCopy() },
                                                     )
                                                 }
                                                 if (showPrintAction) {
-                                                    DropdownMenuItem(
-                                                        text = { Text(stringResource(R.string.action_print)) },
-                                                        onClick = { showMoreMenu = false; onPrint() },
-                                                        leadingIcon = { Icon(painterResource(id = R.drawable.print), contentDescription = null, modifier = Modifier.size(20.dp)) }
+                                                    ReaderMenuChoiceRow(
+                                                        title = stringResource(R.string.action_print),
+                                                        selected = false,
+                                                        onClick = { close(); onPrint() },
                                                     )
                                                 }
                                             }
+                                        }
+                                        PdfOverflowMenuSection.FILE_INFO -> ReaderMenuNavRow(
+                                            icon = { ReaderMenuIcon(Icons.Default.Info) },
+                                            title = stringResource(R.string.file_information),
+                                            onClick = { close(); onShowFileInfo() },
+                                        )
+                                    }
+                                }
+                                val groups = listOf(
+                                    R.string.rmenu_group_tools to setOf(
+                                        PdfOverflowMenuSection.CUSTOMIZE_TOOLBAR,
+                                        PdfOverflowMenuSection.HIDDEN_TOOLS,
+                                    ),
+                                    R.string.rmenu_group_reading to setOf(
+                                        PdfOverflowMenuSection.READING_MODE,
+                                        PdfOverflowMenuSection.TAP_TO_TURN,
+                                        PdfOverflowMenuSection.PAGE_TURN_ANIM,
+                                        PdfOverflowMenuSection.KEEP_SCREEN_ON,
+                                        PdfOverflowMenuSection.AUTO_SCROLL,
+                                        PdfOverflowMenuSection.TTS_SETTINGS,
+                                    ),
+                                    R.string.rmenu_group_display to setOf(
+                                        PdfOverflowMenuSection.VISUAL_OPTIONS,
+                                        PdfOverflowMenuSection.OCR_LANGUAGE,
+                                    ),
+                                    R.string.rmenu_group_book to setOf(
+                                        PdfOverflowMenuSection.BOOKMARK,
+                                        PdfOverflowMenuSection.PAGE_MANAGEMENT,
+                                        PdfOverflowMenuSection.REFLOW,
+                                        PdfOverflowMenuSection.FILE_ACTIONS,
+                                        PdfOverflowMenuSection.FILE_INFO,
+                                    ),
+                                )
+                                var groupIndex = 0
+                                groups.forEach { (labelRes, members) ->
+                                    val present = pdfOverflowSections.filter { it in members }
+                                    if (present.isNotEmpty()) {
+                                        ReaderMenuGroup(index = groupIndex++, label = stringResource(labelRes)) {
+                                            present.forEach { renderSection(it) }
                                         }
                                     }
                                 }

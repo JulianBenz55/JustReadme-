@@ -34,6 +34,11 @@ private fun traceOneHandZoom(message: String) {
     Timber.tag(PDF_ONE_HAND_ZOOM_TRACE_TAG).d(message)
 }
 
+private const val PDF_DOUBLE_TAP_WINDOW_MS = 180L
+
+/** A zoom this close to 1 is a leftover of a pinch or rounding and must not block page swipes. */
+internal const val PDF_SWIPE_ZOOM_TOLERANCE = 1.02f
+
 internal suspend fun PointerInputScope.detectPdfTapAndOneHandZoomGestures(
     viewConfiguration: ViewConfiguration,
     canStartOneHandZoom: () -> Boolean,
@@ -68,7 +73,9 @@ internal suspend fun PointerInputScope.detectPdfTapAndOneHandZoomGestures(
 
         val secondDown = awaitPdfSecondDown(
             firstPointerId = firstDown.id,
-            timeoutMillis = viewConfiguration.doubleTapTimeoutMillis
+            // Every single tap waits this long for a possible second one, so keep it short:
+            // the reader's bars should appear without a noticeable pause.
+            timeoutMillis = minOf(viewConfiguration.doubleTapTimeoutMillis, PDF_DOUBLE_TAP_WINDOW_MS)
         )
 
         if (secondDown == null) {

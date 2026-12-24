@@ -146,12 +146,13 @@ fun SharedReaderToolbarSurface(
     height: Dp? = null,
     content: @Composable () -> Unit,
 ) {
-    // Floating pill: rounded, lifted off the edges, with a soft shadow.
+    // Floating pill: rounded, lifted off the edges, with a soft shadow. The corner radius is fixed:
+    // a percentage turns taller bars (tab strip, system bar padding) into ovals.
     val pillModifier = if (height == null) Modifier.fillMaxWidth() else Modifier.fillMaxWidth().height(height + 8.dp)
     Box(modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp)) {
         Surface(
             modifier = pillModifier,
-            shape = androidx.compose.foundation.shape.RoundedCornerShape(50),
+            shape = androidx.compose.foundation.shape.RoundedCornerShape(28.dp),
             color = MaterialTheme.colorScheme.surfaceContainerHigh,
             tonalElevation = 3.dp,
             shadowElevation = 8.dp,

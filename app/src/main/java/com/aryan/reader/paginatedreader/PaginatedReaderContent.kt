@@ -405,6 +405,15 @@ internal fun PaginatedReaderContent(
             }
 
             onGetChapterPath(bookPageIndex)?.let { currentChapterPath = it }
+
+            // Safety net: never leave the loading placeholder up if a "page is ready" signal
+            // was missed. Asking again also re-queues the chapter if pagination failed.
+            var retryDelayMs = 300L
+            while (pageContent == null) {
+                delay(retryDelayMs)
+                retryDelayMs = (retryDelayMs * 2).coerceAtMost(3_000L)
+                pageContent = onGetPage(bookPageIndex)
+            }
         }
 
         LaunchedEffect(bookPageIndex, pageChapterIndex, currentChapterPath, themedPageContent) {
@@ -2700,7 +2709,7 @@ internal fun ChapterLoadingPlaceholder(title: String?) {
             CircularProgressIndicator()
             Spacer(Modifier.height(16.dp))
             Text(
-                text = "Preparing chapter.",
+                text = stringResource(R.string.reader_preparing_chapter),
                 style = MaterialTheme.typography.bodyMedium,
                 textAlign = TextAlign.Center,
                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)

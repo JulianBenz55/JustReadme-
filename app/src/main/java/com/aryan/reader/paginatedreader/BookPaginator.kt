@@ -556,8 +556,9 @@ class BookPaginator(
                 null
             } else {
                 applyPageRuntimeIndexes(chapterIndex, pages)
-                updatePageCountsOnMain(chapterIndex, pages.size)
+                // Store first, then notify (see paginateChapter).
                 pageCache.put(chapterIndex, pages)
+                updatePageCountsOnMain(chapterIndex, pages.size)
                 Timber.tag(TAG_PAGINATED_LINK_DIAG).d(
                     "page_cache_lookup result=hit chapter=$chapterIndex configHash=$currentConfigHash " +
                         pages.readerPagesLinkDiagSummary()
@@ -1444,8 +1445,9 @@ class BookPaginator(
         applyPageRuntimeIndexes(chapterIndex, pages)
         savePageCache(chapter, chapterIndex, pages)
 
-        updatePageCountsOnMain(chapterIndex, pages.size)
+        // Store the pages first: the count update below tells the visible page to fetch again.
         pageCache.put(chapterIndex, pages)
+        updatePageCountsOnMain(chapterIndex, pages.size)
         if (enqueueDeferredBookProcessing.compareAndSet(true, false)) {
             enqueueBookProcessingWork()
         }
