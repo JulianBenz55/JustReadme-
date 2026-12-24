@@ -243,6 +243,12 @@ open class MainActivity : AppCompatActivity() {
         }
     }
 
+    override fun onStop() {
+        super.onStop()
+        // Today's reading changes while the app is open; bring the home screen widgets up to date.
+        ReaderWidgetProvider.refresh(this)
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)

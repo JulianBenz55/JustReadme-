@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<animated-vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt">
+    <aapt:attr name="android:drawable">
+        <vector android:width="400dp" android:height="200dp" android:viewportWidth="400" android:viewportHeight="200">
+            <group android:name="flip" android:pivotX="200" android:pivotY="100">
+                <path android:name="page" android:fillColor="@color/widget_paper" android:fillAlpha="0"
+                    android:strokeColor="@color/widget_ink_soft" android:strokeAlpha="0" android:strokeWidth="1"
+                    android:pathData="M200,30 Q292,5 382,29 L382,167 Q292,150 200,174 Z" />
+            </group>
+        </vector>
+    </aapt:attr>
+    <target android:name="flip">
+        <aapt:attr name="android:animation">
+            <objectAnimator android:duration="6000" android:repeatCount="-1">
+                <propertyValuesHolder android:propertyName="scaleX" android:valueType="floatType">
+                    <keyframe android:fraction="0" android:value="1" />
+                    <keyframe android:fraction="0.04" android:value="1" />
+                    <keyframe android:fraction="0.22" android:value="-1" />
+                    <keyframe android:fraction="1" android:value="-1" />
+                </propertyValuesHolder>
+            </objectAnimator>
+        </aapt:attr>
+    </target>
+    <target android:name="page">
+        <aapt:attr name="android:animation">
+            <objectAnimator android:duration="6000" android:repeatCount="-1">
+                <propertyValuesHolder android:propertyName="fillAlpha" android:valueType="floatType">
+                    <keyframe android:fraction="0" android:value="0" />
+                    <keyframe android:fraction="0.02" android:value="0.95" />
+                    <keyframe android:fraction="0.2" android:value="0.95" />
+                    <keyframe android:fraction="0.24" android:value="0" />
+                    <keyframe android:fraction="1" android:value="0" />
+                </propertyValuesHolder>
+                <propertyValuesHolder android:propertyName="strokeAlpha" android:valueType="floatType">
+                    <keyframe android:fraction="0" android:value="0" />
+                    <keyframe android:fraction="0.02" android:value="0.95" />
+                    <keyframe android:fraction="0.2" android:value="0.95" />
+                    <keyframe android:fraction="0.24" android:value="0" />
+                    <keyframe android:fraction="1" android:value="0" />
+                </propertyValuesHolder>
+            </objectAnimator>
+        </aapt:attr>
+    </target>
+</animated-vector>

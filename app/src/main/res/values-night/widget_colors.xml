@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="widget_paper">#262130</color>
+    <color name="widget_ink">#F1ECFA</color>
+    <color name="widget_ink_soft">#BDB5CE</color>
+    <color name="widget_accent">#CBB8FF</color>
+    <color name="widget_cover">#6B52AE</color>
+    <color name="widget_ribbon">#FF7A7E</color>
+    <color name="widget_bloom">#4F3D85</color>
+    <color name="widget_track">#423B55</color>
+    <color name="widget_gold">#FFCB47</color>
+</resources>

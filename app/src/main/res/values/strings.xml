@@ -3408,4 +3408,15 @@
     <string name="feedback_own_issue">GitHub issue</string>
     <string name="feedback_own_issue_desc">Report a bug or suggest a feature.</string>
     <string name="feedback_own_email">E-Mail</string>
+    <string name="widget_book_name">Open book</string>
+    <string name="widget_book_desc">Your current book with a ribbon bookmark that grows with your progress</string>
+    <string name="widget_bloom_name">Reading bloom</string>
+    <string name="widget_bloom_desc">Daily goal and reading streak</string>
+    <string name="widget_of_minutes">of %1$d min</string>
+    <string name="widget_of_pages">of %1$d pages</string>
+    <string name="widget_today_min">min today</string>
+    <string name="widget_today_pages">pages today</string>
+    <string name="widget_goal_done">Goal reached!</string>
+    <string name="widget_today_line_min">%1$d / %2$d min today</string>
+    <string name="widget_today_line_pages">%1$d / %2$d pages today</string>
 </resources>

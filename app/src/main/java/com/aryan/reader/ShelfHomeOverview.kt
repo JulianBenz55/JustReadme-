@@ -404,7 +404,6 @@ internal fun FolderTile(shelf: Shelf, onClick: () -> Unit, modifier: Modifier = 
         modifier = modifier
             .width(108.dp * f)
             .pressableTile(onClick = onClick, shape = TileShape)
-            .tileCard()
             .padding(6.dp),
     ) {
         Box(Modifier.width(96.dp * f).height(80.dp * f)) {

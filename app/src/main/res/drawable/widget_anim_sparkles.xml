@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<animated-vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt">
+    <aapt:attr name="android:drawable">
+        <vector android:width="200dp" android:height="200dp" android:viewportWidth="200" android:viewportHeight="200">
+            <group android:name="orbit" android:pivotX="100" android:pivotY="100">
+                <path android:fillColor="@color/widget_gold" android:pathData="M178,35 Q178,44 187,44 Q178,44 178,53 Q178,44 169,44 Q178,44 178,35 Z" />
+                <path android:fillColor="@color/widget_ribbon" android:pathData="M24,134 Q24,140 30,140 Q24,140 24,146 Q24,140 18,140 Q24,140 24,134 Z" />
+                <path android:fillColor="@color/widget_accent" android:pathData="M150,179 Q150,184 155,184 Q150,184 150,189 Q150,184 145,184 Q150,184 150,179 Z" />
+            </group>
+        </vector>
+    </aapt:attr>
+    <target android:name="orbit">
+        <aapt:attr name="android:animation">
+            <objectAnimator android:propertyName="rotation" android:valueFrom="0" android:valueTo="-360" android:valueType="floatType"
+                android:duration="26000" android:repeatCount="-1" android:interpolator="@android:interpolator/linear" />
+        </aapt:attr>
+    </target>
+</animated-vector>

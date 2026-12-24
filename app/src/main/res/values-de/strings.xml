@@ -2743,4 +2743,15 @@
     <string name="feedback_own_issue">GitHub Issue</string>
     <string name="feedback_own_issue_desc">Fehler melden oder eine Funktion vorschlagen.</string>
     <string name="feedback_own_email">E-Mail</string>
+    <string name="widget_book_name">Offenes Buch</string>
+    <string name="widget_book_desc">Dein aktuelles Buch, das Lesebändchen wächst mit dem Fortschritt</string>
+    <string name="widget_bloom_name">Lese-Blüte</string>
+    <string name="widget_bloom_desc">Tagesziel und Lese-Serie</string>
+    <string name="widget_of_minutes">von %1$d Min.</string>
+    <string name="widget_of_pages">von %1$d Seiten</string>
+    <string name="widget_today_min">Min. heute</string>
+    <string name="widget_today_pages">Seiten heute</string>
+    <string name="widget_goal_done">Ziel erreicht!</string>
+    <string name="widget_today_line_min">%1$d / %2$d Min. heute</string>
+    <string name="widget_today_line_pages">%1$d / %2$d Seiten heute</string>
 </resources>
