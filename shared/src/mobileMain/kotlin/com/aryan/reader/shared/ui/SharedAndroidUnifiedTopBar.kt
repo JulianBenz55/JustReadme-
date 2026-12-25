@@ -17,6 +17,10 @@
  */
 package com.aryan.reader.shared.ui
 
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.animateColorAsState
@@ -99,6 +103,20 @@ fun SharedAndroidUnifiedTopBar(
     val canSearch = searchQuery != null && !showingShelf
     // Die Suche ist "offen", solange sie den Fokus hat oder Text enthält.
     val searchOpen = canSearch && (searchFocused || !searchQuery.isNullOrEmpty())
+    // Closing the keyboard (back key or gesture) leaves the field focused, so it would stay wide.
+    val imeVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+    var keyboardWasShown by remember { mutableStateOf(false) }
+    LaunchedEffect(imeVisible, searchFocused) {
+        if (!searchFocused) {
+            keyboardWasShown = false
+        } else if (imeVisible) {
+            keyboardWasShown = true
+        } else if (keyboardWasShown) {
+            keyboardWasShown = false
+            searchFocused = false
+            focusManager.clearFocus(force = true)
+        }
+    }
     val fieldColor by animateColorAsState(
         if (searchOpen) MaterialTheme.colorScheme.surfaceContainerHigh else Color.Transparent,
         tween(350),

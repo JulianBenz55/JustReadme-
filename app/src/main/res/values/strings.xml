@@ -3425,4 +3425,18 @@
     <string name="backup_auto_disable">Turn automatic backup off</string>
     <string name="backup_auto_last">Last automatic backup: %1$s</string>
     <string name="backup_auto_unsupported">This storage location does not allow automatic updates. Choose another one.</string>
+    <string name="backup_cloud_title">Automatic cloud backup</string>
+    <string name="backup_cloud_description">Sign in and the backup (without book files) is updated in your cloud each time you leave the app.</string>
+    <string name="backup_cloud_mega_connect">Connect MEGA</string>
+    <string name="backup_cloud_mega_connected">MEGA: %1$s</string>
+    <string name="backup_cloud_drive_connect">Connect Google Drive</string>
+    <string name="backup_cloud_drive_connected">Google Drive connected</string>
+    <string name="backup_cloud_drive_missing">Google Drive is not set up in this build (client ID missing).</string>
+    <string name="backup_cloud_email">Email</string>
+    <string name="backup_cloud_password">Password</string>
+    <string name="backup_cloud_code">Two-factor code (if enabled)</string>
+    <string name="backup_cloud_sign_in">Sign in</string>
+    <string name="backup_cloud_disconnect">Disconnect</string>
+    <string name="backup_cloud_connected">Connected. Backup is updated automatically.</string>
+    <string name="backup_cloud_cancelled">Sign-in was not completed.</string>
 </resources>

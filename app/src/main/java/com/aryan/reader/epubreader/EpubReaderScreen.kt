@@ -3094,13 +3094,20 @@ fun EpubReaderHost(
         }
 
         val bookPageToSave = spreadToBookPage(pageToSave)
-        val locator = (paginator as? BookPaginator)?.getLocatorForPage(bookPageToSave)
         val chapterIndex = paginator!!.findChapterIndexForPage(bookPageToSave)
+        // An image-only first page (cover) has no text locator. Without a fallback nothing is saved
+        // there and the old progress bar stays in the library.
+        val isFirstPageOfBook = bookPageToSave == 0 && paginatedPagerState.pageCount > 1
+        val locator = (paginator as? BookPaginator)?.getLocatorForPage(bookPageToSave)
+            ?: chapterIndex?.takeIf { isFirstPageOfBook }?.let { Locator(chapterIndex = it, blockIndex = 0, charOffset = 0) }
 
         if (locator != null && chapterIndex != null) {
             lastKnownLocator = locator
             val bookPaginator = paginator as? BookPaginator
-            val progress = if (totalBookLengthChars > 0 && bookPaginator != null) {
+            val progress = if (isFirstPageOfBook) {
+                // Skipped empty chapters in front of it may carry characters; page 1 is still 0 %.
+                0f
+            } else if (totalBookLengthChars > 0 && bookPaginator != null) {
                 val completedCharsInPreviousChapters = chapters.take(chapterIndex).sumOf { it.plainTextCharacterCount().toLong() }
                 val currentPageInChapter = (bookPaginator.chapterStartPageIndices[chapterIndex] ?: 0).let { bookPageToSave - it }
                 val charsScrolledInCurrentChapter = bookPaginator.getCharactersScrolledInChapter(chapterIndex, currentPageInChapter)
@@ -3296,13 +3303,17 @@ fun EpubReaderHost(
                     scope.launch {
                         val pageToSave = currentSpreadFirstBookPage()
                         val isLastSpread = paginatedPagerState.currentPage == paginatedPagerState.pageCount - 1
+                        val chapterIndex = paginator?.findChapterIndexForPage(pageToSave)
+                        val isFirstPageOfBook = !navigation.isPaginatedReconfigurationRestoring &&
+                            pageToSave == 0 && paginatedPagerState.pageCount > 1
                         val pageLocator = if (navigation.isPaginatedReconfigurationRestoring) {
                             null
                         } else {
                             (paginator as? BookPaginator)?.getLocatorForPage(pageToSave)
+                                ?: chapterIndex?.takeIf { isFirstPageOfBook }
+                                    ?.let { Locator(chapterIndex = it, blockIndex = 0, charOffset = 0) }
                         }
                         val locator = pageLocator ?: navigation.paginatedReconfigurationAnchor ?: lastKnownLocator
-                        val chapterIndex = paginator?.findChapterIndexForPage(pageToSave)
 
                         if (locator != null) {
                             val bookPaginator = paginator as? BookPaginator
@@ -3310,6 +3321,8 @@ fun EpubReaderHost(
                                 saveResolvedLocatorPosition(locator, null)
                                 onNavigateBack()
                                 return@launch
+                            } else if (isFirstPageOfBook) {
+                                0f
                             } else if (totalBookLengthChars > 0 && bookPaginator != null) {
                                 val completedCharsInPreviousChapters = chapters.take(chapterIndex).sumOf { it.plainTextCharacterCount().toLong() }
                                 val currentPageInChapter = (bookPaginator.chapterStartPageIndices[chapterIndex] ?: 0).let { pageToSave - it }

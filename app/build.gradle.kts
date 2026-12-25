@@ -62,6 +62,17 @@ android {
 
     defaultConfig {
         applicationId = "com.julian.vellum"
+
+        // Public identifier of the Google OAuth client (type "Android") used for the Drive
+        // backup. Without it the app is built with Drive sign-in switched off.
+        val googleDriveClientId = (System.getenv("GOOGLE_DRIVE_CLIENT_ID")
+            ?: localProperties.getProperty("GOOGLE_DRIVE_CLIENT_ID")).orEmpty().trim()
+        buildConfigField("String", "GOOGLE_DRIVE_CLIENT_ID", "\"$googleDriveClientId\"")
+        manifestPlaceholders["googleRedirectScheme"] = if (googleDriveClientId.isEmpty()) {
+            "com.julian.vellum.nodrive"
+        } else {
+            "com.googleusercontent.apps." + googleDriveClientId.removeSuffix(".apps.googleusercontent.com")
+        }
         minSdk = 26
         targetSdk = 36
         versionCode = 64

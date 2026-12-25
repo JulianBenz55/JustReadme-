@@ -23,10 +23,13 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import androidx.work.Constraints
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingWorkPolicy
+import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkerParameters
+import com.aryan.reader.cloud.CloudAccounts
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -38,10 +41,9 @@ import java.util.concurrent.TimeUnit
 import kotlin.coroutines.cancellation.CancellationException
 
 /**
- * Keeps one backup file, chosen by the user through the system file picker, up to date: it is
- * rewritten shortly after the app is left. The file may live in any storage provider that grants
- * lasting write access, so no account or server of our own is involved. Book files are left out,
- * otherwise every exit would upload the whole library again.
+ * Keeps a backup up to date: in one file chosen through the system file picker and/or in the
+ * signed-in cloud accounts. It is rewritten shortly after the app is left. Book files are left
+ * out, otherwise every exit would upload the whole library again.
  */
 object AutoBackup {
     private const val PREFS = "auto_backup"
@@ -76,19 +78,30 @@ object AutoBackup {
             }
         }
         prefs(context).edit().clear().apply()
-        SafeWorkManager.getOrNull(context)?.cancelUniqueWork(WORK_NAME)
+        if (!CloudAccounts.anyConnected(context)) SafeWorkManager.getOrNull(context)?.cancelUniqueWork(WORK_NAME)
     }
 
     /** Builds the zip privately first, so a failed export never truncates the existing backup. */
     suspend fun runNow(context: Context): Boolean = withContext(Dispatchers.IO) {
         writeLock.withLock {
-            val uri = target(context) ?: return@withLock true
+            val uri = target(context)
+            if (uri == null && !CloudAccounts.anyConnected(context)) return@withLock true
             val temp = File(context.cacheDir, "auto_backup.zip")
             try {
                 BackupManager.export(context, Uri.fromFile(temp), includeBooks = false)
-                val output = context.contentResolver.openOutputStream(uri, "wt")
-                    ?: throw IOException("Cannot write to the chosen file")
-                output.use { out -> temp.inputStream().use { it.copyTo(out) } }
+                val failures = mutableListOf<String>()
+                if (uri != null) {
+                    // One unreachable destination must not keep the others from being updated.
+                    try {
+                        val output = context.contentResolver.openOutputStream(uri, "wt")
+                            ?: throw IOException("Cannot write to the chosen file")
+                        output.use { out -> temp.inputStream().use { it.copyTo(out) } }
+                    } catch (e: Exception) {
+                        failures += e.message ?: e.javaClass.simpleName
+                    }
+                }
+                failures += CloudAccounts.uploadAll(context, temp)
+                if (failures.isNotEmpty()) throw IOException(failures.joinToString("\n"))
                 prefs(context).edit().putLong(KEY_LAST_SUCCESS, System.currentTimeMillis()).remove(KEY_LAST_ERROR).apply()
                 true
             } catch (e: CancellationException) {
@@ -103,11 +116,23 @@ object AutoBackup {
         }
     }
 
+    /** First upload right after signing in, without keeping the sign-in screen waiting. */
+    fun uploadSoon(context: Context) {
+        SafeWorkManager.enqueueUniqueWork(
+            context, WORK_NAME, ExistingWorkPolicy.REPLACE, OneTimeWorkRequestBuilder<AutoBackupWorker>().build(),
+        )
+    }
+
     private fun schedule(context: Context) {
-        if (target(context) == null) return
+        val uri = target(context)
+        if (uri == null && !CloudAccounts.anyConnected(context)) return
         // Short delay: rotating the screen or a quick app switch replaces the pending run.
         val request = OneTimeWorkRequestBuilder<AutoBackupWorker>()
             .setInitialDelay(30, TimeUnit.SECONDS)
+            .apply {
+                // A picked file may be local; the accounts alone are useless while offline.
+                if (uri == null) setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
+            }
             .build()
         SafeWorkManager.enqueueUniqueWork(context, WORK_NAME, ExistingWorkPolicy.REPLACE, request)
     }

@@ -46,6 +46,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.aryan.reader.cloud.CloudAccounts
+import com.aryan.reader.cloud.CloudAccountsSection
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -171,6 +173,7 @@ internal fun BackupDialog(onDismiss: () -> Unit) {
                     onClick = { openLauncher.launch(arrayOf("application/zip", "application/octet-stream", "*/*")) },
                     modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
                 ) { Text(stringResource(R.string.backup_restore), maxLines = 1) }
+                CloudAccountsSection(busy = busy, onBusyChange = { busy = it }, onMessage = { message = it })
                 Text(
                     stringResource(R.string.backup_auto_description),
                     style = MaterialTheme.typography.bodySmall,
@@ -184,19 +187,6 @@ internal fun BackupDialog(onDismiss: () -> Unit) {
                         modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
                     ) { Text(stringResource(R.string.backup_auto_enable), maxLines = 1) }
                 } else {
-                    val last = AutoBackup.lastSuccess(context)
-                    if (last > 0L) {
-                        Text(
-                            stringResource(
-                                R.string.backup_auto_last,
-                                SimpleDateFormat("dd.MM.yyyy HH:mm", Locale.getDefault()).format(Date(last)),
-                            ),
-                            style = MaterialTheme.typography.bodySmall,
-                        )
-                    }
-                    AutoBackup.lastError(context)?.let {
-                        Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
-                    }
                     OutlinedButton(
                         enabled = !busy,
                         onClick = {
@@ -205,6 +195,23 @@ internal fun BackupDialog(onDismiss: () -> Unit) {
                         },
                         modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
                     ) { Text(stringResource(R.string.backup_auto_disable), maxLines = 1) }
+                }
+                // Status of the file and the cloud accounts together.
+                if (autoTarget != null || CloudAccounts.anyConnected(context)) {
+                    val last = AutoBackup.lastSuccess(context)
+                    if (last > 0L) {
+                        Text(
+                            stringResource(
+                                R.string.backup_auto_last,
+                                SimpleDateFormat("dd.MM.yyyy HH:mm", Locale.getDefault()).format(Date(last)),
+                            ),
+                            style = MaterialTheme.typography.bodySmall,
+                            modifier = Modifier.padding(top = 8.dp),
+                        )
+                    }
+                    AutoBackup.lastError(context)?.let {
+                        Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                    }
                 }
                 if (busy) LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 16.dp))
                 message?.let {

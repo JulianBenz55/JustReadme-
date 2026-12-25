@@ -59,6 +59,20 @@
             </intent-filter>
         </activity>
 
+        <!-- Return point of the Google Drive sign-in in the browser. -->
+        <activity
+            android:name=".cloud.DriveRedirectActivity"
+            android:exported="true"
+            android:theme="@style/Theme.Reader"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="${googleRedirectScheme}" />
+            </intent-filter>
+        </activity>
+
         <!-- External-open entry points. They get their own taskAffinity so a task
              rooted here can never be affinity-reused by MainActivity: Recents
              decides visibility from the *base intent* of the task, so an

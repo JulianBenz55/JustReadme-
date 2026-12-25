@@ -2760,4 +2760,18 @@
     <string name="backup_auto_disable">Automatisches Backup ausschalten</string>
     <string name="backup_auto_last">Letztes automatisches Backup: %1$s</string>
     <string name="backup_auto_unsupported">Dieser Speicherort erlaubt keine automatischen Updates. Wähle einen anderen.</string>
+    <string name="backup_cloud_title">Automatisches Cloud-Backup</string>
+    <string name="backup_cloud_description">Anmelden, und das Backup (ohne Buchdateien) wird in deiner Cloud aktualisiert, sobald du die App verlässt.</string>
+    <string name="backup_cloud_mega_connect">MEGA verbinden</string>
+    <string name="backup_cloud_mega_connected">MEGA: %1$s</string>
+    <string name="backup_cloud_drive_connect">Google Drive verbinden</string>
+    <string name="backup_cloud_drive_connected">Google Drive verbunden</string>
+    <string name="backup_cloud_drive_missing">Google Drive ist in diesem Build nicht eingerichtet (Client-ID fehlt).</string>
+    <string name="backup_cloud_email">E-Mail</string>
+    <string name="backup_cloud_password">Passwort</string>
+    <string name="backup_cloud_code">Zwei-Faktor-Code (falls aktiv)</string>
+    <string name="backup_cloud_sign_in">Anmelden</string>
+    <string name="backup_cloud_disconnect">Trennen</string>
+    <string name="backup_cloud_connected">Verbunden. Das Backup wird automatisch aktualisiert.</string>
+    <string name="backup_cloud_cancelled">Anmeldung nicht abgeschlossen.</string>
 </resources>

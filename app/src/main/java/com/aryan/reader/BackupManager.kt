@@ -22,6 +22,7 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import com.aryan.reader.cloud.CloudAccounts
 import com.aryan.reader.data.AppDatabase
 import com.aryan.reader.data.ManualCoverStore
 import com.aryan.reader.webimport.WebClipStore
@@ -131,7 +132,8 @@ object BackupManager {
             addTree(zip, File(context.dataDir, "databases"), DB_PREFIX) { relative ->
                 !isSkippedDatabase(relative.substringBefore('/'))
             }
-            addTree(zip, File(context.dataDir, "shared_prefs"), PREFS_PREFIX) { true }
+            // Sign-ins are tied to this device and must not travel inside a backup file.
+            addTree(zip, File(context.dataDir, "shared_prefs"), PREFS_PREFIX) { it != "${CloudAccounts.PREFS}.xml" }
             addTree(zip, context.filesDir, FILES_PREFIX) { relative ->
                 when (relative.substringBefore('/')) {
                     in SKIPPED_FILE_DIRS -> false
