@@ -115,7 +115,7 @@ object BackupManager {
             emptySet<String>()
         }
 
-        val output = context.contentResolver.openOutputStream(target)
+        val output = context.contentResolver.openOutputStream(target, "wt")
             ?: throw IOException("Cannot write to the chosen file")
         ZipOutputStream(BufferedOutputStream(output)).use { zip ->
             val manifest = JSONObject()

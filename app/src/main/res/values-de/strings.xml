@@ -2755,4 +2755,9 @@
     <string name="widget_today_line_min">%1$d / %2$d Min. heute</string>
     <string name="widget_today_line_pages">%1$d / %2$d Seiten heute</string>
     <string name="reader_preparing_chapter">Kapitel wird vorbereitet…</string>
+    <string name="backup_auto_description">Automatisches Backup: Die App aktualisiert eine Datei, sobald du sie verlässt. Buchdateien sind nicht enthalten. Wähle einen Ort deiner Cloud-App; nicht jeder Anbieter erlaubt das.</string>
+    <string name="backup_auto_enable">Automatisches Backup einrichten</string>
+    <string name="backup_auto_disable">Automatisches Backup ausschalten</string>
+    <string name="backup_auto_last">Letztes automatisches Backup: %1$s</string>
+    <string name="backup_auto_unsupported">Dieser Speicherort erlaubt keine automatischen Updates. Wähle einen anderen.</string>
 </resources>

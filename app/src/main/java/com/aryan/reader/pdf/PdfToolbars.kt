@@ -911,11 +911,12 @@ fun PdfBottomBar(
         val isNavBarVisible = systemUiMode != SystemUiMode.HIDDEN
         val bottomBarPadding = if (isNavBarVisible) navBarHeightDp else 0.dp
 
-        com.aryan.reader.shared.ui.SharedReaderToolbarSurface {
+        // The navigation bar inset sits outside the pill, so the pill keeps its height.
+        com.aryan.reader.shared.ui.SharedReaderToolbarSurface(Modifier.padding(bottom = bottomBarPadding)) {
             val bottomBarScrollState = rememberScrollState()
 
             com.aryan.reader.shared.ui.SharedPdfBottomToolbarRow(
-                bottomPadding = bottomBarPadding,
+                bottomPadding = 0.dp,
                 scrollState = bottomBarScrollState,
             ) {
                 com.aryan.reader.shared.ui.sharedPdfToolbarTools(

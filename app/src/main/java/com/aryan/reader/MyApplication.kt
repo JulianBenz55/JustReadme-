@@ -59,6 +59,7 @@ class MyApplication : Application(), ImageLoaderFactory, Configuration.Provider 
         )
         installSharedAndroidPdfOcrAdapter(SharedMobilePdfOcrAdapter)
         AndroidBackupRestoreCoordinator.start(this)
+        AutoBackup.install(this)
         // The coordinator uses application lifecycle callbacks only; it never
         // retains an Activity.  MainViewModel supplies the signed-in Pro and
         // sync-enabled eligibility once Firebase entitlement is known.

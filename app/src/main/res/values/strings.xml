@@ -3420,4 +3420,9 @@
     <string name="widget_today_line_min">%1$d / %2$d min today</string>
     <string name="widget_today_line_pages">%1$d / %2$d pages today</string>
     <string name="reader_preparing_chapter">Preparing chapter…</string>
+    <string name="backup_auto_description">Automatic backup: the app rewrites one file whenever you leave it. Book files are not included. Pick a place offered by your cloud app; not every provider allows this.</string>
+    <string name="backup_auto_enable">Set up automatic backup</string>
+    <string name="backup_auto_disable">Turn automatic backup off</string>
+    <string name="backup_auto_last">Last automatic backup: %1$s</string>
+    <string name="backup_auto_unsupported">This storage location does not allow automatic updates. Choose another one.</string>
 </resources>

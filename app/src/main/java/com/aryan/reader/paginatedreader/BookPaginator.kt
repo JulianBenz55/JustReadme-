@@ -424,7 +424,7 @@ class BookPaginator(
         if (snapshot.isVersioned) {
             snapshot.finalizedChapters.forEach { chapterIndex ->
                 val count = snapshot.counts[chapterIndex]
-                if (chapterIndex in chapters.indices && count != null && count > 0) {
+                if (chapterIndex in chapters.indices && count != null && count >= 0) {
                     measuredCounts[chapterIndex] = count
                     measuredChapters += chapterIndex
                 }
@@ -439,7 +439,7 @@ class BookPaginator(
         )
         pageMetadata.forEach { metadata ->
             val chapter = chapters.getOrNull(metadata.chapterIndex) ?: return@forEach
-            if (metadata.contentVersion == chapterContentVersion(chapter) && metadata.pageCount > 0) {
+            if (metadata.contentVersion == chapterContentVersion(chapter) && metadata.pageCount >= 0) {
                 measuredCounts[metadata.chapterIndex] = metadata.pageCount
                 measuredChapters += metadata.chapterIndex
             }
@@ -1338,12 +1338,7 @@ class BookPaginator(
         }
         val starts = chapterStartSnapshot
         if (starts.isNotEmpty()) {
-            val exactOrInsertionPoint = starts.binarySearch(pageIndex)
-            val index = if (exactOrInsertionPoint >= 0) {
-                exactOrInsertionPoint
-            } else {
-                -exactOrInsertionPoint - 2
-            }
+            val index = lastChapterStartingAtOrBefore(starts, pageIndex)
             if (index in chapters.indices) {
                 return index
             }
@@ -2169,4 +2164,19 @@ class BookPaginator(
             return null to null
         }
     }
+}
+
+/**
+ * Chapters that paginate to zero pages (empty spine items in front of a chapter) share their start
+ * page with the next chapter. Only the last of them owns that page; picking an empty one leaves the
+ * page on "preparing chapter" forever.
+ */
+internal fun lastChapterStartingAtOrBefore(starts: IntArray, pageIndex: Int): Int {
+    var low = 0
+    var high = starts.size
+    while (low < high) {
+        val mid = (low + high) ushr 1
+        if (starts[mid] <= pageIndex) low = mid + 1 else high = mid
+    }
+    return low - 1
 }

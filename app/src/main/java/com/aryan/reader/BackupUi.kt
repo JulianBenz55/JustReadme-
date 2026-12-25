@@ -20,6 +20,8 @@ package com.aryan.reader
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -96,6 +98,28 @@ internal fun BackupDialog(onDismiss: () -> Unit) {
         }
     }
 
+    var autoTarget by remember { mutableStateOf(AutoBackup.target(context)) }
+    val autoLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            busy = true
+            message = null
+            try {
+                AutoBackup.enable(context.applicationContext, uri)
+                autoTarget = uri
+                message = if (AutoBackup.runNow(context.applicationContext)) {
+                    context.getString(R.string.backup_created)
+                } else {
+                    AutoBackup.lastError(context)
+                }
+            } catch (e: SecurityException) {
+                message = context.getString(R.string.backup_auto_unsupported)
+            } finally {
+                busy = false
+            }
+        }
+    }
+
     if (restoreReady) {
         AlertDialog(
             onDismissRequest = {},
@@ -114,7 +138,7 @@ internal fun BackupDialog(onDismiss: () -> Unit) {
         onDismissRequest = { if (!busy) onDismiss() },
         title = { Text(stringResource(R.string.backup_title)) },
         text = {
-            Column {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
                 Text(
                     stringResource(R.string.backup_description),
                     style = MaterialTheme.typography.bodyMedium,
@@ -147,6 +171,41 @@ internal fun BackupDialog(onDismiss: () -> Unit) {
                     onClick = { openLauncher.launch(arrayOf("application/zip", "application/octet-stream", "*/*")) },
                     modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
                 ) { Text(stringResource(R.string.backup_restore), maxLines = 1) }
+                Text(
+                    stringResource(R.string.backup_auto_description),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 16.dp),
+                )
+                if (autoTarget == null) {
+                    OutlinedButton(
+                        enabled = !busy,
+                        onClick = { autoLauncher.launch("vellum-auto-backup.zip") },
+                        modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                    ) { Text(stringResource(R.string.backup_auto_enable), maxLines = 1) }
+                } else {
+                    val last = AutoBackup.lastSuccess(context)
+                    if (last > 0L) {
+                        Text(
+                            stringResource(
+                                R.string.backup_auto_last,
+                                SimpleDateFormat("dd.MM.yyyy HH:mm", Locale.getDefault()).format(Date(last)),
+                            ),
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                    }
+                    AutoBackup.lastError(context)?.let {
+                        Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                    }
+                    OutlinedButton(
+                        enabled = !busy,
+                        onClick = {
+                            AutoBackup.disable(context.applicationContext)
+                            autoTarget = null
+                        },
+                        modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                    ) { Text(stringResource(R.string.backup_auto_disable), maxLines = 1) }
+                }
                 if (busy) LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 16.dp))
                 message?.let {
                     Text(

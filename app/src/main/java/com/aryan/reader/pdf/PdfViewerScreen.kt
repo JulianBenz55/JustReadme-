@@ -3476,6 +3476,11 @@ private fun PdfViewerScreenContent(
         }
     }
 
+    // Pages can be swiped while the slider is open, so its thumb has to follow them.
+    LaunchedEffect(currentPage) {
+        if (isPageSliderVisible && !isFastScrubbing) sliderCurrentPage = currentPage.toFloat()
+    }
+
     LaunchedEffect(isPageSliderVisible, pdfSliderChromeVisible, currentPage) {
         if (isPageSliderVisible && !pdfSliderChromeVisible) {
             val position = readerSliderBookmarkPosition(currentPage)
@@ -7567,7 +7572,6 @@ private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.PdfViewer
                                 (currentPageScale <= PDF_SWIPE_ZOOM_TOLERANCE || (isScrollLocked && displayMode == DisplayMode.PAGINATION)) &&
                                     !isTtsPlayingOrLoading &&
                                     !searchState.isSearchActive &&
-                                    !isPageSliderVisible &&
                                     paginationDraggingBoxId == null
                             LaunchedEffect(
                                 paginationUserScrollEnabled,

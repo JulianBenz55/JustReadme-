@@ -123,6 +123,8 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.async
 import androidx.compose.runtime.withFrameNanos
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -173,6 +175,8 @@ private const val PDF_PAGINATION_PAN_FLING_MULTIPLIER = 0.72f
 private const val PDF_HIGHLIGHT_RECT_TRUNCATION_COMPENSATION_PX = 1
 
 private val pdfHighResTileRenderMutex = Mutex()
+
+private const val PDF_NATIVE_TAP_WAIT_MS = 120L
 
 @Stable
 data class StableHolder<T>(val item: T)
@@ -2794,7 +2798,7 @@ internal fun PdfPageComposable(
                     }
 
                     coroutineScope.launch {
-                        val nativeResult = withContext(Dispatchers.IO) {
+                        val nativeTapResult = async(Dispatchers.IO) {
                             try {
                                 pdfDocumentItem.openPage(pdfPageIndex)?.use { page ->
                                     val nativeTap = (page as? PdfPageWrapper)?.resolveNativeTap(
@@ -2804,11 +2808,11 @@ internal fun PdfPageComposable(
                                         pageRotation = currentPageRotation,
                                         deviceX = tapInContentCoords.x.toInt(),
                                         deviceY = tapInContentCoords.y.toInt()
-                                    ) ?: return@withContext 0
+                                    ) ?: return@async 0
 
                                     if (!nativeTap.resolvedNativePointer) {
                                         Timber.tag("PdfInteraction").e("Could not find native pointer for page $pdfPageIndex")
-                                        return@withContext 0
+                                        return@async 0
                                     }
 
                                     if (nativeTap.linkInfo != null) {
@@ -2816,20 +2820,20 @@ internal fun PdfPageComposable(
                                         if (nativeTap.linkInfo.startsWith("URI:")) {
                                             val url = nativeTap.linkInfo.substringAfter("URI:")
                                             withContext(Dispatchers.Main) { onLinkClicked(url) }
-                                            return@withContext 1
+                                            return@async 1
                                         } else if (nativeTap.linkInfo.startsWith("PAGE:")) {
                                             val targetPage = nativeTap.linkInfo.substringAfter("PAGE:").toIntOrNull()
                                             if (targetPage != null && targetPage >= 0) {
                                                 withContext(Dispatchers.Main) { onInternalLinkClicked(targetPage) }
-                                                return@withContext 1
+                                                return@async 1
                                             }
                                         }
                                     }
 
                                     if (nativeTap.clickHandled) {
-                                        return@withContext 2
+                                        return@async 2
                                     }
-                                    return@withContext 0
+                                    return@async 0
                                 } ?: 0
                             } catch (e: Exception) {
                                 Timber.tag("PdfInteraction").e(e, "Interaction error")
@@ -2837,15 +2841,25 @@ internal fun PdfPageComposable(
                             }
                         }
 
+                        fun refreshAfterNativeAction() {
+                            tiles = emptyList()
+                            bitmapState = null
+                            isLoadingPage = true
+                            currentRenderedPageId = "ACTION_${System.currentTimeMillis()}"
+                        }
+                        // The native lookup queues behind page rendering. Do not let that delay the
+                        // reader bars; a late form action still refreshes the page.
+                        val nativeResult = withTimeoutOrNull(PDF_NATIVE_TAP_WAIT_MS) { nativeTapResult.await() }
+                        if (nativeResult == null) {
+                            launch { if (nativeTapResult.await() == 2) refreshAfterNativeAction() }
+                        }
+
                         if (nativeResult == 2) {
                             Timber.tag(PDF_ONE_HAND_ZOOM_TRACE_TAG).d(
                                 "page.onTap.nativeAction page=$pageIndex vertical=$isVerticalScroll"
                             )
                             Timber.tag("PdfInteraction").i("Action detected. Refreshing page.")
-                            tiles = emptyList()
-                            bitmapState = null
-                            isLoadingPage = true
-                            currentRenderedPageId = "ACTION_${System.currentTimeMillis()}"
+                            refreshAfterNativeAction()
                             return@launch
                         } else if (nativeResult == 1) {
                             Timber.tag(PDF_ONE_HAND_ZOOM_TRACE_TAG).d(

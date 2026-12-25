@@ -152,7 +152,7 @@ fun SharedReaderToolbarSurface(
     Box(modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp)) {
         Surface(
             modifier = pillModifier,
-            shape = androidx.compose.foundation.shape.RoundedCornerShape(28.dp),
+            shape = androidx.compose.foundation.shape.RoundedCornerShape(18.dp),
             color = MaterialTheme.colorScheme.surfaceContainerHigh,
             tonalElevation = 3.dp,
             shadowElevation = 8.dp,
