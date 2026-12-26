@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ranobe_nav_account">Account</string>
+    <string name="ranobe_account_hint">Create a token in your RanobeDB settings and paste it here.</string>
+    <string name="ranobe_account_check">Check connection</string>
+    <string name="ranobe_account_signed_in">Signed in as %1$s</string>
+    <string name="ranobe_account_remove">Remove token</string>
+    <string name="ranobe_notify">Notify about new volumes and status changes</string>
+    <string name="ranobe_suggest">Suggest series</string>
+    <string name="ranobe_suggest_none">No new suggestions</string>
+    <string name="ranobe_confirm">Confirm</string>
+    <string name="ranobe_skip">Skip</string>
+    <string name="ranobe_read">Read</string>
+    <string name="ranobe_release_date">Release: %1$s</string>
+    <string name="ranobe_date_unknown">Release date unknown</string>
+    <string name="ranobe_status_ongoing">Ongoing</string>
+    <string name="ranobe_status_completed">Completed</string>
+    <string name="ranobe_status_hiatus">On hiatus</string>
+    <string name="ranobe_status_stalled">Stalled</string>
+    <string name="ranobe_status_cancelled">Cancelled</string>
+    <string name="ranobe_news_volume">New volume listed</string>
+    <string name="ranobe_news_status">Series status changed</string>
+</resources>

@@ -1,5 +1,6 @@
 package com.aryan.reader.ranobe
 
+import androidx.compose.material.icons.filled.AccountCircle
 import android.content.Context
 import android.content.SharedPreferences
 import androidx.activity.compose.BackHandler
@@ -82,7 +83,7 @@ import com.aryan.reader.R
 // The RanobeDB area: drawer entry, navigation and the screens.
 
 @Composable
-internal fun RanobeDrawerEntry(library: List<RecentFileItem>) {
+internal fun RanobeDrawerEntry(library: List<RecentFileItem>, onRead: (RecentFileItem) -> Unit) {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("ranobedb", Context.MODE_PRIVATE) }
     var linked by remember { mutableStateOf(linkedSeries(prefs).isNotEmpty()) }
@@ -95,7 +96,6 @@ internal fun RanobeDrawerEntry(library: List<RecentFileItem>) {
     }
     LaunchedEffect(linked) { if (linked) schedule(context) }
     LaunchedEffect(library, linked) { if (linked) RanobeSnapshot.save(context, library) }
-    if (!linked) return
     NavigationDrawerItem(
         icon = { Icon(RanobeLogo, null, tint = androidx.compose.ui.graphics.Color.Unspecified) },
         label = { Text("RanobeDB") },
@@ -103,7 +103,7 @@ internal fun RanobeDrawerEntry(library: List<RecentFileItem>) {
         onClick = { open = true },
         modifier = Modifier.padding(horizontal = 12.dp, vertical = 2.dp),
     )
-    if (open) HubScreen(prefs, library) { open = false }
+    if (open) HubScreen(prefs, library, onRead = { open = false; onRead(it) }) { open = false }
 }
 
 private fun parse(value: Int): LocalDate? = runCatching { LocalDate.parse(value.toString(), DateTimeFormatter.BASIC_ISO_DATE) }.getOrNull()
@@ -136,7 +136,7 @@ private fun cover(path: String?): Any? = when {
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
-private fun HubScreen(prefs: SharedPreferences, library: List<RecentFileItem>, onClose: () -> Unit) {
+private fun HubScreen(prefs: SharedPreferences, library: List<RecentFileItem>, onRead: (RecentFileItem) -> Unit, onClose: () -> Unit) {
     val context = LocalContext.current
     var hub by remember { mutableStateOf(Hub()) }
     var page by rememberSaveable { mutableStateOf(0) }
@@ -148,6 +148,7 @@ private fun HubScreen(prefs: SharedPreferences, library: List<RecentFileItem>, o
     var busy by remember { mutableStateOf(false) }
     var updated by remember { mutableStateOf(prefs.getLong("hub_updated", 0L)) }
     var tick by remember { mutableStateOf(0) }
+    var openVolume by remember { mutableStateOf<Pair<SeriesInfo, VolumeInfo>?>(null) }
     // Owned volumes and covers come from a snapshot of the library. Write it before the first build
     // (a series linked a moment ago has none yet) and again whenever the library changes.
     LaunchedEffect(library) {
@@ -183,6 +184,9 @@ private fun HubScreen(prefs: SharedPreferences, library: List<RecentFileItem>, o
         hub.fresh.filter { "${it.id}" in pins || now - prefs.getLong("seen:${it.id}", now) < 24 * HOUR }
             .sortedWith(compareByDescending<Volume> { "${it.id}" in pins }.thenByDescending { it.date })
     }
+    openVolume?.let { (series, volume) ->
+        RanobeVolumeSheet(series, volume, ownedBook(prefs, library, series.name, volume.number), onRead) { openVolume = null }
+    }
     val back = { if (genre != null) genre = null else if (detail != null) detail = null else onClose() }
     Dialog(onDismissRequest = back, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Scaffold(
@@ -206,7 +210,7 @@ private fun HubScreen(prefs: SharedPreferences, library: List<RecentFileItem>, o
             },
             bottomBar = {
                 if (detail == null && genre == null) NavigationBar {
-                    listOf(stringResource(R.string.ranobe_nav_overview) to Icons.Default.Home, stringResource(R.string.ranobe_nav_calendar) to RanobeCalendarIcon, stringResource(R.string.ranobe_nav_new) to Icons.Default.Star).forEachIndexed { i, (label, icon) ->
+                    listOf(stringResource(R.string.ranobe_nav_overview) to Icons.Default.Home, stringResource(R.string.ranobe_nav_calendar) to RanobeCalendarIcon, stringResource(R.string.ranobe_nav_new) to Icons.Default.Star, stringResource(R.string.ranobe_nav_account) to Icons.Default.AccountCircle).forEachIndexed { i, (label, icon) ->
                         NavigationBarItem(page == i, { page = i }, { Icon(icon, label) }, label = { Text(label) })
                     }
                 }
@@ -251,7 +255,8 @@ private fun HubScreen(prefs: SharedPreferences, library: List<RecentFileItem>, o
                     ) { (p, d, g) ->
                         when {
                             g != null -> SeriesList(hub.series.filter { g in it.genres }, loading) { detail = it; genre = null }
-                            d != null -> hub.series.firstOrNull { it.name == d }?.let { SeriesDetail(it) { genre = it } }
+                            d != null -> hub.series.firstOrNull { it.name == d }?.let { s -> SeriesDetail(s, { openVolume = s to it }) { genre = it } }
+                            p == 3 -> RanobeAccountPage(prefs, library) { round++ }
                             p == 0 -> SeriesList(hub.series, loading) { detail = it }
                             p == 1 -> VolumeList(hub.upcoming.sortedBy { it.date }, loading, byMonth = true)
                             else -> VolumeList(fresh, loading, byMonth = false, pins = pins, hint = stringResource(R.string.ranobe_new_hint)) { v ->
@@ -280,6 +285,7 @@ private fun SeriesList(series: List<SeriesInfo>, loading: Boolean, onOpen: (Stri
                 onClick = { onOpen(s.name) },
                 modifier = Modifier.animateItem(),
             ) {
+                ranobeStatusLabel(s.status)?.let { VellumChip(stringResource(it)) }
                 s.next?.let { VellumChip(stringResource(R.string.ranobe_next_volume, dateText(it))) }
             }
         }
@@ -289,7 +295,7 @@ private fun SeriesList(series: List<SeriesInfo>, loading: Boolean, onOpen: (Stri
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun SeriesDetail(series: SeriesInfo, onGenre: (String) -> Unit) {
+private fun SeriesDetail(series: SeriesInfo, onVolume: (VolumeInfo) -> Unit, onGenre: (String) -> Unit) {
     LazyVerticalGrid(
         GridCells.Fixed(3),
         Modifier.fillMaxSize(),
@@ -302,6 +308,7 @@ private fun SeriesDetail(series: SeriesInfo, onGenre: (String) -> Unit) {
                 if (series.authors.isNotEmpty()) Text(stringResource(R.string.ranobe_author, series.authors.joinToString(", ")), style = VellumTypography.CardTitle)
                 if (series.artists.isNotEmpty()) Text(stringResource(R.string.ranobe_artist, series.artists.joinToString(", ")), style = VellumTypography.Caption)
                 Text(stringResource(R.string.ranobe_volumes_count_lang, series.owned, series.volumes.size, ranobeLanguages.firstOrNull { it.first == series.lang }?.second ?: series.lang), style = VellumTypography.Caption, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                ranobeStatusLabel(series.status)?.let { VellumChip(stringResource(it)) }
                 VellumProgressIndicator(series.owned / series.volumes.size.coerceAtLeast(1).toFloat())
                 if (series.genres.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(VellumSpacing.S)) {
                     series.genres.forEach { g -> AssistChip({ onGenre(g) }, { Text(g) }, shape = VellumShapes.Pill) }
@@ -309,7 +316,7 @@ private fun SeriesDetail(series: SeriesInfo, onGenre: (String) -> Unit) {
             }
         }
         gridItems(series.volumes, key = { it.remoteId }) { v ->
-            Column(Modifier.animateItem(), verticalArrangement = Arrangement.spacedBy(VellumSpacing.Xs)) {
+            Column(Modifier.animateItem().clip(VellumShapes.Medium).clickable { onVolume(v) }, verticalArrangement = Arrangement.spacedBy(VellumSpacing.Xs)) {
                 Box(Modifier.fillMaxWidth().aspectRatio(2f / 3f).clip(VellumShapes.Medium).background(MaterialTheme.colorScheme.secondaryContainer)) {
                     AsyncImage(cover(v.ownedCover ?: v.remoteCover), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop,
                         alpha = if (v.owned) 1f else 0.55f)

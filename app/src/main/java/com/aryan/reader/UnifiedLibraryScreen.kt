@@ -602,6 +602,7 @@ fun UnifiedLibraryScreen(
         drawerState = drawerState,
         drawerContent = {
             UnifiedLibraryDrawer(
+                onRanobeRead = viewModel::onRecentFileClicked,
                 currentSection = section,
                 library = uiState.rawLibraryFiles,
                 tags = uiState.allTags,
@@ -1570,6 +1571,7 @@ fun UnifiedLibraryScreen(
 
 @Composable
 private fun UnifiedLibraryDrawer(
+    onRanobeRead: (RecentFileItem) -> Unit,
     currentSection: UnifiedLibrarySection,
     tags: List<com.aryan.reader.data.TagEntity>,
     tagCounts: Map<String, Int>,
@@ -1722,7 +1724,7 @@ private fun UnifiedLibraryDrawer(
                 onClick = onReadingStatsClick,
                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 2.dp),
             )
-            com.aryan.reader.ranobe.RanobeDrawerEntry(library)
+            com.aryan.reader.ranobe.RanobeDrawerEntry(library, onRanobeRead)
 
             Spacer(modifier = Modifier.height(16.dp))
             }

@@ -333,6 +333,12 @@ internal object AuthorAvatarStore {
         bump()
     }
 
+    /** Nur Speicher-Cache, ohne Dekodieren. */
+    fun peek(context: Context, authorKey: String): ImageBitmap? {
+        val target = file(context, authorKey)
+        return if (target.exists()) cache.get("$authorKey@${target.lastModified()}") else null
+    }
+
     fun load(context: Context, authorKey: String): ImageBitmap? {
         val target = file(context, authorKey)
         if (!target.exists()) return null
@@ -381,7 +387,9 @@ internal object AuthorAvatarStore {
 internal fun rememberAuthorAvatar(authorKey: String): ImageBitmap? {
     val context = LocalContext.current.applicationContext
     val version = AuthorAvatarStore.version
-    return produceState<ImageBitmap?>(initialValue = null, authorKey, version) {
+    // Bilder aus dem Cache sofort zeigen, sonst blitzt beim Öffnen kurz der Platzhalter auf.
+    val cached = remember(authorKey, version) { AuthorAvatarStore.peek(context, authorKey) }
+    return produceState<ImageBitmap?>(initialValue = cached, authorKey, version) {
         value = withContext(Dispatchers.IO) { AuthorAvatarStore.load(context, authorKey) }
     }.value
 }

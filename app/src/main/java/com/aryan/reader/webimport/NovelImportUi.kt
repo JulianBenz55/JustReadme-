@@ -18,6 +18,14 @@
 package com.aryan.reader.webimport
 
 import android.widget.Toast
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -137,7 +145,9 @@ internal fun NovelImportDialog(
             busy = true
             error = null
             try {
-                val url = page?.finalUrl ?: WebImporters.normalizeUrl(input)
+                val url = page?.finalUrl ?: WebImporters.withCatalog(WebImporters.normalizeUrl(input))
+                // Die ergänzte Adresse auch in der Adresszeile zeigen.
+                if (page == null) input = url
                 val parsed = NovelImporter.fetchNovelToc(
                     url,
                     preloaded = page,
@@ -238,7 +248,7 @@ internal fun NovelImportDialog(
 
     if (showBrowser) {
         val startUrl = try {
-            WebImporters.normalizeUrl(input)
+            WebImporters.withCatalog(WebImporters.normalizeUrl(input))
         } catch (e: Exception) {
             null
         }
@@ -260,109 +270,65 @@ internal fun NovelImportDialog(
         }
     }
 
-    val currentToc = toc
-    if (phase == NovelPhase.PREVIEW && currentToc != null) {
-        NovelChapterPicker(
-            toc = currentToc,
-            title = bookTitle,
-            onTitleChange = { bookTitle = it },
-            selected = selected,
-            onSelectedChange = {
-                selected = it
-                error = null
-            },
-            error = error,
-            onBack = {
+    val back: () -> Unit = {
+        when {
+            busy -> job?.cancel()
+            phase == NovelPhase.PREVIEW -> {
                 phase = NovelPhase.URL
                 error = null
-            },
-            onDownload = { startDownload() },
-        )
-        return
+            }
+            else -> onDismiss()
+        }
     }
-
-    AlertDialog(
-        onDismissRequest = { if (!busy) onDismiss() },
-        title = { Text(stringResource(R.string.add_from_novel)) },
-        text = {
-            Column {
-                when (phase) {
-                    NovelPhase.URL -> {
-                        Text(
-                            stringResource(R.string.web_import_hint_novel),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        OutlinedTextField(
-                            value = input,
-                            onValueChange = {
-                                input = it
-                                error = null
-                            },
-                            label = { Text(stringResource(R.string.web_import_url_label)) },
-                            singleLine = true,
-                            enabled = !busy,
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Go),
-                            keyboardActions = KeyboardActions(onGo = { fetchToc() }),
-                            modifier = Modifier.padding(top = 12.dp),
-                        )
-                        TextButton(
-                            onClick = { showBrowser = true },
-                            enabled = !busy && input.isNotBlank(),
-                        ) { Text(stringResource(R.string.novel_open_browser)) }
-                        if (busy) LinearProgressIndicator(modifier = Modifier.padding(top = 16.dp))
-                    }
-
-                    NovelPhase.PREVIEW -> Unit
-
-                    NovelPhase.DOWNLOADING -> {
-                        if (total > 0) {
-                            LinearProgressIndicator(
-                                progress = { done.toFloat() / total.toFloat() },
-                                modifier = Modifier.padding(top = 8.dp),
-                            )
-                            Text(
-                                "$done / $total",
-                                style = MaterialTheme.typography.labelMedium,
-                                modifier = Modifier.padding(top = 4.dp),
-                            )
-                        } else {
-                            LinearProgressIndicator(modifier = Modifier.padding(top = 8.dp))
-                        }
-                    }
-                }
-                error?.let {
-                    Text(
-                        it,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error,
-                        modifier = Modifier.padding(top = 12.dp),
+    Dialog(
+        onDismissRequest = back,
+        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
+    ) {
+        Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
+            AnimatedContent(
+                targetState = phase,
+                transitionSpec = {
+                    val dir = if (targetState.ordinal > initialState.ordinal) 1 else -1
+                    (slideInHorizontally(spring(dampingRatio = 0.85f, stiffness = 380f)) { dir * it / 3 } +
+                        fadeIn(tween(240, delayMillis = 60))) togetherWith
+                        (slideOutHorizontally(tween(220)) { -dir * it / 5 } + fadeOut(tween(100)))
+                },
+                label = "novelPhase",
+            ) { current ->
+                val currentToc = toc
+                if (current == NovelPhase.PREVIEW && currentToc != null) {
+                    NovelChapterPicker(
+                        toc = currentToc,
+                        title = bookTitle,
+                        onTitleChange = { bookTitle = it },
+                        selected = selected,
+                        onSelectedChange = {
+                            selected = it
+                            error = null
+                        },
+                        error = error,
+                        onBack = back,
+                        onDownload = { startDownload() },
+                    )
+                } else if (current == NovelPhase.DOWNLOADING) {
+                    NovelDownloadPage(bookTitle, done, total, onCancel = { job?.cancel() })
+                } else {
+                    NovelAddressPage(
+                        input = input,
+                        onInputChange = {
+                            input = it
+                            error = null
+                        },
+                        busy = busy,
+                        error = error,
+                        onFetch = { fetchToc() },
+                        onBrowser = { showBrowser = true },
+                        onClose = back,
                     )
                 }
             }
-        },
-        confirmButton = {
-            when (phase) {
-                NovelPhase.URL -> TextButton(onClick = { fetchToc() }, enabled = !busy && input.isNotBlank()) {
-                    Text(stringResource(R.string.novel_fetch))
-                }
-                NovelPhase.PREVIEW, NovelPhase.DOWNLOADING -> Unit
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = {
-                when {
-                    // Cancelling a running download or fetch returns to the previous step.
-                    busy -> job?.cancel()
-                    else -> onDismiss()
-                }
-            }) {
-                Text(
-                    stringResource(if (busy) R.string.web_import_cancel else R.string.web_import_close),
-                )
-            }
-        },
-    )
+        }
+    }
 }
 
 
@@ -395,11 +361,6 @@ private fun NovelChapterPicker(
         )
     }
 
-    Dialog(
-        onDismissRequest = onBack,
-        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
-    ) {
-        Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
             Scaffold(
                 containerColor = MaterialTheme.colorScheme.surface,
                 topBar = {
@@ -510,8 +471,6 @@ private fun NovelChapterPicker(
                     }
                 }
             }
-        }
-    }
 }
 
 @Composable

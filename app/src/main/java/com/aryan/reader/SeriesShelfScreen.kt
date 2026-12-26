@@ -207,9 +207,11 @@ private val NoEntrance = EntrancePlan(delayMillis = 0L, durationMillis = 0, trav
  */
 @Composable
 internal fun Modifier.entrance(index: Int, played: EntranceTracker, key: Any): Modifier {
+    val skip = com.aryan.reader.shared.ui.LocalSkipCardEntrance.current
     // Einmal je Kachel entschieden, nicht bei jeder Neuzusammensetzung.
     val plan = remember(key) {
         when {
+            skip -> NoEntrance
             played.hasPlayed(key) -> NoEntrance
             played.inInitialWindow() -> EntrancePlan(
                 delayMillis = index.coerceIn(0, 8) * 45L,

@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ranobe_nav_account">Konto</string>
+    <string name="ranobe_account_hint">Erstelle den Token in deinen RanobeDB-Einstellungen und füge ihn hier ein.</string>
+    <string name="ranobe_account_check">Verbindung prüfen</string>
+    <string name="ranobe_account_signed_in">Angemeldet als %1$s</string>
+    <string name="ranobe_account_remove">Token entfernen</string>
+    <string name="ranobe_notify">Bei neuen Bänden und Statusänderungen benachrichtigen</string>
+    <string name="ranobe_suggest">Reihen vorschlagen</string>
+    <string name="ranobe_suggest_none">Keine neuen Vorschläge</string>
+    <string name="ranobe_confirm">Bestätigen</string>
+    <string name="ranobe_skip">Überspringen</string>
+    <string name="ranobe_read">Lesen</string>
+    <string name="ranobe_release_date">Erscheint/erschienen: %1$s</string>
+    <string name="ranobe_date_unknown">Erscheinungsdatum unbekannt</string>
+    <string name="ranobe_status_ongoing">Laufend</string>
+    <string name="ranobe_status_completed">Abgeschlossen</string>
+    <string name="ranobe_status_hiatus">Pausiert</string>
+    <string name="ranobe_status_stalled">Ins Stocken geraten</string>
+    <string name="ranobe_status_cancelled">Abgebrochen</string>
+    <string name="ranobe_news_volume">Neuer Band eingetragen</string>
+    <string name="ranobe_news_status">Status der Reihe geändert</string>
+</resources>

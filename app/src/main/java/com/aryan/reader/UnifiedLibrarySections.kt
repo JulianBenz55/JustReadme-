@@ -394,7 +394,9 @@ internal fun UnifiedLibraryHome(
 }
 
 @Composable
-internal fun UnifiedShelvesSection(
+private fun UnifiedShelfPage(
+    /** Meldet das Regal-Menü an die feststehende Navigationsleiste. */
+    onActions: (@Composable () -> Unit) -> Unit,
     modifier: Modifier,
     shelves: List<Shelf>,
     selectedShelfId: String?,
@@ -528,15 +530,6 @@ internal fun UnifiedShelvesSection(
             reorderFoldersShelfId = null
         }
     }
-    val breadcrumbEntries = remember(shelves, selectedShelfId) {
-        com.aryan.reader.shared.ui.genericShelfBreadcrumbPath(
-            currentShelfId = selectedShelfId,
-            lookup = { id -> shelves.find { it.id == id } },
-            idOf = { it.id },
-            nameOf = { it.name },
-            parentIdOf = { it.parentShelfId },
-        )
-    }
     // Bisherige Regalansicht (Autoren-/Ordnerlisten, Breadcrumbs, Reorder). Startseite und Reihen haben eigene Ansichten.
     val shelfActions: @Composable (Shelf) -> Unit = { shelf ->
             when {
@@ -566,34 +559,17 @@ internal fun UnifiedShelvesSection(
                 )
             }
     }
-    val breadcrumbBlock: @Composable () -> Unit = {
-            if (selectedShelf != null) {
-                androidx.compose.foundation.layout.Column {
-                    com.aryan.reader.shared.ui.SharedMobileShelfBreadcrumb(
-                        entries = breadcrumbEntries,
-                        onNavigate = { entry -> onBreadcrumbNavigate(entry.id) },
-                        homeContentDescription = stringResource(R.string.tab_shelves),
-                        modifier = Modifier.padding(horizontal = 20.dp).padding(top = 12.dp),
-                    )
-                    if (isAuthorView) {
-                        AuthorShelfHeader(selectedShelf, onPickPhoto = { pickPhotoFor(selectedShelf) })
-                    }
-                }
-            }
-    }
-    // Kopfbereich für alle Ansichten: Breadcrumb, Autorenbild und Menü (u. a. Profilbild wählen).
-    val shelfHeader: @Composable () -> Unit = {
-        if (selectedShelf != null) {
-            androidx.compose.foundation.layout.Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = androidx.compose.foundation.layout.Arrangement.SpaceBetween,
-                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
-            ) {
-                Box(Modifier.weight(1f)) { breadcrumbBlock() }
-                shelfActions(selectedShelf)
-            }
+    // Die Navigationsleiste steht fest über allen Seiten (ShelfNavigation.kt); hier bleibt nur das Autorenbild.
+    val authorHeader: @Composable () -> Unit = {
+        if (selectedShelf != null && isAuthorView) {
+            AuthorShelfHeader(selectedShelf, onPickPhoto = { pickPhotoFor(selectedShelf) })
         }
     }
+    if (selectedShelf != null) {
+        val actions: @Composable () -> Unit = { shelfActions(selectedShelf) }
+        androidx.compose.runtime.SideEffect { onActions(actions) }
+    }
+
     // Reihen-Status: Stichwörter, in denen Bände einer Reihe vorkommen.
     val tagBookIds = remember(shelves) {
         shelves.filter { it.type == ShelfType.TAG && !isVirtualShelfId(it.id) }
@@ -631,7 +607,7 @@ internal fun UnifiedShelvesSection(
         modifier = legacyModifier,
         childShelves = childShelves,
         onChildShelfSelected = onShelfSelected,
-        selectedShelfActions = shelfActions,
+        selectedShelfActions = {},
         shelfPreview = { shelf ->
             if (isAuthorShelfId(shelf.id)) AuthorShelfPreview(shelf) else FolderCoverCollage(shelf)
         },
@@ -639,7 +615,7 @@ internal fun UnifiedShelvesSection(
         foldersSectionLabel = foldersLabel,
         filesSectionLabel = filesLabel,
         emptyShelfLabel = stringResource(R.string.shelf_empty),
-        breadcrumbContent = breadcrumbBlock,
+        breadcrumbContent = authorHeader,
         bookCard = { item ->
             RecentFileCard(
                 item = item,
@@ -665,26 +641,8 @@ internal fun UnifiedShelvesSection(
         childShelves.isNotEmpty() -> ShelvesMode.COLLECTION
         else -> ShelvesMode.OTHER
     }
-    // Die zuletzt geöffnete Reihe bleibt während des Ausblendens sichtbar, statt kurz leer zu werden.
-    val lastSeries = remember { arrayOfNulls<Shelf>(1) }
-    if (selectedShelf != null && mode == ShelvesMode.SERIES) lastSeries[0] = selectedShelf
-
-    androidx.compose.animation.AnimatedContent(
-        targetState = mode,
-        modifier = modifier,
-        transitionSpec = {
-            val fade = androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(240, delayMillis = 40))
-            // A series has no breadcrumb: the previous screen (with its bar) must vanish at once
-            // instead of fading out while the series fades in.
-            val exit = if (targetState == ShelvesMode.SERIES) {
-                androidx.compose.animation.ExitTransition.None
-            } else {
-                androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(140))
-            }
-            fade togetherWith exit using androidx.compose.animation.SizeTransform(clip = false)
-        },
-        label = "shelvesMode",
-    ) { current ->
+    androidx.compose.foundation.layout.Box(modifier) {
+        val current = mode
         when (current) {
             ShelvesMode.HOME -> ShelfHomeOverview(
                 shelves = shelves,
@@ -697,7 +655,7 @@ internal fun UnifiedShelvesSection(
                 notebookCounts = notebookCounts,
             )
 
-            ShelvesMode.SERIES -> lastSeries[0]?.let { seriesShelf ->
+            ShelvesMode.SERIES -> selectedShelf?.let { seriesShelf ->
                 SeriesShelfScreen(
                     shelf = seriesShelf,
                     status = statusOf(seriesShelf),
@@ -727,14 +685,14 @@ internal fun UnifiedShelvesSection(
                     onBookClick(book)
                 },
                 footerBooks = if (selectedShelf?.id == SMART_SERIES_ID) emptyList() else selectedShelf?.directBooks.orEmpty(),
-                header = shelfHeader,
+                header = authorHeader,
                 statusByShelf = statusByShelf,
             )
 
             ShelvesMode.COLLECTION -> ShelfCollectionScreen(
                 children = childShelves,
                 books = orderedBooks,
-                header = shelfHeader,
+                header = authorHeader,
                 foldersLabel = foldersLabel,
                 filesLabel = filesLabel,
                 onShelfSelected = onShelfSelected,

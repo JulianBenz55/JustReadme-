@@ -53,6 +53,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -131,6 +132,9 @@ internal class CardAppearMemory {
     }
 }
 
+/** True beim Zurückgehen: die Karten waren schon da und blenden nicht erneut ein. */
+val LocalSkipCardEntrance = compositionLocalOf { false }
+
 private val LocalCardAppearMemory = staticCompositionLocalOf<CardAppearMemory?> { null }
 
 /** Wrap a book grid so its cards share one [CardAppearMemory] for as long as the grid is on screen. */
@@ -190,8 +194,10 @@ fun SharedAndroidHomeRecentCard(
     ratingBadge: @Composable () -> Unit = {},
 ) {
     val appearMemory = LocalCardAppearMemory.current
+    val skipEntrance = LocalSkipCardEntrance.current
     val appearPlan = remember(bookId) {
         when {
+            skipEntrance -> CardAppearPlan.AlreadyShown
             appearMemory == null -> CardAppearPlan.Standalone
             appearMemory.hasShown(bookId) -> CardAppearPlan.AlreadyShown
             else -> appearMemory.plan()

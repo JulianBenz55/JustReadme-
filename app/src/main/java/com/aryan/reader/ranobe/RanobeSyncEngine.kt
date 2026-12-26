@@ -138,6 +138,7 @@ internal object RanobeSyncEngine {
                         (0 until raw.length()).forEach { books.put(JSONObject().put("id", raw.getJSONObject(it).getInt("id")).put("title", raw.getJSONObject(it).optString("title"))) }
                         val tags = remote.optJSONArray("tags")
                         val record = JSONObject().put("title", remote.optString("title")).put("books", books)
+                            .put("status", remote.optString("publication_status"))
                             .put("authors", sorted(names(remote.optJSONArray("staff"), "author")))
                             .put("artists", sorted(names(remote.optJSONArray("staff"), "artist")))
                             .put("genres", sorted((0 until (tags?.length() ?: 0)).map { tags!!.getJSONObject(it) }.filter { it.optString("ttype") == "genre" }.map { it.optString("name") }))

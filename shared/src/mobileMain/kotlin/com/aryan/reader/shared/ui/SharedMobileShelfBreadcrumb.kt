@@ -23,7 +23,11 @@ import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
-import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.runtime.snapshotFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.filter
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -77,8 +81,14 @@ fun SharedMobileShelfBreadcrumb(
 ) {
     if (entries.isEmpty()) return
     val scrollState = rememberScrollState()
+    // maxValue steht erst nach dem Layout fest und wächst, während ein neuer Eintrag aufklappt:
+    // deshalb dem Wert folgen, statt ihn einmal zu lesen.
     LaunchedEffect(entries.map { it.id }) {
-        scrollState.animateScrollTo(scrollState.maxValue, tween(320))
+        snapshotFlow { scrollState.maxValue }
+            .filter { it != Int.MAX_VALUE }
+            .collectLatest {
+                scrollState.animateScrollTo(it, spring(dampingRatio = 0.9f, stiffness = Spring.StiffnessMediumLow))
+            }
     }
     val scheme = MaterialTheme.colorScheme
     // Rounded pill that floats on the background; crumbs are soft chips that fade and grow in.
@@ -91,7 +101,6 @@ fun SharedMobileShelfBreadcrumb(
             modifier = Modifier
                 .fillMaxWidth()
                 .horizontalScroll(scrollState)
-                .animateContentSize(tween(260))
                 .padding(horizontal = 6.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(2.dp),
@@ -151,7 +160,7 @@ fun SharedMobileShelfBreadcrumb(
                                         color = content,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
-                                        modifier = Modifier.widthIn(max = if (isLast) 200.dp else 150.dp),
+                                        modifier = Modifier.widthIn(max = if (isLast) 280.dp else 150.dp),
                                     )
                                 }
                             }

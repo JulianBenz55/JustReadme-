@@ -113,6 +113,7 @@ internal class SeriesInfo(
     val volumes: List<VolumeInfo>,
     val cover: String?,
     val lang: String,
+    val status: String,
 ) {
     val owned get() = volumes.count { it.owned }
     val next get() = volumes.filter { it.date > today() }.minOfOrNull { it.date }
@@ -185,7 +186,7 @@ internal fun buildHub(context: Context): Hub {
             )
         }
         fun strings(key: String) = series.getJSONArray(key).let { a -> (0 until a.length()).map { a.getString(it) } }
-        SeriesInfo(name, series.getString("title"), strings("authors"), strings("artists"), strings("genres"), volumes, ownedCovers.values.firstOrNull { it.isNotEmpty() }, lang)
+        SeriesInfo(name, series.getString("title"), strings("authors"), strings("artists"), strings("genres"), volumes, ownedCovers.values.firstOrNull { it.isNotEmpty() }, lang, series.optString("status"))
     }.sortedBy { it.title.lowercase() }
     fun pick(test: (VolumeInfo) -> Boolean) = list.flatMap { s -> s.volumes.filter(test).map { Volume(it.remoteId, s.title, it.title, it.date, it.remoteCover) } }
     return Hub(list, pick { it.date > today() }, pick { it.date in 1..today() })
@@ -194,7 +195,9 @@ internal fun buildHub(context: Context): Hub {
 /** Refreshes the cache twice a day in the background, so the area is current when you open it. */
 class RanobeRefreshWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result = try {
+        val before = buildHub(applicationContext).series
         RanobeSyncEngine.sync(applicationContext, 12 * HOUR) {}
+        notifyRanobeNews(applicationContext, before, buildHub(applicationContext).series)
         Result.success()
     } catch (e: CancellationException) {
         throw e

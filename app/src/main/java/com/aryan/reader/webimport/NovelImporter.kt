@@ -165,17 +165,7 @@ internal object NovelImporter {
         e is NovelImportException && e.kind == NovelImportException.Kind.BOT_BLOCK
 
     /** `webnovel.com/book/<slug>_<id>` lists its chapters on a separate `/catalog` view. */
-    private fun catalogFallbackUrl(url: String): String? = try {
-        val parsed = URL(url)
-        val path = parsed.path.trimEnd('/')
-        if (parsed.host.endsWith("webnovel.com") && Regex("^/book/[^/]+$").matches(path)) {
-            "${parsed.protocol}://${parsed.authority}$path/catalog"
-        } else {
-            null
-        }
-    } catch (e: Exception) {
-        null
-    }
+    private fun catalogFallbackUrl(url: String): String? = WebImporters.withCatalog(url).takeIf { it != url }
 
     /**
      * Fetches (or takes) a TOC page and parses it into a capped, ordered chapter list.

@@ -59,6 +59,19 @@ internal object WebImporters {
         return value
     }
 
+    /**
+     * Webnovel-Serienseiten bekommen automatisch `/catalog` (auch mit Sprachpräfix wie `/de/book/…`).
+     * Adressen, die schon auf `/catalog` enden, und andere Seiten bleiben unverändert.
+     */
+    fun withCatalog(url: String): String {
+        val parsed = try { URL(url) } catch (e: Exception) { return url }
+        val host = parsed.host.lowercase()
+        if (host != "webnovel.com" && !host.endsWith(".webnovel.com")) return url
+        val path = parsed.path.trimEnd('/')
+        if (!Regex("^(/[a-zA-Z]{2}(-[a-zA-Z]{2})?)?/book/[^/]+$").matches(path)) return url
+        return "${parsed.protocol}://${parsed.authority}$path/catalog"
+    }
+
     internal fun outputDir(context: Context): File = File(context.cacheDir, "web_import").apply { mkdirs() }
 
     internal fun safeFileName(name: String): String {
