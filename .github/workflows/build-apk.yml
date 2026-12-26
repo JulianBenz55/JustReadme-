@@ -225,6 +225,7 @@ jobs:
 
           ./gradlew \
             :app:assembleOssReleaseOffline \
+            :app:bundleOssReleaseOffline \
             --no-daemon \
             --no-watch-fs \
             --max-workers=1 \
@@ -256,6 +257,15 @@ jobs:
           ls -lh dist/Vellum.apk
           sha256sum dist/Vellum.apk
 
+          # Das App Bundle ist nur für die Play Console, nicht zum Installieren.
+          mapfile -t AABS < <(find app/build/outputs/bundle -type f -name '*.aab' | sort)
+          if [ "${#AABS[@]}" -ne 1 ]; then
+            echo "::error::Es wurden ${#AABS[@]} AAB-Dateien gefunden; erwartet wird genau eine."
+            exit 1
+          fi
+          cp "${AABS[0]}" dist/Vellum.aab
+          ls -lh dist/Vellum.aab
+
       # 10a. Nur Test-Build: APK als Artifact in Actions (kein Release)
       - name: Upload test APK (Actions only)
         if: steps.mode.outputs.release != 'true'
@@ -264,6 +274,14 @@ jobs:
           name: Vellum-test-build-${{ github.run_number }}
           path: dist/Vellum.apk
           retention-days: 14
+          if-no-files-found: error
+
+      - name: Upload Play Store bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: Vellum-playstore-aab-${{ github.run_number }}
+          path: dist/Vellum.aab
+          retention-days: 30
           if-no-files-found: error
 
       # 10b. Nur bei "update": APK + Update-Notiz als GitHub Release

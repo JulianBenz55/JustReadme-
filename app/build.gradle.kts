@@ -75,7 +75,8 @@ android {
         }
         minSdk = 26
         targetSdk = 36
-        versionCode = 64
+        // Play needs a higher number for every upload, so CI builds count up from the last fixed one.
+        versionCode = 64 + (System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 0)
         versionName = "1.0.58"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"

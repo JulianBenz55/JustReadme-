@@ -53,7 +53,7 @@ object AutoBackup {
     private const val WORK_NAME = "auto_backup"
     private val writeLock = Mutex()
 
-    private fun prefs(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+    internal fun prefs(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
     fun target(context: Context): Uri? = prefs(context).getString(KEY_URI, null)?.let(Uri::parse)
     fun lastSuccess(context: Context): Long = prefs(context).getLong(KEY_LAST_SUCCESS, 0L)

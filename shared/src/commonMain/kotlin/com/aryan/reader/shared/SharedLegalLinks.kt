@@ -1,6 +1,6 @@
 package com.aryan.reader.shared
 
-const val VELLUM_POLICY_BASE_URL = "https://aryan-raj3112.github.io/reader-policy"
+const val VELLUM_POLICY_BASE_URL = "https://julianbenz55.github.io/Vellumpage"
 
 enum class SharedLegalProfile {
     STANDARD,
@@ -13,22 +13,10 @@ data class SharedLegalLinks(
     val licensesUrl: String
 )
 
-fun sharedLegalLinksForProfile(profile: SharedLegalProfile): SharedLegalLinks {
-    val privacyPath: String
-    val termsPath: String
-    when (profile) {
-        SharedLegalProfile.STANDARD -> {
-            privacyPath = "privacy-policy.html"
-            termsPath = "terms-and-conditions.html"
-        }
-        SharedLegalProfile.OSS -> {
-            privacyPath = "oss-privacy-policy.html"
-            termsPath = "oss-terms-of-service.html"
-        }
-    }
-    return SharedLegalLinks(
-        privacyPolicyUrl = "$VELLUM_POLICY_BASE_URL/$privacyPath",
-        termsUrl = "$VELLUM_POLICY_BASE_URL/$termsPath",
+/** Both editions are covered by the same pages of the project website. */
+fun sharedLegalLinksForProfile(@Suppress("UNUSED_PARAMETER") profile: SharedLegalProfile): SharedLegalLinks =
+    SharedLegalLinks(
+        privacyPolicyUrl = "$VELLUM_POLICY_BASE_URL/privacy.html",
+        termsUrl = "$VELLUM_POLICY_BASE_URL/terms.html",
         licensesUrl = "$VELLUM_POLICY_BASE_URL/licenses.html"
     )
-}

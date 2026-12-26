@@ -2757,16 +2757,12 @@
     <string name="reader_preparing_chapter">Kapitel wird vorbereitet…</string>
     <string name="backup_auto_description">Automatisches Backup: Die App aktualisiert eine Datei, sobald du sie verlässt. Buchdateien sind nicht enthalten. Wähle einen Ort deiner Cloud-App; nicht jeder Anbieter erlaubt das.</string>
     <string name="backup_auto_enable">Automatisches Backup einrichten</string>
-    <string name="backup_auto_disable">Automatisches Backup ausschalten</string>
     <string name="backup_auto_last">Letztes automatisches Backup: %1$s</string>
     <string name="backup_auto_unsupported">Dieser Speicherort erlaubt keine automatischen Updates. Wähle einen anderen.</string>
-    <string name="backup_cloud_title">Automatisches Cloud-Backup</string>
     <string name="backup_cloud_description">Anmelden, und das Backup (ohne Buchdateien) wird in deiner Cloud aktualisiert, sobald du die App verlässt.</string>
     <string name="backup_cloud_mega_connect">MEGA verbinden</string>
-    <string name="backup_cloud_mega_connected">MEGA: %1$s</string>
     <string name="backup_cloud_drive_connect">Google Drive verbinden</string>
     <string name="backup_cloud_drive_connected">Google Drive verbunden</string>
-    <string name="backup_cloud_drive_missing">Google Drive ist in diesem Build nicht eingerichtet (Client-ID fehlt).</string>
     <string name="backup_cloud_email">E-Mail</string>
     <string name="backup_cloud_password">Passwort</string>
     <string name="backup_cloud_code">Zwei-Faktor-Code (falls aktiv)</string>
@@ -2774,4 +2770,19 @@
     <string name="backup_cloud_disconnect">Trennen</string>
     <string name="backup_cloud_connected">Verbunden. Das Backup wird automatisch aktualisiert.</string>
     <string name="backup_cloud_cancelled">Anmeldung nicht abgeschlossen.</string>
+    <string name="backup_section_automatic">Automatisch sichern</string>
+    <string name="backup_section_manual">Manuell sichern</string>
+    <string name="backup_status_off">Noch nicht eingerichtet</string>
+    <string name="backup_status_off_detail">Wähle unten ein Ziel, dann werden deine Bibliotheksdaten automatisch gesichert.</string>
+    <string name="backup_status_waiting">Bereit</string>
+    <string name="backup_status_running">Sicherung läuft…</string>
+    <string name="backup_status_ok">Alles ist gesichert</string>
+    <string name="backup_status_error">Letzte Sicherung fehlgeschlagen</string>
+    <string name="backup_now">Jetzt sichern</string>
+    <string name="backup_active">Aktiv</string>
+    <string name="backup_file_title">Datei oder Cloud-Ordner</string>
+    <string name="backup_file_active">Eine gewählte Datei wird aktualisiert, sobald du die App verlässt.</string>
+    <string name="backup_cloud_mega_hint">Mit deinem MEGA-Konto anmelden</string>
+    <string name="backup_cloud_drive_hint">Mit deinem Google-Konto anmelden</string>
+    <string name="backup_cloud_mega_consent">Ich bin einverstanden: E-Mail und Passwort werden auf diesem Gerät verwendet, um mich bei MEGA anzumelden. Das Passwort wird nicht gespeichert, nur ein verschlüsselter Anmeldeschlüssel. Mein Backup wird in meinen MEGA-Speicher hochgeladen.</string>
 </resources>

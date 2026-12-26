@@ -5,14 +5,13 @@ import kotlin.test.assertEquals
 
 class SharedLegalLinksTest {
     @Test
-    fun `standard and oss legal profiles use separate policy pages`() {
-        val standard = sharedLegalLinksForProfile(SharedLegalProfile.STANDARD)
-        val oss = sharedLegalLinksForProfile(SharedLegalProfile.OSS)
+    fun `legal pages live on the project website`() {
+        SharedLegalProfile.entries.forEach { profile ->
+            val links = sharedLegalLinksForProfile(profile)
 
-        assertEquals("$VELLUM_POLICY_BASE_URL/privacy-policy.html", standard.privacyPolicyUrl)
-        assertEquals("$VELLUM_POLICY_BASE_URL/terms-and-conditions.html", standard.termsUrl)
-        assertEquals("$VELLUM_POLICY_BASE_URL/oss-privacy-policy.html", oss.privacyPolicyUrl)
-        assertEquals("$VELLUM_POLICY_BASE_URL/oss-terms-of-service.html", oss.termsUrl)
-        assertEquals(standard.licensesUrl, oss.licensesUrl)
+            assertEquals("$VELLUM_POLICY_BASE_URL/privacy.html", links.privacyPolicyUrl)
+            assertEquals("$VELLUM_POLICY_BASE_URL/terms.html", links.termsUrl)
+            assertEquals("$VELLUM_POLICY_BASE_URL/licenses.html", links.licensesUrl)
+        }
     }
 }
