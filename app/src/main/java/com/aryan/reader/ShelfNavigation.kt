@@ -18,6 +18,21 @@
 package com.aryan.reader
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.ContentTransform
+import androidx.compose.animation.EnterExitState
+import androidx.compose.animation.core.animateDp
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.changedToDownIgnoreConsumed
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.CubicBezierEasing
@@ -26,9 +41,6 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -50,7 +62,6 @@ import com.aryan.reader.shared.SortOrder
 
 /** Material-3-Kurven "emphasized decelerate / accelerate". */
 private val EmphasizedIn = CubicBezierEasing(0.05f, 0.7f, 0.1f, 1f)
-private val EmphasizedOut = CubicBezierEasing(0.3f, 0f, 0.8f, 0.15f)
 private const val RootKey = "shelf-root"
 
 /** Weg durch die Regale, um vorwärts und zurück zu unterscheiden. */
@@ -58,6 +69,8 @@ private class ShelfTrail(start: String) {
     private val path = mutableListOf(start)
     var back = false
         private set
+
+    fun isCurrent(key: String) = path.last() == key
 
     fun visit(key: String) {
         if (path.last() == key) return
@@ -102,7 +115,12 @@ internal fun UnifiedShelvesSection(
 ) {
     val key = selectedShelfId ?: RootKey
     val trail = remember { ShelfTrail(key) }
-    trail.visit(key)
+    val touch = remember { arrayOf(TransformOrigin.Center) }
+    val origins = remember { HashMap<String, TransformOrigin>() }
+    if (!trail.isCurrent(key)) {
+        trail.visit(key)
+        if (!trail.back) origins[key] = touch[0]
+    }
     val saved = rememberSaveableStateHolder()
     val actions = remember { mutableStateMapOf<String, @Composable () -> Unit>() }
 
@@ -139,22 +157,49 @@ internal fun UnifiedShelvesSection(
         }
         AnimatedContent(
             targetState = key,
-            modifier = Modifier.weight(1f).fillMaxWidth(),
+            modifier = Modifier.weight(1f).fillMaxWidth().pointerInput(Unit) {
+                // Merkt sich, wo getippt wurde: von dort öffnet sich die nächste Seite.
+                awaitPointerEventScope {
+                    while (true) {
+                        awaitPointerEvent(PointerEventPass.Initial).changes
+                            .firstOrNull { it.changedToDownIgnoreConsumed() }
+                            ?.let {
+                                touch[0] = TransformOrigin(it.position.x / size.width, it.position.y / size.height)
+                            }
+                    }
+                }
+            },
             transitionSpec = {
-                val direction = if (trail.back) -1 else 1
-                (slideInHorizontally(tween(420, easing = EmphasizedIn)) { direction * it / 4 } +
-                    fadeIn(tween(260, delayMillis = 60))) togetherWith
-                    (slideOutHorizontally(tween(220, easing = EmphasizedOut)) { -direction * it / 6 } +
-                        fadeOut(tween(100))) using SizeTransform(clip = false)
+                val back = trail.back
+                val origin = origins[if (back) initialState else targetState] ?: TransformOrigin.Center
+                val grow = spring<Float>(dampingRatio = 0.86f, stiffness = 320f)
+                val enter = if (back) {
+                    scaleIn(grow, initialScale = 1.08f) + fadeIn(tween(260))
+                } else {
+                    scaleIn(grow, initialScale = 0.55f, transformOrigin = origin) + fadeIn(tween(160))
+                }
+                val exit = if (back) {
+                    scaleOut(tween(340, easing = EmphasizedIn), targetScale = 0.55f, transformOrigin = origin) +
+                        fadeOut(tween(220, delayMillis = 80))
+                } else {
+                    scaleOut(tween(340, easing = EmphasizedIn), targetScale = 1.08f) + fadeOut(tween(200))
+                }
+                // Beim Zurückgehen schrumpft die alte Seite oben in ihre Kachel zurück.
+                ContentTransform(enter, exit, targetContentZIndex = if (back) -1f else 1f, sizeTransform = SizeTransform(clip = false))
             },
             label = "shelfNavigation",
         ) { shown ->
+            val corner by transition.animateDp(label = "corner") { if (it == EnterExitState.Visible) 0.dp else 36.dp }
+            val moving = transition.currentState != transition.targetState
+            val surface = MaterialTheme.colorScheme.background
             val returning = remember { trail.back }
             saved.SaveableStateProvider(shown) {
                 CompositionLocalProvider(com.aryan.reader.shared.ui.LocalSkipCardEntrance provides returning) {
                     UnifiedShelfPage(
                         onActions = { actions[shown] = it },
-                        modifier = Modifier.fillMaxSize(),
+                        modifier = Modifier.fillMaxSize().then(
+                            if (moving) Modifier.clip(RoundedCornerShape(corner)).background(surface) else Modifier,
+                        ),
                         shelves = shelves,
                         selectedShelfId = shown.takeIf { it != RootKey },
                         selectedBookIds = selectedBookIds,

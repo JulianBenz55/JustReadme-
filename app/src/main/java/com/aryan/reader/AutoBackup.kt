@@ -23,12 +23,14 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import androidx.work.BackoffPolicy
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkerParameters
+import androidx.work.workDataOf
 import com.aryan.reader.cloud.CloudAccounts
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
@@ -51,6 +53,7 @@ object AutoBackup {
     private const val KEY_LAST_SUCCESS = "last_success"
     private const val KEY_LAST_ERROR = "last_error"
     private const val WORK_NAME = "auto_backup"
+    private const val CLOUD_WORK_NAME = "auto_backup_cloud"
     private val writeLock = Mutex()
 
     internal fun prefs(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -82,9 +85,9 @@ object AutoBackup {
     }
 
     /** Builds the zip privately first, so a failed export never truncates the existing backup. */
-    suspend fun runNow(context: Context): Boolean = withContext(Dispatchers.IO) {
+    suspend fun runNow(context: Context, local: Boolean = true, cloud: Boolean = true): Boolean = withContext(Dispatchers.IO) {
         writeLock.withLock {
-            val uri = target(context)
+            val uri = target(context)?.takeIf { local }
             if (uri == null && !CloudAccounts.anyConnected(context)) return@withLock true
             val temp = File(context.cacheDir, "auto_backup.zip")
             try {
@@ -100,9 +103,12 @@ object AutoBackup {
                         failures += e.message ?: e.javaClass.simpleName
                     }
                 }
-                failures += CloudAccounts.uploadAll(context, temp)
+                if (cloud) failures += CloudAccounts.uploadAll(context, temp)
                 if (failures.isNotEmpty()) throw IOException(failures.joinToString("\n"))
-                prefs(context).edit().putLong(KEY_LAST_SUCCESS, System.currentTimeMillis()).remove(KEY_LAST_ERROR).apply()
+                // Ein rein lokaler Lauf darf einen offenen Cloud-Fehler nicht wegwischen.
+                if (cloud || !CloudAccounts.anyConnected(context)) {
+                    prefs(context).edit().putLong(KEY_LAST_SUCCESS, System.currentTimeMillis()).remove(KEY_LAST_ERROR).apply()
+                }
                 true
             } catch (e: CancellationException) {
                 throw e
@@ -116,31 +122,38 @@ object AutoBackup {
         }
     }
 
-    /** First upload right after signing in, without keeping the sign-in screen waiting. */
-    fun uploadSoon(context: Context) {
-        SafeWorkManager.enqueueUniqueWork(
-            context, WORK_NAME, ExistingWorkPolicy.REPLACE, OneTimeWorkRequestBuilder<AutoBackupWorker>().build(),
-        )
+    /** Cloud-Upload so bald wie möglich, aber erst wenn das Netz wirklich da ist. */
+    fun uploadSoon(context: Context) = enqueueCloud(context, delaySeconds = 0)
+
+    private fun enqueueCloud(context: Context, delaySeconds: Long) {
+        val request = OneTimeWorkRequestBuilder<AutoBackupWorker>()
+            .setInitialDelay(delaySeconds, TimeUnit.SECONDS)
+            .setInputData(workDataOf("local" to false))
+            .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
+            .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 1, TimeUnit.MINUTES)
+            .build()
+        SafeWorkManager.enqueueUniqueWork(context, CLOUD_WORK_NAME, ExistingWorkPolicy.REPLACE, request)
     }
 
     private fun schedule(context: Context) {
-        val uri = target(context)
-        if (uri == null && !CloudAccounts.anyConnected(context)) return
         // Short delay: rotating the screen or a quick app switch replaces the pending run.
-        val request = OneTimeWorkRequestBuilder<AutoBackupWorker>()
-            .setInitialDelay(30, TimeUnit.SECONDS)
-            .apply {
-                // A picked file may be local; the accounts alone are useless while offline.
-                if (uri == null) setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
-            }
-            .build()
-        SafeWorkManager.enqueueUniqueWork(context, WORK_NAME, ExistingWorkPolicy.REPLACE, request)
+        if (target(context) != null) {
+            val request = OneTimeWorkRequestBuilder<AutoBackupWorker>()
+                .setInitialDelay(30, TimeUnit.SECONDS)
+                .setInputData(workDataOf("cloud" to false))
+                .build()
+            SafeWorkManager.enqueueUniqueWork(context, WORK_NAME, ExistingWorkPolicy.REPLACE, request)
+        }
+        if (CloudAccounts.anyConnected(context)) enqueueCloud(context, delaySeconds = 30)
     }
 
     fun install(app: Application) {
         app.registerActivityLifecycleCallbacks(object : Application.ActivityLifecycleCallbacks {
             private var started = 0
-            override fun onActivityStarted(activity: Activity) { started++ }
+            override fun onActivityStarted(activity: Activity) {
+                // Im Vordergrund sperrt Android das Netz nicht: fehlgeschlagene Uploads jetzt nachholen.
+                if (started++ == 0 && lastError(app) != null && CloudAccounts.anyConnected(app)) uploadSoon(app)
+            }
             override fun onActivityStopped(activity: Activity) {
                 started = (started - 1).coerceAtLeast(0)
                 if (started == 0) schedule(app)
@@ -156,8 +169,12 @@ object AutoBackup {
 
 class AutoBackupWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result = when {
-        AutoBackup.runNow(applicationContext) -> Result.success()
-        runAttemptCount < 3 -> Result.retry()
+        AutoBackup.runNow(
+            applicationContext,
+            local = inputData.getBoolean("local", true),
+            cloud = inputData.getBoolean("cloud", true),
+        ) -> Result.success()
+        runAttemptCount < 8 -> Result.retry()
         else -> Result.failure()
     }
 }

@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="backup_error_unreachable">%1$s is not reachable right now. The upload is retried automatically. If this stays, check Private DNS, ad blocker or VPN.</string>
+</resources>

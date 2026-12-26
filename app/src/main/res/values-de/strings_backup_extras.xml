@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="backup_error_unreachable">%1$s ist gerade nicht erreichbar. Der Upload wird automatisch wiederholt. Bleibt das so, prüfe Privates DNS, Werbeblocker oder VPN.</string>
+</resources>

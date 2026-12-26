@@ -24,7 +24,11 @@ import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
 import com.aryan.reader.BuildConfig
+import com.aryan.reader.R
 import java.io.File
+import java.net.ConnectException
+import java.net.SocketTimeoutException
+import java.net.UnknownHostException
 import java.security.KeyStore
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
@@ -114,19 +118,30 @@ object CloudAccounts {
     /** Blocking. Uploads to every connected account and returns one message per failure. */
     fun uploadAll(context: Context, backup: File): List<String> {
         val failures = mutableListOf<String>()
-        fun attempt(upload: () -> Unit) {
-            try {
-                upload()
-            } catch (e: Exception) {
-                failures += e.message ?: e.javaClass.simpleName
+        fun attempt(service: String, upload: () -> Unit) {
+            // Kurze Netz- und DNS-Aussetzer überbrücken, bevor der Lauf als fehlgeschlagen gilt.
+            for (tryNumber in 1..3) {
+                try {
+                    upload()
+                    return
+                } catch (e: Exception) {
+                    val offline = e is UnknownHostException || e is ConnectException || e is SocketTimeoutException
+                    if (offline && tryNumber < 3) {
+                        Thread.sleep(3_000L * tryNumber)
+                        continue
+                    }
+                    failures += if (offline) context.getString(R.string.backup_error_unreachable, service)
+                    else e.message ?: e.javaClass.simpleName
+                    return
+                }
             }
         }
-        if (megaEmail(context) != null) attempt {
+        if (megaEmail(context) != null) attempt("MEGA") {
             val session = megaSession(context) ?: return@attempt
             val handle = MegaClient().upload(session, backup, BACKUP_NAME, prefs(context).getString(MEGA_FILE, null))
             prefs(context).edit().putString(MEGA_FILE, handle).apply()
         }
-        if (driveConnected(context)) attempt {
+        if (driveConnected(context)) attempt("Google Drive") {
             val refresh = open(prefs(context).getString(DRIVE_TOKEN, null) ?: return@attempt)
             val client = driveClient()
             val id = client.upload(client.accessToken(refresh), backup, BACKUP_NAME, prefs(context).getString(DRIVE_FILE, null))
