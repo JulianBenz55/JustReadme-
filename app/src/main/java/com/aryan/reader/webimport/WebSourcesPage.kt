@@ -44,7 +44,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ContentCopy
-import androidx.compose.material.icons.filled.ContentPaste
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Info
@@ -250,7 +249,7 @@ internal fun WebSourcesDialog(
                                         val text = clipboard.primaryClip?.getItemAt(0)?.coerceToText(context)?.toString()
                                         if (!text.isNullOrBlank()) urlInput = text.trim()
                                     }) {
-                                        Icon(Icons.Default.ContentPaste, stringResource(R.string.web_sources_paste))
+                                        Icon(Icons.Default.ContentCopy, stringResource(R.string.web_sources_paste))
                                     }
                                 } else {
                                     IconButton(onClick = { urlInput = ""; inputError = null }) {
