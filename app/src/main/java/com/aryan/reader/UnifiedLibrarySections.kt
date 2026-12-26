@@ -394,7 +394,7 @@ internal fun UnifiedLibraryHome(
 }
 
 @Composable
-private fun UnifiedShelfPage(
+internal fun UnifiedShelfPage(
     /** Meldet das Regal-Menü an die feststehende Navigationsleiste. */
     onActions: (@Composable () -> Unit) -> Unit,
     modifier: Modifier,
