@@ -99,7 +99,13 @@ import java.net.URL
 import kotlin.coroutines.cancellation.CancellationException
 
 /** A website the user saved in "From web browser" so it can be opened again later. */
-internal class WebSource(val name: String, val url: String)
+internal data class WebSource(
+    val name: String,
+    val url: String,
+    val pinned: Boolean = false,
+    /** 0 while the link has never been opened. */
+    val lastOpened: Long = 0L,
+)
 
 internal object WebSourcesStore {
     private const val PREFS = "web_sources_prefs"
@@ -112,7 +118,11 @@ internal object WebSourcesStore {
             (0 until array.length()).mapNotNull { index ->
                 val item = array.optJSONObject(index) ?: return@mapNotNull null
                 val url = item.optString("url")
-                if (url.isBlank()) null else WebSource(item.optString("name").ifBlank { url }, url)
+                if (url.isBlank()) {
+                    null
+                } else {
+                    WebSource(item.optString("name").ifBlank { url }, url, item.optBoolean("pinned"), item.optLong("lastOpened"))
+                }
             }
         } catch (e: Exception) {
             emptyList()
@@ -121,7 +131,9 @@ internal object WebSourcesStore {
 
     fun save(context: Context, sources: List<WebSource>) {
         val array = JSONArray()
-        sources.forEach { array.put(JSONObject().put("name", it.name).put("url", it.url)) }
+        sources.forEach {
+            array.put(JSONObject().put("name", it.name).put("url", it.url).put("pinned", it.pinned).put("lastOpened", it.lastOpened))
+        }
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY, array.toString()).apply()
     }
 
@@ -152,7 +164,7 @@ internal object WebSourcesStore {
     }
 }
 
-private fun defaultSourceName(url: String): String {
+internal fun defaultSourceName(url: String): String {
     val parsed = try {
         URL(url)
     } catch (e: Exception) {
@@ -164,7 +176,7 @@ private fun defaultSourceName(url: String): String {
 
 /** "Next name": shows which number the next clip of [source] gets and lets the user change it. */
 @Composable
-private fun NextClipNumberDialog(
+internal fun NextClipNumberDialog(
     source: WebSource,
     initialNumber: Int,
     onDismiss: () -> Unit,
@@ -207,199 +219,6 @@ private fun NextClipNumberDialog(
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.web_sources_cancel)) } },
     )
-}
-
-@Composable
-internal fun WebSourcesDialog(
-    onDismiss: () -> Unit,
-    onImported: (File) -> Unit,
-) {
-    val context = LocalContext.current
-    val sources = remember { mutableStateListOf<WebSource>().apply { addAll(WebSourcesStore.load(context)) } }
-    var urlInput by rememberSaveable { mutableStateOf("") }
-    var nameInput by rememberSaveable { mutableStateOf("") }
-    var inputError by remember { mutableStateOf<String?>(null) }
-    var browsingUrl by rememberSaveable { mutableStateOf<String?>(null) }
-    var browsingName by rememberSaveable { mutableStateOf<String?>(null) }
-    var menuSourceUrl by remember { mutableStateOf<String?>(null) }
-    var numberSourceUrl by remember { mutableStateOf<String?>(null) }
-
-    /** Opens the browser; clips are numbered after the saved name ("Overgeared 1, 2, ...") if there is one. */
-    fun startBrowsing(url: String, name: String?) {
-        browsingName = name?.trim()?.takeIf { it.isNotEmpty() } ?: sources.firstOrNull { it.url == url }?.name
-        browsingUrl = url
-    }
-
-    fun normalized(): String? {
-        return try {
-            WebImporters.normalizeUrl(urlInput)
-        } catch (e: IllegalArgumentException) {
-            inputError = e.message
-            null
-        }
-    }
-
-    val openUrl = browsingUrl
-    if (openUrl != null) {
-        WebBrowserScreen(
-            startUrl = openUrl,
-            sourceName = browsingName,
-            onClose = { browsingUrl = null; browsingName = null },
-            onImported = onImported,
-        )
-        return
-    }
-    val errorMessage = inputError
-
-    sources.firstOrNull { it.url == numberSourceUrl }?.let { source ->
-        NextClipNumberDialog(
-            source = source,
-            initialNumber = WebSourcesStore.nextClipNumber(context, source.name),
-            onDismiss = { numberSourceUrl = null },
-            onSave = { number ->
-                WebSourcesStore.setNextClipNumber(context, source.name, number)
-                numberSourceUrl = null
-            },
-        )
-    }
-
-    var hintExpanded by rememberSaveable { mutableStateOf(true) }
-    val maxDialogHeight = (LocalConfiguration.current.screenHeightDp * 0.9f).dp
-
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false),
-    ) {
-        Surface(
-            Modifier.fillMaxWidth().padding(16.dp).heightIn(max = maxDialogHeight),
-            shape = RoundedCornerShape(28.dp),
-            color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        ) {
-            Column(Modifier.padding(20.dp)) {
-                // Title and the fold-away explanation stay visible; everything else scrolls.
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        stringResource(R.string.add_from_browser),
-                        style = MaterialTheme.typography.titleLarge,
-                        modifier = Modifier.weight(1f),
-                    )
-                    IconButton(onClick = { hintExpanded = !hintExpanded }) {
-                        Icon(
-                            if (hintExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
-                            contentDescription = stringResource(R.string.web_sources_toggle_hint),
-                        )
-                    }
-                }
-                AnimatedVisibility(visible = hintExpanded) {
-                    Text(
-                        stringResource(R.string.web_sources_hint),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(top = 4.dp, bottom = 8.dp),
-                    )
-                }
-                Column(
-                    Modifier
-                        .weight(1f, fill = false)
-                        .verticalScroll(rememberScrollState()),
-                ) {
-                    sources.toList().forEach { source ->
-                        Surface(
-                            shape = RoundedCornerShape(16.dp),
-                            color = MaterialTheme.colorScheme.surfaceContainerHighest,
-                            modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp).clickable { startBrowsing(source.url, source.name) },
-                        ) {
-                            Row(Modifier.padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Icon(Icons.Default.OpenInNew, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                                Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
-                                    Text(source.name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                    Text(
-                                        source.url,
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                }
-                                Box {
-                                    IconButton(onClick = { menuSourceUrl = source.url }) {
-                                        Icon(Icons.Default.MoreVert, contentDescription = stringResource(R.string.web_sources_more))
-                                    }
-                                    DropdownMenu(
-                                        expanded = menuSourceUrl == source.url,
-                                        onDismissRequest = { menuSourceUrl = null },
-                                    ) {
-                                        DropdownMenuItem(
-                                            text = { Text(stringResource(R.string.web_sources_next_name)) },
-                                            leadingIcon = { Icon(Icons.Default.Edit, contentDescription = null) },
-                                            onClick = {
-                                                menuSourceUrl = null
-                                                numberSourceUrl = source.url
-                                            },
-                                        )
-                                        DropdownMenuItem(
-                                            text = { Text(stringResource(R.string.web_sources_delete)) },
-                                            leadingIcon = { Icon(Icons.Default.Delete, contentDescription = null) },
-                                            onClick = {
-                                                menuSourceUrl = null
-                                                sources.remove(source)
-                                                WebSourcesStore.save(context, sources.toList())
-                                            },
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-                    OutlinedTextField(
-                        value = urlInput,
-                        onValueChange = { urlInput = it; inputError = null },
-                        placeholder = { Text("https://example.com") },
-                        singleLine = true,
-                        isError = errorMessage != null,
-                        supportingText = if (errorMessage != null) ({ Text(errorMessage) }) else null,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Go),
-                        keyboardActions = KeyboardActions(onGo = { normalized()?.let { startBrowsing(it, nameInput) } }),
-                        modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
-                    )
-                    OutlinedTextField(
-                        value = nameInput,
-                        onValueChange = { nameInput = it },
-                        placeholder = { Text(stringResource(R.string.web_sources_name_hint)) },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-                    )
-                }
-                // Buttons stay pinned below the scrolling area; "Browse" gets its own full-width row
-                // so its label never wraps letter by letter.
-                Button(
-                    enabled = urlInput.isNotBlank(),
-                    onClick = { normalized()?.let { startBrowsing(it, nameInput) } },
-                    modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
-                ) { Text(stringResource(R.string.web_sources_browse), maxLines = 1, softWrap = false) }
-                Row(
-                    Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    TextButton(onClick = onDismiss) { Text(stringResource(R.string.web_import_close), maxLines = 1, softWrap = false) }
-                    TextButton(
-                        enabled = urlInput.isNotBlank(),
-                        onClick = {
-                            normalized()?.let { url ->
-                                if (sources.none { it.url == url }) {
-                                    sources.add(WebSource(nameInput.trim().ifBlank { defaultSourceName(url) }, url))
-                                    WebSourcesStore.save(context, sources.toList())
-                                }
-                                urlInput = ""
-                                nameInput = ""
-                            }
-                        },
-                    ) { Text(stringResource(R.string.web_sources_add), maxLines = 1, softWrap = false) }
-                }
-            }
-        }
-    }
 }
 
 @SuppressLint("SetJavaScriptEnabled")

@@ -735,54 +735,6 @@ private fun SharedText.resolveAndroidText(context: Context): String {
     return resolved ?: fallbackMessage()
 }
 
-@Suppress("KotlinConstantConditions")
-@Composable
-fun AboutDialog(onDismiss: () -> Unit) {
-    val uriHandler = LocalUriHandler.current
-    val isOss = BuildConfig.FLAVOR == "oss"
-    var showLicenses by remember { mutableStateOf(false) }
-    // AGPL-3.0: every build tells its users where the exact source of this version can be found.
-    val sourceCommit = BuildConfig.SOURCE_CODE_COMMIT.take(7)
-    val sourceDescription = stringResource(R.string.about_github_desc) +
-        if (sourceCommit.isNotEmpty()) " ($sourceCommit)" else ""
-    com.aryan.reader.shared.ui.SharedAndroidAboutDialog(
-        strings = com.aryan.reader.shared.ui.SharedAndroidAboutStrings(
-            appName = stringResource(R.string.about_app_name),
-            flavorLabel = stringResource(R.string.about_based_on_episteme) + " · " +
-                if (isOss) stringResource(R.string.about_oss_version) else stringResource(R.string.about_play_version),
-            versionLabel = stringResource(R.string.about_version_name, BuildConfig.VERSION_NAME),
-            buildLabel = stringResource(R.string.about_build_code, BuildConfig.VERSION_CODE.toString()),
-            githubTitle = stringResource(R.string.about_github),
-            githubDescription = sourceDescription,
-            privacyTitle = stringResource(R.string.legal_privacy_policy),
-            privacyDescription = stringResource(R.string.about_privacy_desc),
-            termsTitle = stringResource(R.string.legal_terms_of_service),
-            termsDescription = stringResource(R.string.about_terms_desc),
-            licensesTitle = stringResource(R.string.legal_licenses),
-            licensesDescription = stringResource(R.string.about_licenses_desc),
-            closeAction = stringResource(R.string.action_close),
-        ),
-        // The source link is a licence obligation, so it is shown in every flavor.
-        showGitHub = true,
-        onDismiss = onDismiss,
-        onGitHubClick = { uriHandler.openUri(BuildConfig.SOURCE_CODE_URL) },
-        onPrivacyClick = { uriHandler.openUri(PRIVACY_POLICY_URL) },
-        onTermsClick = { uriHandler.openUri(TERMS_URL) },
-        onLicensesClick = { showLicenses = true },
-        githubIcon = {
-            Icon(
-                painterResource(R.drawable.github),
-                contentDescription = stringResource(R.string.about_github),
-                modifier = Modifier.size(22.dp),
-                tint = MaterialTheme.colorScheme.primary,
-            )
-        },
-    )
-    if (showLicenses) {
-        LicensesDialog(onDismiss = { showLicenses = false })
-    }
-}
-
 @Composable
 fun EmptyState(
     title: String,
